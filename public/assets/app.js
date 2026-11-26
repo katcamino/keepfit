@@ -53,6 +53,31 @@ matchMedia('(max-width: 860px)').addEventListener('change', event => {
   if (!event.matches) $('#mobile-nav[open]')?.close();
 });
 
+function renderProductIntro() {
+  $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
+    <img src="/assets/intro/1.png" width="1577" height="775" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+    <img src="/assets/intro/2.png" width="1576" height="880" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+    <div class="product-intro__race">
+      <img src="/assets/intro/3.png" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <span class="product-intro__car-cover" aria-hidden="true"></span>
+      <span class="product-intro__car" aria-hidden="true"></span>
+    </div>
+    <img src="/assets/intro/4.png" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
+    <img src="/assets/intro/5.png" width="1579" height="892" alt="Сообщество даёт знакомства по интересам, поддержку команды, обмен опытом, индивидуальные цели, привычки под свой график и шанс выиграть авиабилет.">
+    <form class="product-intro__finish" action="/anketa" method="get">
+      <img src="/assets/intro/6.png" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
+      <button class="product-intro__join" name="start" value="1" aria-label="Вступить в сообщество и заполнить анкету"></button>
+    </form>
+  </main>`;
+  const race = $('.product-intro__race');
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    race.classList.add('product-intro__race--started');
+    observer.disconnect();
+  }, {threshold: 0.5});
+  observer.observe($('.product-intro__car-cover'));
+}
+
 function render() {
   if (!state) {
     $('#app').innerHTML = `<main class="login-shell mx-auto">${header()}
@@ -77,6 +102,11 @@ function render() {
   const user = state.me;
   if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'experts'].includes(tab)) tab = 'home';
   if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === '/anketa') && state.questionnaire.can_edit) {
+    const started = location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1';
+    if (!state.questionnaire.completed && !started) {
+      renderProductIntro();
+      return;
+    }
     $('#app').innerHTML = questionnairePage();
     bindQuestionnaire();
     return;

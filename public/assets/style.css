@@ -211,3 +211,78 @@
 #questionnaire-form label:not(.field-wrap) > .field-input { margin-top: .4rem; }
 #q-back { margin-right: auto; }
 .modal-card > form { margin-top: 1rem; }
+.product-intro {
+  background: #0d191d;
+}
+
+.product-intro img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.product-intro__race,
+.product-intro__finish {
+  position: relative;
+  margin: 0;
+}
+
+.product-intro__race {
+  overflow: hidden;
+}
+
+.product-intro__car-cover,
+.product-intro__car {
+  position: absolute;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.product-intro__car-cover {
+  left: 4.5%;
+  top: 90.4%;
+  width: 13%;
+  height: 6.8%;
+  background: linear-gradient(105deg, #0e181c, #101d22);
+  mask-image: radial-gradient(ellipse 72% 70%, #000 69%, transparent 96%);
+}
+
+.product-intro__car {
+  inset: 0;
+  background: url('/assets/intro/3.png') center / 100% 100% no-repeat;
+  clip-path: polygon(5.3% 96.2%, 5.5% 93.9%, 5.6% 91.7%, 7.8% 91.6%, 10.9% 90.9%, 11% 91.8%, 13% 92.3%, 13.4% 93.5%, 15% 93.4%, 17% 95.2%, 17.1% 96.2%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-intro__race--started .product-intro__car-cover {
+    visibility: visible;
+  }
+
+  .product-intro__race--started .product-intro__car {
+    visibility: visible;
+    animation: product-intro-drive 2.8s ease-in both;
+  }
+}
+
+@keyframes product-intro-drive {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+.product-intro__join {
+  position: absolute;
+  left: 3.75%;
+  top: 69.55%;
+  width: 26.55%;
+  height: 10.5%;
+  min-height: 44px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: clamp(4px, 1vw, 16px);
+  background: transparent;
+  cursor: pointer;
+}
+
+.product-intro__join:focus-visible {
+  outline-color: #a1f9ff;
+}
