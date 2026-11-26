@@ -249,7 +249,7 @@
 
 .product-intro__car {
   inset: 0;
-  background: url('/assets/intro/3.png') center / 100% 100% no-repeat;
+  background: url('/assets/intro/3.webp') center / 100% 100% no-repeat;
   clip-path: polygon(5.3% 96.2%, 5.5% 93.9%, 5.6% 91.7%, 7.8% 91.6%, 10.9% 90.9%, 11% 91.8%, 13% 92.3%, 13.4% 93.5%, 15% 93.4%, 17% 95.2%, 17.1% 96.2%);
 }
 
