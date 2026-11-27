@@ -102,7 +102,7 @@ function render() {
   const user = state.me;
   if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'experts'].includes(tab)) tab = 'home';
   if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === '/anketa') && state.questionnaire.can_edit) {
-    const started = location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1';
+    const started = location.pathname === '/anketa' || state.questionnaire.draft;
     if (!state.questionnaire.completed && !started) {
       renderProductIntro();
       return;
@@ -147,7 +147,7 @@ function expertResults(visible,categories){return categories.map(c=>{const items
 function adminExperts(){return `<form data-api="expert_admin" class="form"><input type="hidden" name="operation" value="create"><input class="field-input" name="name" placeholder="Имя эксперта" required><select class="field-input" name="category"><option>Питание</option><option>Движение</option><option>Восстановление</option></select><select class="field-input" name="user_id"><option value="">Без привязки к аккаунту</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" placeholder="Спроси меня про…" required><select class="field-input" name="basis"><option value="">Основание экспертности</option><option value="professional">Профессиональные знания</option><option value="personal">Личный опыт</option></select><button class="btn-primary">Назначить эксперта</button></form>${state.experts.map(x=>`<div class="item"><b>${esc(x.name)}</b> · ${esc(x.category)} · ${x.active===false?'Отключен':'Активен'}<form class="form" data-api="expert_admin"><input type="hidden" name="operation" value="update"><input type="hidden" name="id" value="${esc(x.id)}"><input class="field-input" name="name" value="${esc(x.name)}" required><select class="field-input" name="category">${['Питание','Движение','Восстановление'].map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><select class="field-input" name="user_id"><option value="">Без привязки</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}" ${x.user_id===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" value="${esc(x.help)}" required><input class="field-input" name="competencies" value="${esc(x.competencies||'')}" placeholder="Компетенции"><select class="field-input" name="basis"><option value="">Не указано</option><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select><select class="field-input" name="active"><option value="1" ${x.active!==false?'selected':''}>Включен</option><option value="0" ${x.active===false?'selected':''}>Отключен</option></select><button class="btn-secondary">Сохранить изменения</button></form></div>`).join('')}`}
 function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats)}
 
-function metricForm(type,title,placeholder){return `<form data-api="metric" class="adm-card adm-card-accent" style="margin:0;padding:14px"><b>${title}</b><input type="hidden" name="type" value="${type}"><input class="field-input" style="margin:12px 0" name="value" type="number" step="${type==='steps'?'1':'0.1'}" placeholder="${placeholder}" required><label class="field-wrap"><span class="field-label">Фото (JPG, PNG, WEBP, до 4 МБ)</span><input class="field-input" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn-primary" style="width:100%">Сохранить</button></form>`}function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(f.dataset.api==='metric'){const file=f.querySelector('[name=photo]')?.files?.[0];if(file){if(file.size>4000000||!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Фото должно быть JPG, PNG или WEBP до 4 МБ');return}v.image=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}delete v.photo}act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});state=null;tab='home';render()}api('state').then(x=>{state=x;render()}).catch(()=>render());if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+function metricForm(type,title,placeholder){return `<form data-api="metric" class="adm-card adm-card-accent" style="margin:0;padding:14px"><b>${title}</b><input type="hidden" name="type" value="${type}"><input class="field-input" style="margin:12px 0" name="value" type="number" step="${type==='steps'?'1':'0.1'}" placeholder="${placeholder}" required><label class="field-wrap"><span class="field-label">Фото (JPG, PNG, WEBP, до 4 МБ)</span><input class="field-input" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn-primary" style="width:100%">Сохранить</button></form>`}function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(f.dataset.api==='metric'){const file=f.querySelector('[name=photo]')?.files?.[0];if(file){if(file.size>4000000||!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Фото должно быть JPG, PNG или WEBP до 4 МБ');return}v.image=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}delete v.photo}act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});questionnaire=null;state=null;tab='home';render()}api('state').then(x=>{state=x;render()}).catch(()=>render());if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 
 
 const questionnaireGoals={nutrition:['Снизить вес за счет дефицита калорий','Питаться сбалансировано','Регулярно пить воду','Разнообразить рацион','Наладить режим питания','Сократить количество нежелательных продуктов в рационе'],movement:['Увеличить количество шагов','Сократить время непрерывного сидения','Добавить разминку или танцевальную паузу','Придерживаться плана тренировок (силовые/кардио/гибкость)','Регулярно заниматься выбранным видом спорта'],recovery:['Спать свою норму часов','Выстроить режим сна','Убирать гаджеты минимум за час до сна','Гулять неспешно на свежем воздухе минимум 30 минут в день','Практиковать осознанный отдых (медитацию, дыхательные техники) для восстановления сил']};const questionnaireGoalEmoji={nutrition:['⚖️','🥗','💧','🌈','🕒','🚫'],movement:['👟','🪑','💃','🏋️','🏅'],recovery:['😴','🛏️','📵','🌳','🧘']}
@@ -172,19 +172,347 @@ recovery:[
 [Q('Определили ли вы для себя, сколько времени хотите проводить на воздухе и/или на природе?',['Да','Нет']),Q('Сколько времени в обычный рабочий день вы проводите на воздухе и/или на природе?',['Менее 30 минут','30–60 минут','Более часа','2 часа и более']),Q('Сколько времени вы хотите ежедневно проводить на воздухе и/или на природе?',['15 минут','30 минут','45 минут','60 минут','Другое количество минут']),Q('Если выбрали другое количество, укажите минуты',[],'number',true)],
 [Q('Какие способы расслабления вы хотели бы практиковать?',['Дыхательные упражнения','Медитация','Упражнения на расслабление мышц','Прослушивание спокойной музыки','Отдых в тишине без телефона и других отвлекающих факторов','Практики осознанности','Другое'],'multi'),Q('Как часто сейчас вы специально выделяете время, чтобы расслабиться и снять напряжение?',['Ежедневно','Несколько раз в неделю','Примерно раз в неделю','Реже одного раза в неделю','Практически никогда']),Q('Сколько времени вы готовы ежедневно уделять расслаблению?',['5 минут','10 минут','15 минут','20 минут и более'])]]};
 const questionnaireActions={nutrition:['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],movement:['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],recovery:['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']};
-function qAction(k,id,answers){let v=questionnaireActions[k]?.[id-1]||questionnaireGoals[k]?.[id-1]||'';if(k==='nutrition'&&id===4)v=['Попробовать один новый для себя ингредиент','Попробовать одно новое для себя блюдо','Чередовать привычные продукты и блюда','Использовать новое сочетание ингредиентов хотя бы в одном приеме пищи'][Math.max(0,(questionnaireQuestions[k][3][0].options.indexOf(answers?.[0])))]||v;if(k==='recovery'&&id===4){let n=answers?.[3]&&answers[2]==='Другое количество минут'?answers[3]:parseInt(answers?.[2]);if(Number(n)>0)v=`Проводить ${n} минут на воздухе и/или на природе`;}if(k==='recovery'&&id===5&&answers?.[2])v=`Уделять ${answers[2]} одному из выбранных способов расслабления`;return v}
-let questionnaireStep=0,questionnaireDraft=null,questionnaireSaving=false,questionnaireTimer=null;
-const qKeys=['nutrition','movement','recovery'],qTitles=['Питание','Движение','Восстановление'];
-function qAnswers(){if(!questionnaireDraft)questionnaireDraft=structuredClone(state.questionnaire.answers||{name:state.me.name,office:'',goals:{},details:{},achievement_categories:[],achievement_description:'',expert_willingness:''});questionnaireDraft.goals??={};questionnaireDraft.details??={};return questionnaireDraft}
+const qKeys = ['nutrition', 'movement', 'recovery'];
+const qStages = ['Знакомство', 'Питание', 'Движение', 'Восстановление', 'Опыт и экспертность', 'Проверка плана'];
+const qExperience = [['nutrition', 'Питание'], ['movement', 'Движение'], ['recovery', 'Сон и восстановление'], ['none', 'Пока нет такого опыта']];
+const qExpert = [['yes', 'Да'], ['depends', 'Возможно, хочу узнать подробнее'], ['no', 'Пока нет']];
+const qOffices = ['Москва', 'Санкт-Петербург', 'Пермь', 'Дубай'];
+const qOtherMinutes = 'Другое количество минут';
+let questionnaire = null;
 
-function qChoices(name,items,value){return `<div class="goal-list">${items.map(([v,t])=>`<label class="goal-option ${String(value)===String(v)?'selected':''}"><input type="radio" name="${name}" value="${esc(v)}" ${String(value)===String(v)?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div>`}
-function qQuestions(k,id,a){return (questionnaireQuestions[k]?.[id-1]||[]).map((q,i)=>{let val=a.details?.[k]?.[i]??(q.type==='multi'?[]:'');let content=q.type==='text'?`<textarea class="field-input" name="detail_${i}" maxlength="1000">${esc(val)}</textarea>`:q.type==='number'?`<input class="field-input" name="detail_${i}" type="number" min="0" step="any" value="${esc(val)}">`:q.type==='multi'?q.options.map(o=>`<label class="goal-option"><input type="checkbox" name="detail_${i}" value="${esc(o)}" ${Array.isArray(val)&&val.includes(o)?'checked':''}>${esc(o)}</label>`).join(''):qChoices('detail_'+i,q.options.map(o=>[o,o]),val);return `<div class="q-level"><h3>${esc(q.title)}</h3>${content}</div>`}).join('')}
-function qSummary(a){return qKeys.map((k,i)=>{let id=a.goals[k]?.[0];if(!id)return '';let details=a.details?.[k]||[];let level=details.find((v,j)=>j>0&&typeof v==='string'&&v.length>0)||'';return card(`Сезон ${i+1} · ${qTitles[i]} · 21 день`,`<h3>Ваша цель на сезон сформирована</h3><p>${esc(questionnaireGoals[k][id-1])}</p><p class="muted">Ваше ежедневное действие</p><h3>${esc(qAction(k,id,details))}</h3>${level?`<p class="muted">Ваш стартовый уровень: ${esc(level)}</p>`:''}<p class="muted">Вы сможете отмечать выполнение действия каждый день в течение сезона.</p>`)}).join('')}
-function questionnairePage(){let a=qAnswers(),step=questionnaireStep,key=qKeys[step-1],selected=a.goals?.[key]?.[0];let body='';if(step===0)body=card('Начнем с ваших целей',`<p>Расскажите, что вы хотите изменить в своем образе жизни: питании, движении и восстановлении. На основе ваших ответов мы организуем для вас индивидуальный трекер целей и подберем команду с близкими интересами.</p><p class="muted">Анкетирование займет ориентировочно 3–5 минут. Ответы можно изменить в течение 3 дней после отправки.</p><label class="field-wrap"><span class="field-label">Имя и фамилия</span><input class="field-input" name="name" maxlength="120" required value="${esc(a.name||'')}"></label><label class="field-wrap"><span class="field-label">Офис</span><select class="field-input" name="office" required><option value="">Выберите офис</option>${['Москва','Санкт-Петербург','Пермь','Дубай'].map(x=>`<option ${a.office===x?'selected':''}>${x}</option>`).join('')}</select></label>`);else if(step>=1&&step<=3)body=card(`Сезон ${step} · ${qTitles[step-1]}`,`<p class="muted">Выберите одну цель.</p>${qChoices('goal',questionnaireGoals[key].map((t,i)=>[i+1,questionnaireGoalEmoji[key][i]+'  '+t]),selected)}${selected?qQuestions(key,selected,a):''}`);else body=card('Опыт и экспертность',`<h3>Есть ли у вас опыт, которым вы готовы поделиться?</h3><div class="goal-list">${[['nutrition','Питание'],['movement','Движение'],['recovery','Сон и восстановление'],['none','Пока нет такого опыта']].map(([v,t])=>`<label class="goal-option"><input type="checkbox" name="achievement" value="${v}" ${(v==='none'?!(a.achievement_categories||[]).length:(a.achievement_categories||[]).includes(v))?'checked':''}>${t}</label>`).join('')}</div><label class="field-wrap"><span class="field-label">Кратко расскажите о своем опыте или достижениях</span><textarea class="field-input" name="achievement_description">${esc(a.achievement_description||'')}</textarea></label><h3>Хотели бы вы помогать коллегам в качестве эксперта?</h3>${qChoices('expert_willingness',[['yes','Да'],['depends','Возможно, хочу узнать подробнее'],['no','Пока нет']],a.expert_willingness)}<h2>Ваши цели и ежедневные действия</h2>${qSummary(a)}`);return `<div class="questionnaire-shell mx-auto">${header()}<main class="main"><div class="hero"><h1>Анкета участника</h1><p class="muted">Шаг ${step+1} из 5</p><div class="q-track" role="progressbar" aria-label="Прогресс анкеты" aria-valuemin="0" aria-valuemax="5" aria-valuenow="${step+1}"><i style="width:${(step+1)*20}%"></i></div></div>${err?`<p class="error">${esc(err)}</p>`:''}<form id="questionnaire-form">${body}<div class="flex flex-wrap justify-end gap-3">${step?'<button class="btn-secondary" type="button" id="q-back">Назад</button>':''}<button class="btn-primary" type="submit">${step===4?(state.questionnaire.completed?'Сохранить изменения':'Отправить анкету'):'Продолжить'}</button></div><p class="muted small" id="q-save-status">Черновик сохраняется автоматически</p></form></main></div>`}
-function qCollect(){let f=document.getElementById('questionnaire-form');if(!f)return qAnswers();let a=qAnswers(),fd=new FormData(f),s=questionnaireStep;if(s===0){a.name=String(fd.get('name')||'').trim();a.office=String(fd.get('office')||'')}else if(s<=3){let k=qKeys[s-1],id=Number(fd.get('goal')),old=a.goals[k]?.[0];if(id!==old)a.details[k]=[];a.goals[k]=id?[id]:[];if(id){let qs=questionnaireQuestions[k]?.[id-1]||[];a.details[k]=qs.map((q,i)=>q.type==='multi'?fd.getAll('detail_'+i):String(fd.get('detail_'+i)||''))}}else{a.achievement_categories=fd.getAll('achievement').filter(x=>x!=='none');a.achievement_description=a.achievement_categories.length?String(fd.get('achievement_description')||''):'';a.expert_willingness=String(fd.get('expert_willingness')||'')}return a}
-async function qSaveDraft(){if(questionnaireSaving||!state?.questionnaire?.can_edit)return;questionnaireSaving=true;try{let s=await api('questionnaire_draft',{answers:qAnswers()});state.questionnaire=s.questionnaire||state.questionnaire;let el=document.getElementById('q-save-status');if(el)el.textContent='Черновик сохранен'}catch(e){let el=document.getElementById('q-save-status');if(el)el.textContent='Не удалось сохранить черновик: '+e.message}finally{questionnaireSaving=false}}
-function qSchedule(){clearTimeout(questionnaireTimer);questionnaireTimer=setTimeout(qSaveDraft,500)}
-function bindQuestionnaire(){let f=document.getElementById('questionnaire-form');if(!f)return;f.onchange=e=>{qCollect();qSchedule();if(e.target.name==='achievement'){const none=f.querySelector('input[value=none]');if(e.target.value==='none'&&e.target.checked)f.querySelectorAll('input[name=achievement]').forEach(x=>{if(x!==none)x.checked=false});else if(e.target.checked&&none)none.checked=false;qCollect();qSchedule()}if(['goal','achievement'].includes(e.target.name)){render();scrollTo(0,0)}};f.oninput=()=>{qCollect();qSchedule()};let back=document.getElementById('q-back');if(back)back.onclick=()=>{qCollect();qSchedule();questionnaireStep--;err='';render();scrollTo(0,0)};f.onsubmit=async e=>{e.preventDefault();let a=qCollect(),s=questionnaireStep;err='';if(s===0&&(!a.name||!a.office))err='Укажите имя и офис';if(s>=1&&s<=3){let k=qKeys[s-1],id=a.goals[k]?.[0];if(!id)err='Выберите одну цель';else{let qs=questionnaireQuestions[k]?.[id-1]||[],values=a.details[k]||[];if(qs.some((q,i)=>!q.optional&&(q.type==='multi'?!values[i]?.length:!String(values[i]||'').trim())))err='Ответьте на уточняющие вопросы';if(k==='recovery'&&id===4&&values[2]==='Другое количество минут'&&!(Number(values[3])>0))err='Укажите количество минут'}}if(s===4){if(!a.expert_willingness)err='Укажите готовность стать экспертом';else if(a.achievement_categories?.length&&!a.achievement_description?.trim())err='Опишите свой опыт';else if(qKeys.some(k=>a.goals[k]?.length!==1))err='Проверьте выбранные цели'}if(err){render();return}if(s<4){await qSaveDraft();questionnaireStep++;render();scrollTo(0,0);return}try{clearTimeout(questionnaireTimer);state=await api('questionnaire_save',{answers:a});questionnaireDraft=null;questionnaireStep=0;err='';history.replaceState(null,'','/');tab='home';render();scrollTo(0,0)}catch(x){err=x.message;render()}}}
+function qAction(key, goal, details) {
+  if (key === 'nutrition' && goal === 4) {
+    const index = questionnaireQuestions.nutrition[3][0].options.indexOf(details[0]);
+    const actions = ['Попробовать один новый для себя ингредиент', 'Попробовать одно новое для себя блюдо', 'Чередовать привычные продукты и блюда', 'Использовать новое сочетание ингредиентов хотя бы в одном приеме пищи'];
+    if (index !== -1) return actions[index];
+  }
+  if (key === 'recovery' && goal === 4) {
+    const minutes = details[2] === qOtherMinutes ? Number(details[3]) : parseInt(details[2], 10);
+    if (minutes > 0 && minutes <= 1440) return `Проводить ${Math.trunc(minutes)} минут на воздухе и/или на природе`;
+  }
+  if (key === 'recovery' && goal === 5 && questionnaireQuestions.recovery[4][2].options.includes(details[2])) {
+    return `Уделять ${details[2]} одному из выбранных способов расслабления`;
+  }
+  return questionnaireActions[key][goal - 1];
+}
+
+function qRoute(answers) {
+  const screens = [{id: 'intro', stage: 0, title: 'Начнём с ваших целей', type: 'intro'}];
+  qKeys.forEach((key, index) => {
+    const stage = index + 1;
+    const goal = answers.goals[key]?.[0];
+    screens.push({id: key, stage, key, title: 'Какую цель вы хотите выбрать?', type: 'goal'});
+    (questionnaireQuestions[key][goal - 1] || []).forEach((question, detail) => {
+      const customMinutes = key === 'recovery' && goal === 4 && detail === 3;
+      if (customMinutes && answers.details[key]?.[2] !== qOtherMinutes) return;
+      screens.push({...question, id: `${key}-${goal}-${detail}`, stage, key, detail, customMinutes, optional: question.optional && !customMinutes});
+    });
+  });
+  screens.push({id: 'experience', stage: 4, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience'});
+  if (answers.achievement_categories.length) {
+    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text'});
+  }
+  screens.push(
+    {id: 'expert', stage: 4, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
+    {id: 'review', stage: 5, title: 'Ваши цели и ежедневные действия', type: 'review'}
+  );
+  return screens;
+}
+
+function qValue(flow, screen) {
+  const a = flow.answers;
+  if (screen.id === 'experience') return a.achievement_categories.length ? a.achievement_categories : flow.noExperience ? ['none'] : [];
+  if (screen.id === 'expert') return a.expert_willingness;
+  if (screen.id === 'description') return a.achievement_description;
+  if (screen.type === 'goal') return a.goals[screen.key]?.[0];
+  return a.details[screen.key]?.[screen.detail];
+}
+
+function qError(flow, screen) {
+  const a = flow.answers;
+  const value = qValue(flow, screen);
+  if (screen.type === 'intro') return a.name?.trim() && qOffices.includes(a.office) ? '' : 'Укажите имя и выберите офис.';
+  if (screen.type === 'review') return '';
+  if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
+  if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
+  if (screen.type === 'number') {
+    if (screen.optional && !value) return '';
+    if (screen.customMinutes) return Number.isInteger(Number(value)) && Number(value) >= 1 && Number(value) <= 1440 ? '' : 'Укажите целое число от 1 до 1440 минут.';
+    return Number.isFinite(Number(value)) && Number(value) > 0 ? '' : 'Укажите вес в килограммах или пропустите вопрос.';
+  }
+  if (screen.type === 'radio') {
+    const valid = screen.id === 'expert' ? qExpert.some(([id]) => id === value) : screen.options.includes(value);
+    return valid ? '' : 'Выберите вариант ответа.';
+  }
+  return value?.trim() ? '' : 'Введите ответ, чтобы продолжить.';
+}
+
+function qFlow() {
+  if (questionnaire?.owner === state.me.id) return questionnaire;
+  const status = state.questionnaire;
+  const answers = structuredClone(status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
+  answers.goals ??= {};
+  answers.details ??= {};
+  answers.achievement_categories ??= [];
+  if (answers.details.recovery?.[2] !== qOtherMinutes && answers.goals.recovery?.[0] === 4) {
+    answers.details.recovery = (answers.details.recovery || []).slice(0, 3);
+  }
+  const flow = {owner: state.me.id, answers, noExperience: status.draft_no_experience ?? (Boolean(status.completed || answers.expert_willingness) && !answers.achievement_categories.length), edit: null, status: 'Черновик сохраняется автоматически'};
+  const route = qRoute(answers);
+  const firstMissing = route.findIndex(screen => qError(flow, screen));
+  const saved = route.findIndex(screen => screen.id === status.draft_position);
+  const fallback = firstMissing < 0 ? route.length - 1 : firstMissing;
+  const savedEdit = qKeys.includes(status.draft_edit) && route[saved]?.key === status.draft_edit;
+  flow.position = route[saved < 0 ? fallback : savedEdit ? saved : Math.min(saved, fallback)].id;
+  if (savedEdit) flow.edit = status.draft_edit;
+  questionnaire = flow;
+  return flow;
+}
+
+function qChoices(items, value, multiple = false) {
+  return `<div class="goal-list">${items.map(([id, label]) => `<label class="goal-option"><input type="${multiple ? 'checkbox' : 'radio'}" name="answer" value="${esc(id)}" ${(multiple ? value?.includes(id) : value === id) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+}
+
+function qSummary(answers) {
+  return `<div class="q-plan">${qKeys.map((key, index) => {
+    const goal = answers.goals[key]?.[0];
+    return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]} · 21 день</p>
+      <h3>${esc(questionnaireGoals[key][goal - 1])}</h3>
+      <p class="muted small">Ежедневное действие</p><p>${esc(qAction(key, goal, answers.details[key] || []))}</p>
+      <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить цель. ${qStages[index + 1]}">Изменить цель</button></section>`;
+  }).join('')}</div>`;
+}
+
+function qBody(flow, screen) {
+  const a = flow.answers;
+  const value = qValue(flow, screen);
+  if (screen.type === 'intro') {
+    return `<p class="muted">Ваши ответы помогут настроить личный трекер и подобрать команду с близкими целями. Заполнение займёт около 3–5 минут.</p>
+      <p class="muted small">Ответы можно редактировать в течение 72 часов после отправки, пока открыто анкетирование.</p>
+      <label class="field-wrap"><span class="field-label">Имя и фамилия</span><input class="field-input" name="name" maxlength="120" value="${esc(a.name)}" autocomplete="name"></label>
+      <label class="field-wrap"><span class="field-label">Офис</span><select class="field-input" name="office"><option value="">Выберите офис</option>${qOffices.map(city => `<option ${a.office === city ? 'selected' : ''}>${city}</option>`).join('')}</select></label>`;
+  }
+  if (screen.type === 'review') return qSummary(a);
+  if (screen.type === 'goal') return qChoices(questionnaireGoals[screen.key].map((goal, i) => [i + 1, questionnaireGoalEmoji[screen.key][i] + ' ' + goal]), value);
+  if (screen.type === 'experience') return qChoices(qExperience, value, true);
+  if (screen.type === 'text' || screen.type === 'number') {
+    const field = screen.type === 'text'
+      ? `<textarea class="field-input" name="answer" maxlength="1000" rows="4">${esc(value)}</textarea>`
+      : `<input class="field-input" name="answer" type="number" ${screen.customMinutes ? 'min="1" max="1440" step="1" inputmode="numeric"' : 'min="0" step="any" inputmode="decimal"'} value="${esc(value)}">`;
+    const label = screen.type === 'text' ? 'Ваш ответ' : screen.customMinutes ? 'Минуты' : 'Вес, кг';
+    return `<label class="field-wrap"><span class="field-label">${label}</span>${field}</label>`;
+  }
+  return qChoices(screen.id === 'expert' ? qExpert : screen.options.map(option => [option, option]), value, screen.type === 'multi');
+}
+
+function questionnairePage() {
+  const flow = qFlow();
+  const screen = qRoute(flow.answers).find(item => item.id === flow.position);
+  const reviewing = screen.type === 'review';
+  const progress = screen.stage + 1;
+  const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
+  return `<div class="questionnaire-shell mx-auto">${header()}<main class="main">
+    <div class="q-heading"><div class="q-top">${screen.stage ? '<button class="btn-secondary" type="button" id="q-back">← Назад</button>' : ''}
+      <p class="muted">${qStages[screen.stage]} · ${progress} из ${qStages.length}</p></div>
+      <div class="q-segments" role="progressbar" aria-label="Этап анкеты" aria-valuemin="0" aria-valuemax="${qStages.length}" aria-valuenow="${progress}" aria-valuetext="${qStages[screen.stage]}, этап ${progress} из ${qStages.length}">
+        ${qStages.map((_, i) => `<span${i < progress ? ' class="q-segment-active"' : ''}></span>`).join('')}</div></div>
+    <form id="questionnaire-form" novalidate aria-labelledby="q-title">
+      <h1 id="q-title" tabindex="-1">${esc(screen.title)}</h1>
+      <div class="q-body">${qBody(flow, screen)}</div>
+      <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
+      <div class="q-controls"><button class="btn-primary" type="submit">${action}</button>
+        ${screen.optional ? '<button class="btn-secondary" type="button" id="q-skip">Пропустить</button>' : ''}
+        <p class="muted small" role="status" id="q-save-status">${esc(flow.status)}</p>
+        <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button></div>
+    </form></main></div>`;
+}
+
+function qCollect(flow, screen, form) {
+  const fields = new FormData(form);
+  const answers = flow.answers;
+  const value = String(fields.get('answer') ?? '');
+  if (screen.type === 'intro') {
+    answers.name = String(fields.get('name') ?? '').trim();
+    answers.office = String(fields.get('office') ?? '');
+  } else if (screen.type === 'goal') {
+    const goal = Number(value);
+    if (goal && goal !== answers.goals[screen.key]?.[0]) {
+      answers.goals[screen.key] = [goal];
+      answers.details[screen.key] = [];
+    }
+  } else if (screen.id === 'experience') {
+    const selected = fields.getAll('answer');
+    flow.noExperience = selected.includes('none');
+    answers.achievement_categories = selected.filter(id => id !== 'none');
+    if (!answers.achievement_categories.length) answers.achievement_description = '';
+  } else if (screen.id === 'description') {
+    answers.achievement_description = value;
+  } else if (screen.id === 'expert') {
+    answers.expert_willingness = value;
+  } else if (screen.key) {
+    const details = answers.details[screen.key] ??= [];
+    details[screen.detail] = screen.type === 'multi' ? fields.getAll('answer') : value;
+    if (screen.id === 'recovery-4-2' && value !== qOtherMinutes) details.length = Math.min(details.length, 3);
+  }
+}
+
+function qSaveStatus(flow, message, failed = false) {
+  flow.status = message;
+  flow.saveFailed = failed;
+  if (questionnaire !== flow) return;
+  const status = $('#q-save-status');
+  const retry = $('#q-retry');
+  if (status) status.textContent = message;
+  if (retry) retry.hidden = !failed;
+}
+
+function qSaveDraft(flow) {
+  clearTimeout(flow.timer);
+  flow.timer = null;
+  if (flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
+  const revision = flow.revision = (flow.revision || 0) + 1;
+  const payload = {answers: structuredClone(flow.answers), position: flow.position, edit: flow.edit, no_experience: flow.noExperience};
+  qSaveStatus(flow, 'Сохраняем черновик…');
+  flow.pending = Promise.resolve(flow.pending).then(async () => {
+    if (revision !== flow.revision || flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
+    try {
+      await api('questionnaire_draft', payload);
+      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Черновик сохранён');
+    } catch (error) {
+      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Не удалось сохранить черновик. ' + error.message, true);
+    }
+  });
+}
+
+function qNavigate(flow, position) {
+  flow.position = position;
+  flow.error = '';
+  qSaveDraft(flow);
+  render();
+  scrollTo(0, 0);
+  $('#q-title')?.focus({preventScroll: true});
+}
+
+function bindQuestionnaire() {
+  const form = $('#questionnaire-form');
+  const flow = qFlow();
+  const screen = qRoute(flow.answers).find(item => item.id === flow.position);
+  const error = $('#q-error');
+  function showError(message) {
+    flow.error = message;
+    error.textContent = message;
+    error.hidden = !message;
+  }
+  function collect(event) {
+    if (screen.id === 'experience' && event.target.checked) {
+      form.querySelectorAll('input[name="answer"]').forEach(input => {
+        if (input !== event.target && (input.value === 'none' || event.target.value === 'none')) input.checked = false;
+      });
+    }
+    qCollect(flow, screen, form);
+    showError('');
+    clearTimeout(flow.timer);
+    qSaveStatus(flow, 'Изменения ещё не сохранены');
+    flow.timer = setTimeout(() => {
+      flow.timer = null;
+      qSaveDraft(flow);
+    }, 400);
+  }
+  function advance() {
+    const route = qRoute(flow.answers);
+    const next = route[route.findIndex(item => item.id === screen.id) + 1];
+    if (flow.edit && next.stage !== screen.stage) {
+      flow.edit = null;
+      qNavigate(flow, 'review');
+      return;
+    }
+    qNavigate(flow, next.id);
+  }
+  form.addEventListener('change', collect);
+  form.addEventListener('input', event => {
+    if (event.target.matches('textarea, input:not([type="radio"], [type="checkbox"])')) collect(event);
+  });
+  $('#q-back')?.addEventListener('click', () => {
+    if (flow.submitting) return;
+    qCollect(flow, screen, form);
+    const route = qRoute(flow.answers);
+    const previous = route[route.findIndex(item => item.id === screen.id) - 1];
+    if (flow.edit && previous?.stage !== screen.stage) {
+      const missing = route.find(item => item.key === flow.edit && qError(flow, item));
+      if (missing) {
+        qNavigate(flow, missing.id);
+        showErrorOnScreen(flow, qError(flow, missing));
+        return;
+      }
+      flow.edit = null;
+      qNavigate(flow, 'review');
+    } else if (previous) qNavigate(flow, previous.id);
+  });
+  $('#q-skip')?.addEventListener('click', () => {
+    flow.answers.details[screen.key] ??= [];
+    flow.answers.details[screen.key][screen.detail] = '';
+    advance();
+  });
+  $('#q-retry').onclick = () => qSaveDraft(flow);
+  form.querySelectorAll('[data-q-edit]').forEach(button => {
+    button.onclick = () => {
+      if (flow.submitting) return;
+      flow.edit = button.dataset.qEdit;
+      qNavigate(flow, flow.edit);
+    };
+  });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (flow.submitting) return;
+    qCollect(flow, screen, form);
+    showError('');
+    const message = qError(flow, screen);
+    if (message) {
+      showError(message);
+      return;
+    }
+    if (screen.type !== 'review') {
+      advance();
+      return;
+    }
+    const missing = qRoute(flow.answers).find(item => qError(flow, item));
+    if (missing) {
+      qNavigate(flow, missing.id);
+      showErrorOnScreen(flow, qError(flow, missing));
+      return;
+    }
+    clearTimeout(flow.timer);
+    flow.timer = null;
+    flow.submitting = true;
+    const buttons = [...form.querySelectorAll('button'), $('#q-back')].filter(Boolean);
+    buttons.forEach(button => { button.disabled = true; });
+    qSaveStatus(flow, 'Отправляем анкету…');
+    try {
+      await flow.pending;
+      state = await api('questionnaire_save', {answers: flow.answers});
+      questionnaire = null;
+      err = '';
+      history.replaceState(null, '', '/');
+      tab = 'home';
+      render();
+      scrollTo(0, 0);
+    } catch (error) {
+      flow.submitting = false;
+      buttons.forEach(button => { button.disabled = false; });
+      qSaveStatus(flow, '');
+      showError(error.message);
+    }
+  };
+}
+
+function showErrorOnScreen(flow, message) {
+  flow.error = message;
+  const error = $('#q-error');
+  error.textContent = message;
+  error.hidden = false;
+}
+
+
 function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="/anketa">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${x.completed?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
 function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return card('Распределение по командам',`<div class="cards">${[

@@ -1,0 +1,154 @@
+<style>
+  #keepfit-preview {padding:20px 10px;color-scheme:light dark}
+  #keepfit-preview .phone {--surface:light-dark(#f2f0ee,#151817);--tile:light-dark(#e6e2de,#252928);--ink:light-dark(#202322,#eeefeb);--dim:light-dark(#565956,#adafac);--mint:light-dark(#08796b,#2ed9c3);box-sizing:border-box;max-width:420px;margin:auto;padding:22px;border-radius:26px;background:var(--surface);color:var(--ink);font:400 15px/1.45 system-ui,sans-serif}
+  #keepfit-preview .top {display:flex;justify-content:space-between;align-items:center;gap:8px}
+  #keepfit-preview .brand {font-weight:750;letter-spacing:.07em;color:var(--mint)}
+  #keepfit-preview .stage {color:var(--dim);font-size:13px;margin-top:14px}
+  #keepfit-preview .track {display:flex;gap:5px;margin:7px 0 24px}
+  #keepfit-preview .track span {flex:1;height:4px;background:var(--tile);border-radius:9px}
+  #keepfit-preview .track .done {background:var(--mint)}
+  #keepfit-preview h2 {font:650 clamp(21px,5vw,28px)/1.16 system-ui;margin:0 0 12px;letter-spacing:-.025em}
+  #keepfit-preview p {margin:0 0 12px}
+  #keepfit-preview .muted {color:var(--dim)}
+  #keepfit-preview .answers {display:grid;gap:8px;margin:16px 0}
+  #keepfit-preview .option {display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;box-sizing:border-box;border:1px solid transparent;border-radius:12px;background:var(--tile)}
+  #keepfit-preview .option:has(input:checked) {border-color:var(--mint);background:color-mix(in srgb,var(--tile),var(--mint) 10%)}
+  #keepfit-preview input {accent-color:var(--mint)}
+  #keepfit-preview .field {display:grid;gap:5px}
+  #keepfit-preview .field :is(input,select,textarea) {box-sizing:border-box;width:100%;font:inherit;padding:10px;border:1px solid var(--dim);border-radius:10px;background:var(--surface);color:var(--ink)}
+  #keepfit-preview button {font:inherit;min-height:44px;padding:6px 10px;border:0;border-radius:11px;background:transparent;color:var(--mint)}
+  #keepfit-preview .next {width:100%;background:#2ed9c3;color:#202322;font-weight:650}
+  #keepfit-preview .skip {width:100%;margin-top:4px}
+  #keepfit-preview .plan {padding:12px;background:var(--tile);border-radius:12px}
+  #keepfit-preview .plan p {margin:3px 0}
+  #keepfit-preview .plan button {padding-left:0}
+  #keepfit-preview [role=alert] {margin:0 0 8px}
+</style>
+<div id="keepfit-preview" class="viz-dotted-background">
+  <section class="phone" aria-label="Демо анкеты KeepFit">
+    <header class="top"><span class="brand">KeepFit</span><button type="button" data-back>← Назад</button></header>
+    <div class="stage"></div>
+    <div class="track" aria-hidden="true"></div>
+    <form></form>
+  </section>
+</div>
+<script>
+(() => {
+  const catalog = {"goals":{"nutrition":["Снизить вес за счет дефицита калорий","Питаться сбалансировано","Регулярно пить воду","Разнообразить рацион","Наладить режим питания","Сократить количество нежелательных продуктов в рационе"],"movement":["Увеличить количество шагов","Сократить время непрерывного сидения","Добавить разминку или танцевальную паузу","Придерживаться плана тренировок (силовые/кардио/гибкость)","Регулярно заниматься выбранным видом спорта"],"recovery":["Спать свою норму часов","Выстроить режим сна","Убирать гаджеты минимум за час до сна","Гулять неспешно на свежем воздухе минимум 30 минут в день","Практиковать осознанный отдых (медитацию, дыхательные техники) для восстановления сил"]},"questions":{"nutrition":[[{"title":"Знаете ли вы свою индивидуальную суточную норму калорий?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false},{"title":"Сколько килограммов вы хотели бы сбросить?","options":["1–2 кг","3–5 кг","6–10 кг","Более 10 кг","Пока не определился(ась)"],"type":"radio","optional":false},{"title":"Какой у вас сейчас вес? (необязательно, кг)","options":[],"type":"number","optional":true}],[{"title":"Знакомы ли вы с принципом сбалансированной тарелки?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false},{"title":"Как часто сейчас вам удается собирать сбалансированную тарелку?","options":["Каждый основной прием пищи","Хотя бы раз в день","Несколько раз в неделю","Редко, не придерживаюсь","Не знаю, что считать сбалансированной тарелкой"],"type":"radio","optional":false}],[{"title":"Знаете ли вы свою индивидуальную потребность в жидкости?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false},{"title":"Сколько стаканов воды вы выпиваете в среднем за день?","options":["Около 0–3 стаканов","Более 3 стаканов, но меньше своей индивидуальной нормы","Выпиваю норму","Не знаю"],"type":"radio","optional":false}],[{"title":"Как вы хотите разнообразить свой рацион?","options":["Пробовать новые, непривычные для меня ингредиенты","Пробовать новые блюда","Чередовать привычные продукты и блюда","Использовать новые сочетания ингредиентов"],"type":"radio","optional":false},{"title":"Насколько разнообразны продукты и блюда в вашем рацион сейчас?","options":["Однообразный рацион – чаще всего ем одни и те же продукты и блюда","Умеренно разнообразный рацион – периодически чередую привычные продукты и блюда, но редко пробую что-то другое","Разнообразный рацион – регулярно включаю разные продукты и блюда"],"type":"radio","optional":false}],[{"title":"Есть ли у вас представление о том, какой режим питания вам нужен и полезен для вас?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false},{"title":"Что в своем текущем режиме питания вы хотели бы изменить? Например: есть в одно время, сократить перекусы и пропуски основных приемов пищи, не есть на ночь.","options":[],"type":"text","optional":false}],[{"title":"Какие продукты или напитки вы хотите употреблять реже?","options":["Сладости и продукты с добавленным сахаром","Ультрапереработанные продукты","Энергетические напитки","Кофеиносодержащие напитки"],"type":"multi","optional":false},{"title":"Знаете ли вы, какое количество выбранных продуктов или напитков допустимо для вас?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false},{"title":"Как часто вы употребляете выбранные продукты или напитки больше, чем планировали?","options":["Ежедневно","Еженедельно","Ежемесячно","Не знаю свою норму"],"type":"radio","optional":false}]],"movement":[[{"title":"Знаете ли вы свою желаемую норму шагов?","options":["Да","Нет"],"type":"radio","optional":false},{"title":"Сколько шагов вы проходите в среднем за день?","options":["Менее 3 000","3 000–7 000","7 000–10 000","Более 10 000","Не отслеживаю"],"type":"radio","optional":false}],[{"title":"Знаете ли вы, через сколько времени лучше подвигаться после непрерывного сидения?","options":["Да","Нет"],"type":"radio","optional":false},{"title":"Как часто в течение рабочего дня вы встаете из-за стола, чтобы немного подвигаться?","options":["Один раз в час или чаще","Каждые 2–3 часа","Практически весь рабочий день провожу сидя"],"type":"radio","optional":false}],[{"title":"Как часто сейчас вы делаете разминку или танцевальную паузу?","options":["Ежедневно","Еженедельно","Редко или никогда"],"type":"radio","optional":false}],[{"title":"Есть ли у вас план тренировок?","options":["Да, есть, и я регулярно ему следую","Да, есть, но не всегда его придерживаюсь","Нет, пока нет плана тренировок"],"type":"radio","optional":false},{"title":"Как часто сейчас вы тренируетесь?","options":["Три и более раз в неделю","Два раза в неделю","Один раз в неделю","Реже одного раза в неделю","Не занимаюсь"],"type":"radio","optional":false}],[{"title":"Каким видом спорта вы хотите заниматься регулярно?","options":["Бег или велоспорт","Плавание","Командные виды спорта (футбол, волейбол, баскетбол)","Теннис, настольный теннис, бадминтон, падел","Танцы","Единоборства","Лыжи, сноуборд, коньки","Другой вид спорта"],"type":"radio","optional":false},{"title":"Есть ли у вас план тренировок?","options":["Да","Нет"],"type":"radio","optional":false},{"title":"Занимаетесь ли вы сейчас этим видом спорта?","options":["Да, регулярно","Редко","Пробовал(а), но пока не занимаюсь","Нет"],"type":"radio","optional":false}],[],[],[],[],[]],"recovery":[[{"title":"Сколько часов вы обычно спите за ночь?","options":["Менее 4 часов","4–5 часов","6–7 часов","8–9 часов","Более 9 часов"],"type":"radio","optional":false},{"title":"Знаете ли вы, сколько часов сна вам необходимо для поддержания здоровья?","options":["Да, знаю","Нет, не знаю"],"type":"radio","optional":false}],[{"title":"Насколько стабилен ваш режим сна сейчас?","options":["Ложусь и просыпаюсь примерно в одно время каждый день","Когда как","Ложусь и просыпаюсь в разное время"],"type":"radio","optional":false},{"title":"Определили ли вы для себя конкретное время, когда хотите ложиться спать и просыпаться?","options":["Да","Нет"],"type":"radio","optional":false}],[{"title":"Определили ли вы для себя конкретное время, когда хотите откладывать устройство до отхода ко сну?","options":["Да","Нет"],"type":"radio","optional":false},{"title":"За какое время до сна вы сейчас откладываете устройства?","options":["Засыпаю с экраном в руках","За 30 минут","За 1 час","За 2 часа и больше"],"type":"radio","optional":false}],[{"title":"Определили ли вы для себя, сколько времени хотите проводить на воздухе и/или на природе?","options":["Да","Нет"],"type":"radio","optional":false},{"title":"Сколько времени в обычный рабочий день вы проводите на воздухе и/или на природе?","options":["Менее 30 минут","30–60 минут","Более часа","2 часа и более"],"type":"radio","optional":false},{"title":"Сколько времени вы хотите ежедневно проводить на воздухе и/или на природе?","options":["15 минут","30 минут","45 минут","60 минут","Другое количество минут"],"type":"radio","optional":false},{"title":"Если выбрали другое количество, укажите минуты","options":[],"type":"number","optional":true}],[{"title":"Какие способы расслабления вы хотели бы практиковать?","options":["Дыхательные упражнения","Медитация","Упражнения на расслабление мышц","Прослушивание спокойной музыки","Отдых в тишине без телефона и других отвлекающих факторов","Практики осознанности","Другое"],"type":"multi","optional":false},{"title":"Как часто сейчас вы специально выделяете время, чтобы расслабиться и снять напряжение?","options":["Ежедневно","Несколько раз в неделю","Примерно раз в неделю","Реже одного раза в неделю","Практически никогда"],"type":"radio","optional":false},{"title":"Сколько времени вы готовы ежедневно уделять расслаблению?","options":["5 минут","10 минут","15 минут","20 минут и более"],"type":"radio","optional":false}]]},"actions":{"nutrition":["Придерживаться индивидуального плана питания с умеренным дефицитом калорий","Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки","Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей","Чередовать привычные продукты и блюда","Придерживаться индивидуального режима питания","Соблюдать выбранное ограничение на сегодня"],"movement":["Выполнять индивидуальную цель по количеству шагов или выбранной активности","Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме","Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут","Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану","Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану"],"recovery":["Выделять достаточно времени на ночной сон с учетом индивидуальной потребности","Придерживаться выбранного времени отхода ко сну и пробуждения","Откладывать телефон и другие экраны за выбранное время до сна","Проводить время на воздухе и/или на природе","Уделять время одному из выбранных способов расслабления","Выполнять хотя бы одно запланированное занятие для отдыха и восстановления"]}};
+  const root = document.getElementById('keepfit-preview');
+  const form = root.querySelector('form');
+  const back = root.querySelector('[data-back]');
+  const stageNames = ['Знакомство','Питание','Движение','Восстановление','Опыт и экспертность','Проверка плана'];
+  const keys = ['nutrition','movement','recovery'];
+  const answers = {};
+  let current = 'movement';
+  let shown;
+  let editing = '';
+  let done = false;
+  answers.nutrition = '1';
+  answers['nutrition-1-0'] = 'Да, знаю';
+  answers['nutrition-1-1'] = 'Хотя бы раз в день';
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+  const item = (id, stage, title, options, type = 'radio', optional = false) => ({id,stage,title,options,type,optional});
+  function screens() {
+    const list = [item('intro',0,'Начнём с ваших целей',[], 'intro')];
+    keys.forEach((key, index) => {
+      list.push(item(key,index+1,'Какую цель вы хотите выбрать?',catalog.goals[key]));
+      const goal = answers[key];
+      (catalog.questions[key][goal] || []).forEach((q, i) => {
+        if (key === 'recovery' && goal === '3' && i === 3 && answers['recovery-3-2'] !== 'Другое количество минут') return;
+        list.push(item(key+'-'+goal+'-'+i,index+1,q.title,q.options,q.type,q.optional && !(key === 'recovery' && goal === '3')));
+      });
+    });
+    list.push(item('experience',4,'Есть ли у вас опыт, которым вы готовы поделиться?',[...stageNames.slice(1,4),'Пока нет такого опыта'],'multi'));
+    if (answers.experience?.some(value => value !== 'Пока нет такого опыта')) list.push(item('description',4,'Кратко расскажите о своём опыте',[],'text'));
+    list.push(item('expert',4,'Хотели бы вы помогать коллегам как эксперт?',['Да','Возможно, хочу узнать подробнее','Пока нет']));
+    list.push(item('plan',5,'Ваши цели и ежедневные действия',[],'plan'));
+    return list;
+  }
+  function action(key, goal) {
+    if (key === 'nutrition' && goal === '3') {
+      const index = catalog.questions.nutrition[3][0].options.indexOf(answers['nutrition-3-0']);
+      if (index >= 0) return ['Попробовать один новый для себя ингредиент','Попробовать одно новое для себя блюдо','Чередовать привычные продукты и блюда','Использовать новое сочетание ингредиентов хотя бы в одном приеме пищи'][index];
+    }
+    if (key === 'recovery' && goal === '3') {
+      const minutes = answers['recovery-3-2'] === 'Другое количество минут' ? answers['recovery-3-3'] : parseInt(answers['recovery-3-2'],10);
+      if (minutes > 0) return 'Проводить '+minutes+' минут на воздухе и/или на природе';
+    }
+    if (key === 'recovery' && goal === '4' && answers['recovery-4-2']) return 'Уделять '+answers['recovery-4-2']+' одному из выбранных способов расслабления';
+    return catalog.actions[key][goal];
+  }
+  function render() {
+    shown = screens().find(q => q.id === current) || screens()[0];
+    const {id, stage, title, options, type, optional} = shown;
+    const value = answers[id];
+    back.hidden = stage === 0 || done;
+    root.querySelector('.stage').textContent = stageNames[stage] + ' · ' + (stage+1) + ' из 6';
+    root.querySelector('.track').innerHTML = stageNames.map((_,i) => '<span class="'+(i<=stage?'done':'')+'"></span>').join('');
+    let body = '';
+    if (type === 'intro') body = '<p class="muted">Ответы помогут настроить личный трекер и подобрать команду с близкими целями.</p><div class="answers"><label class="field">Имя и фамилия<input name="name" maxlength="120" value="'+esc(answers.name || 'Алекс Соколов')+'"></label><label class="field">Офис<select name="office"><option value="">Выберите офис</option>'+['Москва','Санкт-Петербург','Пермь','Дубай'].map(city=>'<option '+((answers.office || 'Москва')===city?'selected':'')+'>'+city+'</option>').join('')+'</select></label></div>';
+    else if (type === 'plan') body = '<div class="answers">'+keys.map((key,i)=>'<section class="plan"><p class="muted">'+stageNames[i+1]+' · 21 день</p><p><strong>'+esc(catalog.goals[key][answers[key]])+'</strong></p><p>'+esc(action(key,answers[key]))+'</p><button type="button" data-edit="'+key+'">Изменить цель</button></section>').join('')+'</div>';
+    else if (type === 'text' || type === 'number') body = '<div class="answers"><label class="field"><span>'+ (type === 'text' ? 'Ваш ответ' : 'Число')+'</span>'+(type === 'text' ? '<textarea name="answer" maxlength="1000" rows="3">'+esc(value)+'</textarea>' : '<input type="number" name="answer" min="0" '+(optional?'step="any"':'max="1440" step="1"')+' value="'+esc(value)+'">')+'</label></div>';
+    else body = '<div class="answers" role="group" aria-labelledby="keepfit-question">'+options.map((label,i)=>{
+      const v = keys.includes(id) ? String(i) : label;
+      const checked = type === 'multi' ? value?.includes(v) : value === v;
+      return '<label class="option"><input name="answer" type="'+(type==='multi'?'checkbox':'radio')+'" value="'+esc(v)+'" '+(checked?'checked':'')+'><span>'+esc(label)+'</span></label>';
+    }).join('')+'</div>';
+    form.innerHTML = '<h2 id="keepfit-question">'+(done?'Анкета заполнена':esc(title))+'</h2>'+(done?'<p class="muted" role="status">В KeepFit после отправки откроется главная страница.</p>':body+'<p role="alert" hidden></p><button class="next" type="submit">'+(type==='plan'?'Отправить анкету':'Продолжить')+'</button>'+(optional?'<button type="button" class="skip" data-skip>Пропустить</button>':''));
+  }
+  function read() {
+    const fields = new FormData(form);
+    const {id,type} = shown;
+    if (type === 'intro') {
+      answers.name = fields.get('name').trim();
+      answers.office = fields.get('office');
+      return answers.name && answers.office;
+    }
+    if (type === 'plan') return true;
+    const value = type === 'multi' ? fields.getAll('answer') : (fields.get('answer') || '').trim();
+    if (keys.includes(id) && value && answers[id] !== value) Object.keys(answers).filter(key=>key.startsWith(id+'-')).forEach(key=>delete answers[key]);
+    answers[id] = value;
+    if (id === 'recovery-3-2' && value !== 'Другое количество минут') delete answers['recovery-3-3'];
+    if (id === 'experience' && (!value.length || value.includes('Пока нет такого опыта'))) delete answers.description;
+    if (type === 'number') return value !== '' && Number(value) > 0;
+    return value.length > 0;
+  }
+  function advance() {
+    const list = screens();
+    const next = list[list.findIndex(q=>q.id===current)+1];
+    if (editing && next?.stage !== shown.stage) { current = 'plan'; editing = ''; }
+    else if (next) current = next.id;
+    else done = true;
+    render();
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (read() || shown.optional) advance();
+    else {
+      const alert = form.querySelector('[role=alert]');
+      alert.textContent = shown.type === 'intro' ? 'Укажите имя и офис.' : 'Укажите ответ, чтобы продолжить.';
+      alert.hidden = false;
+    }
+  });
+  form.addEventListener('change', event => {
+    if (shown.id !== 'experience' || !event.target.checked) return;
+    const none = 'Пока нет такого опыта';
+    form.querySelectorAll('input[name=answer]').forEach(input => {
+      if (input !== event.target && (input.value === none || event.target.value === none)) input.checked = false;
+    });
+  });
+  form.addEventListener('click', event => {
+    if (event.target.hasAttribute('data-skip')) { delete answers[current]; advance(); }
+    if (event.target.dataset.edit) { editing = event.target.dataset.edit; current = editing; render(); }
+  });
+  back.addEventListener('click', () => {
+    read();
+    const list = screens();
+    const previous = list[list.findIndex(q=>q.id===current)-1];
+    if (editing && previous?.stage !== shown.stage) { current = 'plan'; editing = ''; }
+    else if (previous) current = previous.id;
+    render();
+  });
+  render();
+})();
+</script>
