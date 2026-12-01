@@ -53,23 +53,61 @@ matchMedia('(max-width: 860px)').addEventListener('change', event => {
   if (!event.matches) $('#mobile-nav[open]')?.close();
 });
 
+function renderWelcomeBanners() {
+  $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
+    <img src="/assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+    <img src="/assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+    <div class="welcome-banners__race">
+      <img src="/assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <span class="welcome-banners__car-cover" aria-hidden="true"></span>
+      <span class="welcome-banners__car" aria-hidden="true"></span>
+    </div>
+    <img src="/assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
+    <img src="/assets/intro/5.webp?v=2" width="1669" height="942" alt="Сообщество даёт знакомства по интересам, поддержку команды, обмен опытом, индивидуальные цели, привычки под свой график и шанс выиграть авиабилет.">
+    <div class="welcome-banners__finish">
+      <img src="/assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
+      <a class="welcome-banners__join" href="/anketa" aria-label="Вступить в сообщество и перейти к интро"></a>
+    </div>
+  </main>`;
+  const race = $('.welcome-banners__race');
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    race.classList.add('welcome-banners__race--started');
+    observer.disconnect();
+  }, {threshold: 0.5});
+  observer.observe($('.welcome-banners__car-cover'));
+}
+
 function renderProductIntro() {
   const scenes = [
-    'Юрист завершает выступление за трибуной. Коллега показывает большой палец.',
-    'Вечером юрист закрывает папку с делом.',
-    'Дома он кладёт ключи на тумбочку.',
-    'Он садится в кресло, и от натянувшейся рубашки отлетает пуговица.',
-    'Он мечтает о море, но расстраивается, глядя на рубашку.',
-    'В холодильнике яйца, сосиски и хлеб. Он с тоской представляет одну и ту же яичницу.',
-    'Он оживляется, увидев в кухонном шкафу чипсы, шоколад и газировку.',
-    'У него болит живот. На шкале самочувствия осталась одна красная отметка.',
-    'Механик говорит: «Поможем тебе восстановиться».',
-    'Сервисная карта: питание, сон, движение, самочувствие.',
+    [1, 'Юрист завершает речь за трибуной и протягивает руку к слушателям. Коллега показывает большой палец.'],
+    [2, 'Вечером юрист закрывает папку с делом.'],
+    [3, 'Дома он кладёт ключи на тумбочку.'],
+    [4, 'Он садится в кресло. Пуговица отлетает, вырастает на переднем плане и ухмыляется. Герой смотрит на рубашку, затем закатывает глаза от досады.'],
+    [6, 'Он открывает холодильник и закатывает глаза. В мыслях сменяются тарелки, но на каждой снова яичница, сосиски и хлеб.'],
+    [7, 'Герой в рубашке берёт пачку чипсов и улыбается зрителю. Он вскрывает пачку, откусывает чипс, а затем морщится и хватается за живот.'],
+    [8, 'Он в ужасе смотрит на шкалу «Здоровье». Осталась одна красная отметка.'],
+    [9, 'Механик дважды стучит в дверь: «Тук-тук!»'],
+    [10, 'Герой открывает дверь. Он выглядит болезненно и грустно, держится за живот. Механик говорит: «Мы вам поможем».'],
+    [11, 'Сервисная карта: питание, движение, восстановление.'],
+  ];
+  const details = [
+    '<span class="intro-detail intro-verdict">Дело выиграно!</span>',
+    '',
+    '<span class="intro-detail intro-keys">дзынь!</span>',
+    '<span class="intro-detail intro-pop">щёлк!</span><span class="intro-button"><i></i></span>',
+    `<div class="intro-meals">${[1, 2, 3].map(meal =>
+      `<img src="/assets/intro/story/6-meal-${meal}.jpg" alt="">`).join('')}</div>`,
+    '<span class="intro-detail intro-spark">✦</span>',
+    '<div class="intro-health"><div class="intro-gauge"><i></i><i></i><i></i><i></i><i></i></div><span>Здоровье</span></div>',
+    '<span class="intro-knocks"><span>Тук</span><span>-тук!</span></span><span class="intro-knock-impact"></span>',
+    '<span class="intro-speech">Мы вам поможем</span>',
+    '',
   ];
   $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
     <p class="product-intro__progress" aria-hidden="true"></p>
     <div class="product-intro__scene">
-      <img class="product-intro__image" alt="">
+      <div class="product-intro__art"></div>
       <p class="product-intro__description sr-only" role="status"></p>
     </div>
     <button class="product-intro__next" type="button" aria-label="Следующий кадр">
@@ -78,33 +116,104 @@ function renderProductIntro() {
     <a class="product-intro__join" href="/anketa?start=1" hidden>Ознакомиться</a>
   </main>`;
 
-  const image = $('.product-intro__image');
+  const art = $('.product-intro__art');
   const description = $('.product-intro__description');
   const progress = $('.product-intro__progress');
   const next = $('.product-intro__next');
   const join = $('.product-intro__join');
-  const frameUrl = index => `/assets/intro/story/${index + 1}.jpg`;
+  const artwork = {
+    1: ['1-pose-1', '1-pose-2'],
+    4: ['4-pose-1', '4-pose-2', '4-annoyed', '4-eye-roll'],
+    6: ['6-pose-1', '6-pose-2', '6-reaction'],
+    7: ['7-cupboard', '7-grab-chips', '7-smile', '7-open-bag', '7-bite', '7-stomach'],
+    8: ['8-health'],
+    9: ['9-knock-ready', '9-door-knock'],
+    10: ['10-door-ajar', '10-door-opening', '10-mechanic-door'],
+    11: ['10-service'],
+  };
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const frameUrl = file => `/assets/intro/story/${file}.jpg`;
+  const frameFiles = frame => artwork[frame] ?? [String(frame)];
+  const knock = new Audio('/assets/intro/story/door-knock.wav');
+  // These are the two impact onsets in door-knock.wav, in seconds.
+  const knockOnsets = [0.08, 0.33];
   let index = 0;
-  let upcoming;
+  let upcoming = [];
+
+  function playKnocks(image) {
+    function syncKnocks(readTime) {
+      function update() {
+        if (!art.contains(image)) return;
+        const time = readTime();
+        const visibleHits = knockOnsets.filter(onset => time >= onset).length;
+        const contact = Math.max(...knockOnsets.map(onset => {
+          const offset = time - onset;
+          if (offset < 0) return Math.max(0, 1 + offset / 0.035);
+          return Math.max(0, 1 - offset / 0.085);
+        }));
+        art.dataset.knockCount = String(visibleHits);
+        art.style.setProperty('--knock-contact', String(contact));
+        if (time < 0.55) requestAnimationFrame(update);
+      }
+      update();
+    }
+
+    knock.play().then(() => syncKnocks(() => knock.currentTime)).catch(() => {
+      const start = performance.now();
+      syncKnocks(() => (performance.now() - start) / 1000);
+    });
+  }
 
   function showFrame() {
-    image.src = frameUrl(index);
-    image.alt = scenes[index];
-    progress.textContent = `${index + 1} / ${scenes.length}`;
-    description.textContent = `Кадр ${index + 1} из ${scenes.length}. ${scenes[index]}`;
+    const [frame, caption] = scenes[index];
+    const position = index + 1;
+    const files = frameFiles(frame);
+    art.dataset.frame = String(frame);
+    art.dataset.knockCount = '0';
+    art.style.removeProperty('--knock-contact');
+    art.classList.remove('is-playing');
+    art.classList.toggle('portrait-art', Boolean(artwork[frame]));
+    art.innerHTML = `<img class="product-intro__image" alt="">
+      <div class="product-intro__effects" aria-hidden="true">${details[index]}</div>`;
+    const image = art.querySelector('img');
+    image.alt = caption;
+    image.src = frameUrl(files.at(-1));
+
+    const poses = motion.matches ? files.slice(0, -1) : [];
+    const posesReady = poses.map((file, poseIndex) => {
+      const pose = new Image();
+      pose.className = 'product-intro__opening';
+      pose.dataset.pose = String(poseIndex + 1);
+      pose.alt = '';
+      pose.src = frameUrl(file);
+      image.after(pose);
+      return pose.decode().catch(() => pose.remove());
+    });
+    Promise.allSettled([image.decode(), ...posesReady]).then(() => {
+      if (!art.contains(image)) return;
+      art.classList.add('is-playing');
+      if (frame === 9) playKnocks(image);
+    });
+    progress.textContent = `${position} / ${scenes.length}`;
+    description.textContent = `Кадр ${position} из ${scenes.length}. ${caption}`;
 
     if (index === scenes.length - 1) {
       next.hidden = true;
       join.hidden = false;
       join.focus({preventScroll: true});
-      upcoming = null;
+      upcoming = [];
       return;
     }
-    upcoming = new Image();
-    upcoming.src = frameUrl(index + 1);
+    const nextFiles = frameFiles(scenes[position][0]);
+    upcoming = (motion.matches ? nextFiles : nextFiles.slice(-1)).map(file => {
+      const preload = new Image();
+      preload.src = frameUrl(file);
+      return preload;
+    });
   }
 
   next.addEventListener('click', () => {
+    if (scenes[index][0] === 9) knock.pause();
     index++;
     showFrame();
   });
@@ -137,7 +246,8 @@ function render() {
   if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === '/anketa') && state.questionnaire.can_edit) {
     const started = state.questionnaire.draft || (location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1');
     if (!state.questionnaire.completed && !started) {
-      renderProductIntro();
+      if (location.pathname === '/anketa') renderProductIntro();
+      else renderWelcomeBanners();
       return;
     }
     $('#app').innerHTML = questionnairePage();
