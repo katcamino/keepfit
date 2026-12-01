@@ -27,11 +27,12 @@
             "password": "$2y$12$j3nam2NMeI1gR60xlTt2auBahfwCW7AZcoTmkh2WV4am1mHma.06O",
             "name": "Катя",
             "role": "member",
-            "team": "",
+            "team": "Синяя",
             "goal": "",
             "chances": 0,
             "questionnaire_completed": true,
-            "distribution_reveal_seen": "8043428100792ce622d35276"
+            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4",
+            "team_assignment_status": "approved"
         },
         {
             "id": "7b14b51831e8",
@@ -39,11 +40,12 @@
             "password": "$2y$12$CyQcWVQtTXX1WYzLHO0n9.MrZD17UTZeliw6sg9md0iVjKsQyiPX.",
             "name": "Петя",
             "role": "member",
-            "team": "",
+            "team": "Синяя",
             "goal": "",
             "chances": 0,
             "questionnaire_completed": true,
-            "distribution_reveal_seen": "eb7abf6435b2d1afe088e9a2"
+            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4",
+            "team_assignment_status": "approved"
         },
         {
             "id": "f4e887c20993",
@@ -54,7 +56,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "b0b57d50c9e2",
@@ -109,7 +111,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "7b0a5778d15e",
@@ -145,7 +147,10 @@
             "questionnaire_completed": false
         }
     ],
-    "teams": [],
+    "teams": [
+        "Бирюзовая",
+        "Синяя"
+    ],
     "checks": [
         {
             "user": "admin",
@@ -253,6 +258,14 @@
             "habit": "legacy",
             "done": true,
             "updated_at": "2026-11-27T08:35:44+00:00"
+        },
+        {
+            "user": "7b14b51831e8",
+            "date": "2026-11-27",
+            "season": "nutrition",
+            "habit": "6",
+            "done": true,
+            "updated_at": "2026-11-27T10:05:37+00:00"
         }
     ],
     "metrics": [
@@ -486,20 +499,114 @@
                 "achievement_description": "",
                 "expert_willingness": "no"
             }
+        },
+        "f4e887c20993": {
+            "submitted_at": "2026-11-27T09:56:15+00:00",
+            "updated_at": "2026-11-27T09:56:15+00:00",
+            "answers": {
+                "name": "Соня",
+                "office": "Москва",
+                "goals": {
+                    "nutrition": [
+                        6
+                    ],
+                    "movement": [
+                        1
+                    ],
+                    "recovery": [
+                        1
+                    ]
+                },
+                "starting_levels": [],
+                "details": {
+                    "nutrition": [
+                        [
+                            "Кофеиносодержащие напитки"
+                        ],
+                        "Нет, не знаю",
+                        "Ежедневно"
+                    ],
+                    "movement": [
+                        "Да",
+                        "Менее 3 000"
+                    ],
+                    "recovery": [
+                        "4–5 часов",
+                        "Да, знаю"
+                    ]
+                },
+                "daily_actions": {
+                    "nutrition": "Соблюдать выбранное ограничение на сегодня",
+                    "movement": "Выполнять индивидуальную цель по количеству шагов или выбранной активности",
+                    "recovery": "Выделять достаточно времени на ночной сон с учетом индивидуальной потребности"
+                },
+                "custom_goals": [],
+                "achievement_categories": [
+                    "nutrition"
+                ],
+                "achievement_description": "-25 кг",
+                "expert_willingness": "depends"
+            }
+        },
+        "fb24b1c772d3": {
+            "submitted_at": "2026-12-01T15:43:47+00:00",
+            "updated_at": "2026-12-01T15:43:47+00:00",
+            "answers": {
+                "name": "Вика",
+                "office": "Москва",
+                "goals": {
+                    "nutrition": [
+                        1
+                    ],
+                    "movement": [
+                        1
+                    ],
+                    "recovery": [
+                        1
+                    ]
+                },
+                "starting_levels": [],
+                "details": {
+                    "nutrition": [
+                        "Да, знаю",
+                        "3–5 кг",
+                        ""
+                    ],
+                    "movement": [
+                        "Да",
+                        "Менее 3 000"
+                    ],
+                    "recovery": [
+                        "Менее 4 часов",
+                        "Да, знаю"
+                    ]
+                },
+                "daily_actions": {
+                    "nutrition": "Придерживаться индивидуального плана питания с умеренным дефицитом калорий",
+                    "movement": "Выполнять индивидуальную цель по количеству шагов или выбранной активности",
+                    "recovery": "Выделять достаточно времени на ночной сон с учетом индивидуальной потребности"
+                },
+                "custom_goals": [],
+                "achievement_categories": [
+                    "nutrition"
+                ],
+                "achievement_description": "в",
+                "expert_willingness": "depends"
+            }
         }
     },
     "questionnaire_config": {
         "closes_at": null,
-        "assignment_finalized": false
+        "assignment_finalized": true
     },
     "questionnaire_drafts": [],
     "distribution": {
         "distribution_id": 1,
-        "status": "draft",
+        "status": "approved",
         "team_count": 2,
         "algorithm_version": "1.1",
         "created_at": "2026-11-27T08:28:04+00:00",
-        "approved_at": null,
+        "approved_at": "2026-11-27T09:22:41+00:00",
         "source_signature": "e67580cabc373d42382bfd9032e648e51d819e7217620bfc603739d0649a0da4",
         "teams": [
             {
@@ -539,6 +646,7 @@
                 ],
                 "achievements_count": 0
             }
-        ]
+        ],
+        "reveal_token": "1b7ea29ac6bc56499014bfc4"
     }
 }

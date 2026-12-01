@@ -1,0 +1,63 @@
+<section id="keepfit-task-review" lang="ru">
+  <style>
+    #keepfit-task-review { display:grid; gap:1rem; color:var(--foreground); }
+    #keepfit-task-review ul { list-style:none; padding:0; margin:0; }
+    #keepfit-task-review li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.25fr); gap:.75rem; padding:.75rem 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }
+    #keepfit-task-review strong { font-weight:500; }
+    #keepfit-task-review .decision { display:block; font-weight:500; }
+    #keepfit-task-review .decision::before { content:""; display:inline-block; width:.55em; height:.55em; margin-right:.4em; border-radius:50%; background:var(--viz-series-1); }
+    #keepfit-task-review .merge::before { background:var(--viz-series-2); }
+    #keepfit-task-review .remove::before { background:var(--viz-series-3); }
+    #keepfit-task-review .reword::before { background:var(--viz-series-4); }
+    #keepfit-task-review h2 { margin-bottom:.5rem; }
+    @media (max-width:560px) {
+      #keepfit-task-review li { grid-template-columns:1fr; gap:.3rem; }
+    }
+  </style>
+  <h1>Зачем нужны задачи Keepfit</h1>
+  <div class="nav nav-pills" role="tablist" aria-label="Разделы разбора">
+    <button class="nav-link active" id="kf-food-tab" type="button" role="tab" aria-controls="kf-food" aria-selected="true">Питание · 6 → 4</button>
+    <button class="nav-link" id="kf-move-tab" type="button" role="tab" aria-controls="kf-move" aria-selected="false">Движение · 5 → 3</button>
+    <button class="nav-link" id="kf-rest-tab" type="button" role="tab" aria-controls="kf-rest" aria-selected="false">Восстановление · 5 → 3</button>
+    <button class="nav-link" id="kf-short-tab" type="button" role="tab" aria-controls="kf-short" aria-selected="false">Короткая анкета</button>
+  </div>
+  <div id="kf-food" role="tabpanel" aria-labelledby="kf-food-tab">
+    <h2>Задача · Зачем сотруднику · Решение</h2>
+    <ul>
+      <li><strong>Снизить вес за счёт дефицита калорий</strong><span>Подходит тому, кто уже поставил себе цель снизить вес. Для ежедневной отметки нужен готовый индивидуальный план.</span><span><b class="decision remove">Убрать из основного списка</b>Текущая анкета спрашивает про вес и калории, но плана по ответам не составляет.</span></li>
+      <li><strong>Питаться сбалансированно</strong><span>Получить понятный ориентир, из чего собрать обычный обед или ужин.</span><span><b class="decision reword">Уточнить</b>«Собрать одну сбалансированную тарелку». Рядом показать пример.</span></li>
+      <li><strong>Регулярно пить воду</strong><span>Вспоминать о воде, когда рабочий день занят встречами и задачами.</span><span><b class="decision keep">Оставить</b>«Поставить воду рядом в начале рабочего дня».</span></li>
+      <li><strong>Разнообразить рацион</strong><span>Найти новые блюда или продукты, которые захочется добавить в привычное меню.</span><span><b class="decision reword">Уточнить</b>«Добавить новый продукт или сочетание в знакомое блюдо».</span></li>
+      <li><strong>Наладить режим питания</strong><span>Заранее выделить время на еду, чтобы обед реже выпадал из расписания.</span><span><b class="decision reword">Уточнить</b>«Запланировать время на обед».</span></li>
+      <li><strong>Сократить количество нежелательных продуктов</strong><span>Помогает, если человек уже знает, что именно хочет есть или пить реже.</span><span><b class="decision remove">Убрать из основного списка</b>«Соблюдать выбранное ограничение» в трекере не говорит, какое правило отмечать.</span></li>
+    </ul>
+  </div>
+  <div id="kf-move" role="tabpanel" aria-labelledby="kf-move-tab" hidden>
+    <h2>Задача · Зачем сотруднику · Решение</h2>
+    <ul>
+      <li><strong>Увеличить количество шагов</strong><span>Встроить больше ходьбы в день, например пройти часть маршрута пешком.</span><span><b class="decision reword">Уточнить</b>«Добавить прогулку к привычному маршруту». Шаги — один из способов отслеживания.</span></li>
+      <li><strong>Сократить время непрерывного сидения</strong><span>Вставать и двигаться в течение рабочего дня, даже если на тренировку времени нет.</span><span><b class="decision keep">Оставить</b>«Сделать короткую паузу на движение в рабочий день».</span></li>
+      <li><strong>Добавить разминку или танцевальную паузу</strong><span>Найти приятный способ подвигаться в течение короткого перерыва.</span><span><b class="decision merge">Объединить с паузой на движение</b>Разминка и танцы подходят как примеры того, чем заняться в паузу.</span></li>
+      <li><strong>Придерживаться плана тренировок</strong><span>Заранее отвести время на тренировку и учитывать дни восстановления.</span><span><b class="decision keep">Оставить</b>«Следовать своему плану тренировок и отдыха».</span></li>
+      <li><strong>Регулярно заниматься выбранным видом спорта</strong><span>Находить время для спорта, который уже нравится или который хочется попробовать.</span><span><b class="decision merge">Объединить с планом тренировок</b>Оба варианта уже дают одинаковое действие в трекере.</span></li>
+    </ul>
+  </div>
+  <div id="kf-rest" role="tabpanel" aria-labelledby="kf-rest-tab" hidden>
+    <h2>Задача · Зачем сотруднику · Решение</h2>
+    <ul>
+      <li><strong>Спать свою норму часов</strong><span>Заранее выделить на сон столько времени, сколько человеку обычно нужно.</span><span><b class="decision reword">Уточнить</b>«Выбрать удобное время отхода ко сну». Время можно задать внутри карточки.</span></li>
+      <li><strong>Выстроить режим сна</strong><span>Сделать время сна предсказуемее, если оно постоянно сдвигается.</span><span><b class="decision merge">Объединить с задачей про сон</b>Общее действие — ложиться примерно в выбранное время.</span></li>
+      <li><strong>Убирать гаджеты минимум за час до сна</strong><span>Освободить часть вечера от переписок и ленты, чтобы было проще завершить день.</span><span><b class="decision reword">Уточнить</b>«Отложить телефон перед сном». Интервал выбрать по желанию.</span></li>
+      <li><strong>Гулять на воздухе минимум 30 минут</strong><span>Переключиться после работы или выйти из офиса на перерыве.</span><span><b class="decision merge">Объединить с паузой для отдыха</b>Прогулка — один из способов отдохнуть. Убрать фиксированные 30 минут.</span></li>
+      <li><strong>Практиковать осознанный отдых</strong><span>Выделить паузу, в которую можно спокойно побыть без рабочих задач.</span><span><b class="decision reword">Уточнить</b>«Выделить время на отдых» с выбором внутри карточки: прогулка, тишина или другая привычная практика.</span></li>
+    </ul>
+  </div>
+  <div id="kf-short" role="tabpanel" aria-labelledby="kf-short-tab" hidden>
+    <h2>По одному действию из каждого направления</h2>
+    <ul>
+      <li><strong>Питание</strong><span>Собрать одну сбалансированную тарелку<br>Поставить воду рядом в начале рабочего дня</span><span>Добавить новый продукт или сочетание в знакомое блюдо<br>Запланировать время на обед</span></li>
+      <li><strong>Движение</strong><span>Добавить прогулку к привычному маршруту<br>Сделать короткую паузу на движение</span><span>Следовать своему плану тренировок и отдыха</span></li>
+      <li><strong>Восстановление</strong><span>Ложиться примерно в выбранное время<br>Отложить телефон перед сном</span><span>Выделить время на отдых и выбрать, как его провести</span></li>
+    </ul>
+  </div>
+</section>
