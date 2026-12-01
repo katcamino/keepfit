@@ -54,30 +54,63 @@ matchMedia('(max-width: 860px)').addEventListener('change', event => {
 });
 
 function renderProductIntro() {
+  const scenes = [
+    'Юрист завершает выступление за трибуной. Коллега показывает большой палец.',
+    'Вечером юрист закрывает папку с делом.',
+    'Дома он кладёт ключи на тумбочку.',
+    'Он садится в кресло, и от натянувшейся рубашки отлетает пуговица.',
+    'Он мечтает о море, но расстраивается, глядя на рубашку.',
+    'В холодильнике яйца, сосиски и хлеб. Он с тоской представляет одну и ту же яичницу.',
+    'Он оживляется, увидев в кухонном шкафу чипсы, шоколад и газировку.',
+    'У него болит живот. На шкале самочувствия осталась одна красная отметка.',
+    'Механик говорит: «Поможем тебе восстановиться».',
+    'Сервисная карта: питание, сон, движение, самочувствие.',
+  ];
   $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
-    <img src="/assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
-    <img src="/assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
-    <div class="product-intro__race">
-      <img src="/assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
-      <span class="product-intro__car-cover" aria-hidden="true"></span>
-      <span class="product-intro__car" aria-hidden="true"></span>
+    <p class="product-intro__progress" aria-hidden="true"></p>
+    <div class="product-intro__scene">
+      <img class="product-intro__image" alt="">
+      <p class="product-intro__description sr-only" role="status"></p>
     </div>
-    <img src="/assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
-    <img src="/assets/intro/5.webp?v=2" width="1669" height="942" alt="Сообщество даёт знакомства по интересам, поддержку команды, обмен опытом, индивидуальные цели, привычки под свой график и шанс выиграть авиабилет.">
-    <form class="product-intro__finish" action="/anketa" method="get">
-      <img src="/assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
-      <button class="product-intro__join" name="start" value="1" aria-label="Вступить в сообщество и заполнить анкету"></button>
-    </form>
+    <button class="product-intro__next" type="button" aria-label="Следующий кадр">
+      <span>Коснись экрана, чтобы продолжить</span>
+    </button>
+    <a class="product-intro__join" href="/anketa?start=1" hidden>Ознакомиться</a>
   </main>`;
-  const race = $('.product-intro__race');
-  const observer = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    race.classList.add('product-intro__race--started');
-    observer.disconnect();
-  }, {threshold: 0.5});
-  observer.observe($('.product-intro__car-cover'));
-}
 
+  const image = $('.product-intro__image');
+  const description = $('.product-intro__description');
+  const progress = $('.product-intro__progress');
+  const next = $('.product-intro__next');
+  const join = $('.product-intro__join');
+  const frameUrl = index => `/assets/intro/story/${index + 1}.jpg`;
+  let index = 0;
+  let upcoming;
+
+  function showFrame() {
+    image.src = frameUrl(index);
+    image.alt = scenes[index];
+    progress.textContent = `${index + 1} / ${scenes.length}`;
+    description.textContent = `Кадр ${index + 1} из ${scenes.length}. ${scenes[index]}`;
+
+    if (index === scenes.length - 1) {
+      next.hidden = true;
+      join.hidden = false;
+      join.focus({preventScroll: true});
+      upcoming = null;
+      return;
+    }
+    upcoming = new Image();
+    upcoming.src = frameUrl(index + 1);
+  }
+
+  next.addEventListener('click', () => {
+    index++;
+    showFrame();
+  });
+  showFrame();
+  scrollTo(0, 0);
+}
 function render() {
   if (!state) {
     $('#app').innerHTML = `<main class="login-shell mx-auto">${header()}
@@ -102,7 +135,7 @@ function render() {
   const user = state.me;
   if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'experts'].includes(tab)) tab = 'home';
   if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === '/anketa') && state.questionnaire.can_edit) {
-    const started = location.pathname === '/anketa' || state.questionnaire.draft;
+    const started = state.questionnaire.draft || (location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1');
     if (!state.questionnaire.completed && !started) {
       renderProductIntro();
       return;
