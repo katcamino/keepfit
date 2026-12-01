@@ -288,22 +288,150 @@
   to { transform: translateX(100%); }
 }
 
-.welcome-banners__join {
-  position: absolute;
-  left: 3.75%;
-  top: 69.55%;
-  width: 26.55%;
-  height: 10.5%;
-  min-height: 44px;
-  transform: translateY(-50%);
-  border: 0;
-  border-radius: clamp(4px, 1vw, 16px);
-  background: transparent;
-  cursor: pointer;
+.welcome-banners__benefits {
+  padding: clamp(24px, 4vw, 64px);
+  color: #fff;
+  background: radial-gradient(ellipse at 85% 85%, #13434a, #081f24 64%, #09191c);
 }
 
-.welcome-banners__join:focus-visible {
-  outline: 2px solid #a1f9ff;
+.welcome-banners__benefits h2 {
+  margin: 0 0 .85em;
+  text-align: center;
+  font-size: clamp(1.45rem, 3vw, 3rem);
+  line-height: 1.15;
+}
+
+.welcome-banners__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.4vw, 24px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-banners__tile {
+  overflow: hidden;
+  border: 1px solid #71898b;
+  border-radius: clamp(12px, 1.8vw, 26px);
+  background: #10272d;
+}
+
+.welcome-banners__tile-art {
+  aspect-ratio: 474 / 208;
+  background: url('/assets/intro/5.webp?v=2') var(--tile-x, 7%) var(--tile-y, 18.4%) / 352.11% 452.88%;
+}
+
+.welcome-banners__tile:nth-child(3n + 2) { --tile-x: 49.62%; }
+.welcome-banners__tile:nth-child(3n) { --tile-x: 92.47%; }
+.welcome-banners__tile:nth-child(n + 4) { --tile-y: 71.4%; }
+
+.welcome-banners__tile-copy { padding: clamp(10px, 1.5vw, 22px); }
+.welcome-banners__tile h3 { margin: 0; font-size: clamp(.94rem, 1.65vw, 1.55rem); line-height: 1.15; }
+.welcome-banners__tile p { margin: .45em 0 0; color: #d3ebed; font-size: clamp(.875rem, 1.28vw, 1.2rem); }
+
+.welcome-banners__tile:last-child {
+  border: 2px solid #a1f9ff;
+  box-shadow: 0 0 22px rgb(95 238 247 / .27);
+}
+
+.welcome-banners__prize {
+  display: block;
+  margin-bottom: .2em;
+  color: #a1f9ff;
+  font: 800 clamp(1.75rem, 3.2vw, 3.5rem)/1.1 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .welcome-banners__tile-art { filter: grayscale(1); }
+  .welcome-banners__tile:hover .welcome-banners__tile-art { filter: grayscale(0); }
+}
+
+.welcome-banners__join-slot {
+  position: absolute;
+  left: 3.55%;
+  top: 69.6%;
+  width: max(27%, 7.5rem);
+  height: max(11.2%, 44px);
+  transform: translateY(-50%);
+  border-radius: clamp(8px, 1.2vw, 20px);
+  background: #102329;
+}
+
+.welcome-banners__cta {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: .4rem .8rem;
+  border: 1px solid #d6fcff;
+  border-radius: inherit;
+  background: #a1f9ff;
+  color: #092025;
+  box-shadow: 0 4px 0 #338086, 0 7px 16px rgb(0 0 0 / .35);
+  font: 800 clamp(1rem, 2.45vw, 2.6rem)/1 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.welcome-banners__join-slot .welcome-banners__cta { height: 100%; }
+.welcome-banners__cta:hover { background: #d6fcff; }
+
+.welcome-banners__cta:focus-visible,
+.welcome-auth__close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.welcome-auth {
+  position: fixed;
+  width: min(420px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid #6b9299;
+  border-radius: 22px;
+  background: #11292f;
+  color: #fff;
+}
+
+.welcome-auth::backdrop { background: rgb(5 13 16 / .78); }
+.welcome-auth form { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.welcome-auth img { display: block; width: 100%; height: auto; margin-bottom: 14px; }
+.welcome-auth .welcome-banners__cta { min-height: 48px; border-radius: 12px; font-size: 1.15rem; }
+
+.welcome-auth__close {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #6b9299;
+  border-radius: 10px;
+  background: #1c3c44;
+  color: #fff;
+  font: 1.5rem/1 system-ui, sans-serif;
+}
+
+@media (max-width: 700px) {
+  .welcome-banners__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 400px) {
+  .welcome-banners__benefits { padding-inline: 16px; }
+  .welcome-banners__prize { font-size: clamp(1.25rem, 7vw, 1.75rem); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-banners__revealed { animation: welcome-banner-reveal .42s ease-out; }
+  .welcome-banners__tile-art { transition: filter .3s ease; }
+  .welcome-banners__cta--pulse { animation: welcome-cta-pulse 1.05s ease-in-out .18s 3; }
+}
+
+@keyframes welcome-banner-reveal {
+  from { opacity: .48; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes welcome-cta-pulse {
+  50% { transform: scale(1.045); box-shadow: 0 4px 0 #338086, 0 0 20px #82f2ff; }
 }
 
 .product-intro {
