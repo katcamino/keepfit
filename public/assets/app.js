@@ -384,6 +384,12 @@ const qExperience = [['nutrition', 'Питание'], ['movement', 'Движен
 const qExpert = [['yes', 'Да'], ['depends', 'Возможно, хочу узнать подробнее'], ['no', 'Пока нет']];
 const qOffices = ['Москва', 'Санкт-Петербург', 'Пермь', 'Дубай'];
 const qOtherMinutes = 'Другое количество минут';
+const qNutritionChoices = [
+  ['weight', 'Хочу изменить вес', 'Хочу комфортнее чувствовать себя в своем теле.', 'Понял. Учтём, что вы хотите изменить вес.'],
+  ['healthier', 'Хочу питаться полезнее', 'Хочу, чтобы питание помогало мне лучше себя чувствовать.', 'Понял. Учтём, что вы хотите питаться полезнее.'],
+  ['variety', 'Хочу получать больше удовольствия от еды', 'Надоело однообразное меню, хочется новых вкусов и блюд.', 'Понял. Вам хочется больше разнообразия и новых вкусов.'],
+  ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.', 'Отлично, сохраним ваш текущий подход к питанию.']
+];
 let questionnaire = null;
 
 function qAction(key, goal, details) {
@@ -403,8 +409,13 @@ function qAction(key, goal, details) {
 }
 
 function qRoute(answers) {
-  const screens = [{id: 'intro', stage: 0, title: 'Начнём с ваших целей', type: 'intro'}];
+  const intro = {id: 'intro', stage: 0, title: 'Имя и офис', type: 'intro'};
+  const garage = answers.nutrition_flow === 'garage';
+  const screens = garage
+    ? [{id: 'garage', stage: 1, key: 'nutrition', title: 'Топливная система', type: 'garage'}]
+    : [{...intro, title: 'Начнём с ваших целей'}];
   qKeys.forEach((key, index) => {
+    if (garage && key === 'nutrition') return;
     const stage = index + 1;
     const goal = answers.goals[key]?.[0];
     screens.push({id: key, stage, key, title: 'Какую цель вы хотите выбрать?', type: 'goal'});
@@ -420,8 +431,11 @@ function qRoute(answers) {
   }
   screens.push(
     {id: 'expert', stage: 4, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
-    {id: 'review', stage: 5, title: 'Ваши цели и ежедневные действия', type: 'review'}
   );
+  if (garage) {
+    screens.push({...intro, stage: 4, id: 'profile'});
+  }
+  screens.push({id: 'review', stage: 5, title: 'Ваши цели и ежедневные действия', type: 'review'});
   return screens;
 }
 
@@ -438,6 +452,7 @@ function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'intro') return a.name?.trim() && qOffices.includes(a.office) ? '' : 'Укажите имя и выберите офис.';
+  if (screen.type === 'garage') return qNutritionChoices.some(([id]) => id === a.nutrition_intent) ? '' : 'Выберите вариант ответа.';
   if (screen.type === 'review') return '';
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
@@ -457,6 +472,9 @@ function qFlow() {
   if (questionnaire?.owner === state.me.id) return questionnaire;
   const status = state.questionnaire;
   const answers = structuredClone(status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
+  if (!status.completed && !status.draft && location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1') {
+    answers.nutrition_flow = 'garage';
+  }
   answers.goals ??= {};
   answers.details ??= {};
   answers.achievement_categories ??= [];
@@ -481,6 +499,11 @@ function qChoices(items, value, multiple = false) {
 
 function qSummary(answers) {
   return `<div class="q-plan">${qKeys.map((key, index) => {
+    if (key === 'nutrition' && answers.nutrition_flow === 'garage') {
+      const choice = qNutritionChoices.find(([id]) => id === answers.nutrition_intent);
+      return `<section class="q-plan-card"><p class="muted small">Питание</p><h3>${esc(choice?.[1])}</h3>
+        <button class="btn-secondary" type="button" data-q-edit="nutrition">Изменить ответ</button></section>`;
+    }
     const goal = answers.goals[key]?.[0];
     return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]} · 21 день</p>
       <h3>${esc(questionnaireGoals[key][goal - 1])}</h3>
@@ -511,9 +534,104 @@ function qBody(flow, screen) {
   return qChoices(screen.id === 'expert' ? qExpert : screen.options.map(option => [option, option]), value, screen.type === 'multi');
 }
 
+function qGaragePage() {
+  return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-label="Диагностика">
+    <section class="q-garage-scene q-garage-welcome" data-garage-scene="welcome">
+      <div class="q-garage-dialog"><b>Механик</b>
+        <p>Добро пожаловать! Сейчас проведем небольшую диагностику. Посмотрим, как работает ваш организм и что можно улучшить.</p>
+        <p>Проверим три системы. Начнем с топлива?</p>
+      </div>
+      <div class="q-garage-systems">
+        <button type="button" class="btn-primary" id="q-garage-fuel"><strong>◈ Топливная система</strong><span>Питание</span></button>
+        <div><strong>◉ Ходовая часть</strong><span>Движение</span></div>
+        <div><strong>ϟ Режим перезагрузки</strong><span>Восстановление</span></div>
+      </div>
+    </section>
+    <section class="q-garage-scene q-garage-bay q-garage-title" data-garage-scene="title" hidden>
+      <div><p>ДИАГНОСТИКА / 01</p><h1 tabindex="-1">Топливная система</h1><p>Питание</p></div>
+    </section>
+    <section class="q-garage-scene q-garage-bay" data-garage-scene="question" hidden>
+      <div class="q-garage-dialog"><b>Механик</b><p tabindex="-1">Для начала расскажите, как у вас обстоят дела с питанием. Есть что-то, что хотелось бы изменить?</p>
+        <button type="button" class="btn-primary" id="q-garage-choices">Выбрать ответ</button>
+      </div>
+    </section>
+    <section class="q-garage-scene q-garage-comic" data-garage-scene="choices" hidden>
+      <h1 tabindex="-1">Выберите наиболее близкий вам вариант</h1>
+      <div class="q-garage-cards">${qNutritionChoices.map(([id, title, description]) => `
+        <button type="button" data-intent="${id}" aria-pressed="false">
+          <img alt="" src="/assets/intro/garage/${id}.jpg" width="512" height="512">
+          <strong>${title}</strong><span>${description}</span>
+        </button>`).join('')}</div>
+      <p class="q-garage-hint" role="status">Нажмите на иллюстрацию</p>
+    </section>
+    <section class="q-garage-scene q-garage-bay" data-garage-scene="reaction" hidden>
+      <div class="q-garage-dialog" tabindex="-1"><b>Механик</b><p id="q-garage-reaction"></p><p>Теперь перейдём к движению.</p></div>
+    </section>
+  </main></div>`;
+}
+
+function bindQGarage(flow) {
+  const garage = $('.q-garage');
+  const scenes = [...garage.querySelectorAll('[data-garage-scene]')];
+  const cards = [...garage.querySelectorAll('[data-intent]')];
+  const hint = garage.querySelector('.q-garage-hint');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let selected = flow.answers.nutrition_intent;
+  let confirmed = false;
+  function showScene(id) {
+    if (!garage.isConnected) return;
+    scenes.forEach(scene => { scene.hidden = scene.dataset.garageScene !== id; });
+    const active = scenes.find(scene => !scene.hidden);
+    active.querySelector('[tabindex="-1"]')?.focus({preventScroll: true});
+    scrollTo(0, 0);
+  }
+  function updateCards() {
+    cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.intent === selected)));
+    if (selected) hint.textContent = 'Нажмите на выбранную иллюстрацию ещё раз, чтобы подтвердить';
+  }
+  $('#q-garage-fuel').onclick = () => {
+    showScene('title');
+    setTimeout(() => showScene('question'), reducedMotion ? 850 : 1800);
+  };
+  $('#q-garage-choices').onclick = () => showScene('choices');
+  if (selected) {
+    updateCards();
+    showScene('choices');
+  }
+  cards.forEach(card => {
+    card.onclick = () => {
+      if (confirmed) return;
+      const id = card.dataset.intent;
+      if (selected !== id) {
+        selected = id;
+        updateCards();
+        return;
+      }
+      confirmed = true;
+      flow.answers.nutrition_intent = id;
+      flow.position = flow.edit === 'nutrition' ? 'review' : 'movement';
+      flow.edit = null;
+      flow.error = '';
+      qSaveDraft(flow);
+      cards.forEach(option => { option.hidden = option !== card; });
+      card.setAttribute('aria-disabled', 'true');
+      hint.textContent = '✓ Ответ выбран';
+      $('#q-garage-reaction').textContent = qNutritionChoices.find(([key]) => key === id)[3];
+      setTimeout(() => showScene('reaction'), reducedMotion ? 250 : 700);
+      setTimeout(() => {
+        if (!garage.isConnected || questionnaire !== flow) return;
+        render();
+        scrollTo(0, 0);
+        $('#q-title')?.focus({preventScroll: true});
+      }, reducedMotion ? 2500 : 3300);
+    };
+  });
+}
+
 function questionnairePage() {
   const flow = qFlow();
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
+  if (screen.type === 'garage') return qGaragePage();
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -602,6 +720,10 @@ function qNavigate(flow, position) {
 function bindQuestionnaire() {
   const form = $('#questionnaire-form');
   const flow = qFlow();
+  if (!form) {
+    bindQGarage(flow);
+    return;
+  }
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
   const error = $('#q-error');
   function showError(message) {
@@ -664,7 +786,7 @@ function bindQuestionnaire() {
     button.onclick = () => {
       if (flow.submitting) return;
       flow.edit = button.dataset.qEdit;
-      qNavigate(flow, flow.edit);
+      qNavigate(flow, flow.edit === 'nutrition' && flow.answers.nutrition_flow === 'garage' ? 'garage' : flow.edit);
     };
   });
   form.onsubmit = async event => {
@@ -728,7 +850,7 @@ function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],us
   ['Команды','▥',d.status==='draft'||d.status==='approved'?d.teams.length:bgpTeamCount],
 ].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}<h3>Проверка качества</h3><div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 async function showAnswers(id){try{const r=await api('questionnaire_answers',{id});if(!r.answers)return alert('Анкета отсутствует');showModal('Ответы участника', `<pre class="answers">${esc(JSON.stringify(r.answers,null,2))}</pre>`)}catch(e){alert(e.message)}}
-async function exportAnswers(){const keys=['nutrition','movement','recovery'],names=['Питание','Движение','Восстановление'],levels={never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'},expert={yes:'Да',no:'Нет',depends:'Зависит от условий'};const rows=[['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом']];for(const x of state.questionnaire_statuses.filter(x=>x.completed&&x.id!=='admin')){const r=await api('questionnaire_answers',{id:x.id}),a=r.answers||{};keys.forEach((k,i)=>{const id=a.goals?.[k]?.[0],goals=questionnaireGoals[k]||[];rows.push([x.id,a.name||'',names[i],goals[id-1]||String(id||''),levels[a.starting_levels?.[k]]||'',(a.achievement_categories||[]).map(v=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[v]||v)).join(', '),a.achievement_description||'',expert[a.expert_willingness]||''])})}const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='bgp_ankety.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+async function exportAnswers(){const keys=['nutrition','movement','recovery'],names=['Питание','Движение','Восстановление'],levels={never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'},expert={yes:'Да',no:'Нет',depends:'Зависит от условий'};const rows=[['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом']];for(const x of state.questionnaire_statuses.filter(x=>x.completed&&x.id!=='admin')){const r=await api('questionnaire_answers',{id:x.id}),a=r.answers||{};keys.forEach((k,i)=>{const id=a.goals?.[k]?.[0],goals=questionnaireGoals[k]||[];rows.push([x.id,a.name||'',names[i],goals[id-1]||(k==='nutrition'?qNutritionChoices.find(([key])=>key===a.nutrition_intent)?.[1]:'')||String(id||''),levels[a.starting_levels?.[k]]||'',(a.achievement_categories||[]).map(v=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[v]||v)).join(', '),a.achievement_description||'',expert[a.expert_willingness]||''])})}const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='bgp_ankety.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
 

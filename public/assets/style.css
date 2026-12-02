@@ -1129,3 +1129,127 @@
   0%, 100% { box-shadow: 0 0 0 0 #ffba3755; transform: scale(1); }
   50% { box-shadow: 0 0 0 7px #ffba371f; transform: scale(1.05); }
 }
+/* Garage introduction to the questionnaire */
+.q-garage {
+  width: min(100% - 24px, 1100px);
+  margin: 20px auto 36px;
+  color: #f5f7f4;
+  --garage-accent: #a1dbca;
+}
+.q-garage-scene {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: min(68svh, 620px);
+  padding: clamp(16px, 4vw, 42px);
+  border: 1px solid #37443f;
+  border-radius: 18px;
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  background: #141a18;
+}
+.q-garage [hidden] { display: none; }
+.q-garage-welcome { --garage-photo: url('/assets/intro/garage/welcome.jpg'); }
+.q-garage-bay { --garage-photo: url('/assets/intro/garage/bay.jpg'); }
+.q-garage-welcome::before, .q-garage-bay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg,#101614 0%,transparent 84%), var(--garage-photo) center 8% / cover;
+  animation: q-garage-camera 1.1s ease-out both;
+}
+.q-garage-dialog {
+  align-self: flex-start;
+  max-width: 46ch;
+  padding: 14px 18px;
+  border-left: 3px solid var(--garage-accent);
+  border-radius: 5px;
+  background: #121b18f2;
+}
+.q-garage-dialog b, .q-garage-title p:first-child { color: var(--garage-accent); }
+.q-garage-dialog p { margin: 6px 0 0; }
+.q-garage-dialog button { margin-top: 12px; }
+.q-garage-systems {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.q-garage-systems > * {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #26332e;
+  text-align: left;
+  overflow-wrap: anywhere;
+  animation: q-garage-appear .4s both;
+}
+.q-garage-systems button { background: var(--garage-accent); color: #10251c; }
+.q-garage-systems > :nth-child(2) { animation-delay: .18s; }
+.q-garage-systems > :nth-child(3) { animation-delay: .36s; }
+.q-garage-systems span { display: block; font-size: .86em; }
+.q-garage-title { justify-content: center; }
+.q-garage-title::before {
+  background-image: linear-gradient(90deg,#101614f5,#10161433), var(--garage-photo);
+}
+.q-garage-title h1 {
+  margin: 0;
+  max-width: 12ch;
+  font-size: clamp(2rem,7vw,5rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+.q-garage-title p { margin: 8px 0; }
+.q-garage-comic { justify-content: center; gap: 12px; }
+.q-garage-comic h1 { margin: 0; font-size: clamp(1.3rem,3.8vw,2.1rem); }
+.q-garage-cards {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 10px;
+}
+.q-garage-cards button {
+  overflow: hidden;
+  border: 1px solid #56635d;
+  border-radius: 10px;
+  background: #232c28;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: q-garage-appear .42s both;
+}
+.q-garage-cards button:nth-child(2) { animation-delay: .08s; }
+.q-garage-cards button:nth-child(3) { animation-delay: .16s; }
+.q-garage-cards button:nth-child(4) { animation-delay: .24s; }
+.q-garage-cards img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.3;
+  object-fit: cover;
+  filter: grayscale(1);
+  transition: filter .3s ease, transform .2s ease;
+}
+.q-garage-cards button:hover img { transform: scale(1.04); }
+.q-garage-cards button[aria-pressed=true] { border-color: var(--garage-accent); }
+.q-garage-cards button[aria-pressed=true] img { filter: none; }
+.q-garage-cards button[aria-disabled=true] { cursor: default; }
+.q-garage-cards:has(button[aria-disabled=true]) {
+  grid-template-columns: minmax(0, 250px);
+  justify-content: center;
+}
+.q-garage-cards strong, .q-garage-cards span { display: block; padding: 6px 10px 0; }
+.q-garage-cards span { padding-bottom: 10px; font-size: .86em; color: #d3ddd8; }
+.q-garage-hint { margin: 0; color: var(--garage-accent); }
+@keyframes q-garage-camera { from { transform: scale(1.07) translateX(1%); } to { transform: scale(1); } }
+@keyframes q-garage-appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (max-width: 720px) {
+  .q-garage-cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 430px) {
+  .q-garage-systems > * { padding: 8px 5px; font-size: .85rem; }
+  .q-garage-welcome, .q-garage-bay { min-height: 490px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-garage *, .q-garage *::before { animation: none !important; transition: none !important; }
+}

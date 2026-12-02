@@ -600,7 +600,30 @@
         "closes_at": null,
         "assignment_finalized": true
     },
-    "questionnaire_drafts": [],
+    "questionnaire_drafts": {
+        "0c88c65981bb": {
+            "updated_at": "2026-12-02T21:36:03+00:00",
+            "answers": {
+                "name": "Глеб",
+                "office": "Москва",
+                "goals": {
+                    "nutrition": [
+                        3
+                    ]
+                },
+                "details": {
+                    "nutrition": [
+                        "Нет, не знаю",
+                        "Около 0–3 стаканов"
+                    ]
+                },
+                "achievement_categories": []
+            },
+            "position": "intro",
+            "edit": null,
+            "no_experience": false
+        }
+    },
     "distribution": {
         "distribution_id": 1,
         "status": "approved",
