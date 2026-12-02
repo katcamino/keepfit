@@ -1,0 +1,240 @@
+[Wed Dec  2 02:45:49 2026] PHP 8.6.0 Development Server (http://127.0.0.1:18084) started
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54836 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54836 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52475 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50851 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:64957 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52475 [200]: GET /assets/tailwind.cdn.js
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63754 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50851 [200]: GET /assets/brand.css
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:64957 [200]: GET /assets/style.css
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60030 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63754 [200]: GET /assets/app.js
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60030 [200]: GET /manifest.webmanifest
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50851 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:64957 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63754 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52475 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60030 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:55557 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:55557 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56424 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54191 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56424 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54191 [200]: GET /sw.js
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56424 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54191 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60122 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60122 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60122 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57349 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57349 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54910 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57672 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54910 [200]: GET /assets/tailwind.cdn.js
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57672 [200]: GET /assets/brand.css
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52898 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52898 [200]: GET /assets/style.css
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57672 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54910 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:52898 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56446 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56446 [200]: GET /assets/app.js
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:56446 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50060 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60625 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50060 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60625 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60625 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50060 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63122 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63122 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63122 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63838 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53587 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63838 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53587 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63838 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53587 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60414 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:60414 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:51492 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:51492 [200]: GET /assets/intro/1.webp?v=2
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:58790 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:51492 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:58790 [200]: GET /assets/intro/2.webp?v=2
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:58790 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:49631 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63746 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57530 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50725 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:49631 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63746 [200]: GET /assets/intro/4.webp
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57530 [200]: GET /assets/intro/6.webp
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50725 [200]: GET /assets/intro/auth-preview.png
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:50725 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:49631 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53202 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53202 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54750 Accepted
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54750 [200]: GET /assets/intro/5.webp?v=2
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:57530 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:63746 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:54750 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:53202 Closing
+[Wed Dec  2 02:45:50 2026] 127.0.0.1:58038 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58038 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62605 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:65531 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55880 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:64166 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62605 [200]: GET /assets/tailwind.cdn.js
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:65531 [200]: GET /assets/brand.css
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55880 [200]: GET /assets/style.css
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:64166 [200]: GET /assets/app.js
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:65531 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55880 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:64166 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62605 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56537 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56537 [200]: GET /manifest.webmanifest
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56537 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:51133 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:51133 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:63748 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56314 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:49859 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58796 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:63748 [200]: GET /assets/intro/1.webp?v=2
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56314 [200]: GET /assets/intro/2.webp?v=2
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55204 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:49859 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58796 [200]: GET /assets/intro/4.webp
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:51641 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55204 [200]: GET /assets/intro/6.webp
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:51641 [200]: GET /assets/intro/auth-preview.png
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:56314 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:63748 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:51641 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58796 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:49859 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62443 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:60030 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:55204 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62443 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:60030 [200]: GET /assets/intro/5.webp?v=2
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62142 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:50397 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:60030 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62142 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:50397 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62443 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58251 Accepted
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58251 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:62142 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:50397 Closing
+[Wed Dec  2 02:45:51 2026] 127.0.0.1:58251 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50582 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50582 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54606 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54606 [200]: GET /assets/tailwind.cdn.js
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:56967 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64304 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:56967 [200]: GET /assets/brand.css
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57378 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64304 [200]: GET /assets/style.css
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57378 [200]: GET /assets/app.js
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:56967 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54606 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64304 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57378 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50089 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50089 [200]: GET /manifest.webmanifest
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50089 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57543 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57543 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:59900 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:59900 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:59900 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:55369 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:55369 [200]: GET /assets/intro/1.webp?v=2
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64450 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50849 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:51847 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:58893 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64450 [200]: GET /assets/intro/2.webp?v=2
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50849 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:51847 [200]: GET /assets/intro/4.webp
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57923 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:58893 [200]: GET /assets/intro/6.webp
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:55369 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57923 [200]: GET /assets/intro/auth-preview.png
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64450 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:57923 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:52551 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:58893 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:50849 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:52551 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:51847 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64230 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64230 [200]: GET /assets/intro/5.webp?v=2
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:65376 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:65376 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:64230 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:52551 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:65376 Closing
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54478 Accepted
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54478 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf
+[Wed Dec  2 02:45:52 2026] 127.0.0.1:54478 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53463 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62319 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53463 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63025 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62319 [200]: GET /assets/tailwind.cdn.js
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:61125 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63025 [200]: GET /assets/brand.css
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:64599 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:61125 [200]: GET /assets/app.js
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:64599 [200]: GET /assets/style.css
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63025 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:61125 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:64599 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58084 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58084 [200]: GET /manifest.webmanifest
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58084 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62319 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:57052 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:57052 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:57195 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:57195 [200]: GET /assets/icon.svg
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:57195 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53147 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53147 [200]: GET /assets/intro/1.webp?v=2
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:54045 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63323 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:54045 [200]: GET /assets/intro/2.webp?v=2
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63323 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:55068 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62367 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53246 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:55068 [200]: GET /assets/intro/4.webp
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62367 [200]: GET /assets/intro/6.webp
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:54045 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53246 [200]: GET /assets/intro/auth-preview.png
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53147 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:53246 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58755 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:55068 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58755 [200]: GET /assets/intro/3.webp
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62367 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:63323 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:65342 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:65342 [200]: GET /assets/intro/5.webp?v=2
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:65342 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62369 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:58755 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:52011 Accepted
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62369 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:52011 [200]: GET /assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:62369 Closing
+[Wed Dec  2 02:45:53 2026] 127.0.0.1:52011 Closing

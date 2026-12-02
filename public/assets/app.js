@@ -63,14 +63,26 @@ function renderWelcomeBanners() {
     ['Шанс выиграть авиабилет', 'Главный приз программы.'],
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
-    <img src="/assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
-    <img src="/assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+    <div class="welcome-banners__artwork welcome-banners__hero">
+      <img src="/assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+      <div class="welcome-banners__phone-light welcome-banners__phone-light--left" aria-hidden="true"></div>
+      <div class="welcome-banners__phone-light welcome-banners__phone-light--right" aria-hidden="true"></div>
+    </div>
+    <div class="welcome-banners__artwork welcome-banners__program">
+      <img src="/assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+      <div class="welcome-banners__track-light" aria-hidden="true"></div>
+      <div class="welcome-banners__goal-light" aria-hidden="true"></div>
+    </div>
     <div class="welcome-banners__race">
       <img src="/assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
       <span class="welcome-banners__car-cover" aria-hidden="true"></span>
       <span class="welcome-banners__car" aria-hidden="true"></span>
     </div>
-    <img src="/assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
+    <div class="welcome-banners__artwork welcome-banners__experts">
+      <img src="/assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
+      <div class="welcome-banners__expert-underline" aria-hidden="true"></div>
+      <div class="welcome-banners__expert-glint" aria-hidden="true"></div>
+    </div>
     <section class="welcome-banners__benefits" aria-labelledby="welcome-benefits-title">
       <h2 id="welcome-benefits-title">Вступив в наше сообщество, ты получишь</h2>
       <ul class="welcome-banners__tiles">
@@ -86,6 +98,7 @@ function renderWelcomeBanners() {
     </section>
     <div class="welcome-banners__finish">
       <img src="/assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
+      <div class="welcome-banners__finish-light" aria-hidden="true"></div>
       <div class="welcome-banners__join-slot">
         <button class="welcome-banners__cta" type="button" aria-haspopup="dialog" aria-controls="welcome-auth">Войти</button>
       </div>
@@ -100,6 +113,7 @@ function renderWelcomeBanners() {
     <a class="welcome-banners__cta" href="/anketa" autofocus>Войти</a>
   </dialog>`);
   const join = $('.welcome-banners__join-slot button');
+  const finish = $('.welcome-banners__finish');
   const dialog = $('#welcome-auth');
   join.addEventListener('click', () => dialog.showModal());
   dialog.addEventListener('close', () => join.focus({preventScroll: true}));
@@ -110,20 +124,21 @@ function renderWelcomeBanners() {
     for (const {target, isIntersecting, intersectionRatio} of entries) {
       if (!isIntersecting || intersectionRatio < 0.15) continue;
       if (target === carCover) target.parentElement.classList.add('welcome-banners__race--started');
-      else if (target === join) target.classList.add('welcome-banners__cta--pulse');
       else target.classList.add('welcome-banners__revealed');
       observer.unobserve(target);
     }
   }, {threshold: 0.15});
-  document.querySelectorAll('.welcome-banners > *').forEach(banner => observer.observe(banner));
+  document.querySelectorAll('.welcome-banners > :not(.welcome-banners__finish), .welcome-banners__tile')
+    .forEach(element => observer.observe(element));
   observer.observe(carCover);
-  observer.observe(join);
-  for (const event of ['pointerenter', 'focus']) {
-    join.addEventListener(event, () => {
-      observer.unobserve(join);
-      join.classList.remove('welcome-banners__cta--pulse');
-    }, {once: true});
-  }
+
+  const pulseObserver = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      target.classList.toggle('welcome-banners__pulse-visible', isIntersecting);
+    }
+  });
+  pulseObserver.observe(finish);
+  pulseObserver.observe($('.welcome-banners__prize').closest('.welcome-banners__tile'));
 }
 
 function renderProductIntro() {
