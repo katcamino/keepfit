@@ -1203,12 +1203,17 @@
 .q-garage-title p { margin: 8px 0; }
 .q-garage-comic { justify-content: center; gap: 12px; }
 .q-garage-comic h1 { margin: 0; font-size: clamp(1.3rem,3.8vw,2.1rem); }
+.q-garage-back { align-self: flex-start; }
+.q-garage-heading p { margin: 0; color: var(--garage-accent); }
+.q-garage-comic h2 { margin: 0; font-size: clamp(1rem, 3vw, 1.25rem); }
 .q-garage-cards {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
   gap: 10px;
 }
 .q-garage-cards button {
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
   border: 1px solid #56635d;
   border-radius: 10px;

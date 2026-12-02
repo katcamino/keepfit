@@ -390,6 +390,22 @@ const qNutritionChoices = [
   ['variety', 'Хочу получать больше удовольствия от еды', 'Надоело однообразное меню, хочется новых вкусов и блюд.', 'Понял. Вам хочется больше разнообразия и новых вкусов.'],
   ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.', 'Отлично, сохраним ваш текущий подход к питанию.']
 ];
+const qGarageChoices = {
+  nutrition: qNutritionChoices,
+  movement: [
+    ['movement-daily', 'Хочу больше двигаться в повседневной жизни', 'Слишком много времени провожу сидя, мне не хватает движения в течение дня.'],
+    ['movement-training', 'Хочу заниматься своим физическим развитием', 'Хочу наладить тренировки, развивать силу, выносливость и гибкость, поддерживать или улучшать физическую форму.'],
+    ['movement-sport', 'Хочу, чтобы спорт стал моим увлечением', 'Хочу найти занятие по душе, получать удовольствие от движения, осваивать новые навыки и достигать личных результатов.'],
+    ['movement-satisfied', 'Меня все устраивает', 'Я доволен своей физической активностью.']
+  ],
+  recovery: [
+    ['recovery-sleep', 'Хочу высыпаться и чувствовать себя бодрым', 'Меня не устраивает продолжительность или качество моего сна.'],
+    ['recovery-stress', 'Хочу меньше испытывать напряжение', 'Мне сложно расслабляться, справляться со стрессом и переключаться с рабочих задач.'],
+    ['recovery-rest', 'Хочу получать больше от своего отдыха', 'Хочу находить время для себя, заниматься тем, что приносит удовольствие и восстанавливает силы.'],
+    ['recovery-satisfied', 'Меня все устраивает', 'Мне хватает сна, отдыха и энергии.']
+  ]
+};
+const qGarageTitles = {movement: 'Ходовая часть', recovery: 'Режим перезагрузки'};
 let questionnaire = null;
 
 function qAction(key, goal, details) {
@@ -417,6 +433,10 @@ function qRoute(answers) {
   qKeys.forEach((key, index) => {
     if (garage && key === 'nutrition') return;
     const stage = index + 1;
+    if (garage && answers.garage_scenes === true) {
+      screens.push({id: key, stage, key, title: qGarageTitles[key], type: 'garage'});
+      return;
+    }
     const goal = answers.goals[key]?.[0];
     screens.push({id: key, stage, key, title: 'Какую цель вы хотите выбрать?', type: 'goal'});
     (questionnaireQuestions[key][goal - 1] || []).forEach((question, detail) => {
@@ -452,7 +472,7 @@ function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'intro') return a.name?.trim() && qOffices.includes(a.office) ? '' : 'Укажите имя и выберите офис.';
-  if (screen.type === 'garage') return qNutritionChoices.some(([id]) => id === a.nutrition_intent) ? '' : 'Выберите вариант ответа.';
+  if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
   if (screen.type === 'review') return '';
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
@@ -475,6 +495,7 @@ function qFlow() {
   if (!status.completed && !status.draft && location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1') {
     answers.nutrition_flow = 'garage';
   }
+  if (!status.completed && answers.nutrition_flow === 'garage') answers.garage_scenes = true;
   answers.goals ??= {};
   answers.details ??= {};
   answers.achievement_categories ??= [];
@@ -499,10 +520,10 @@ function qChoices(items, value, multiple = false) {
 
 function qSummary(answers) {
   return `<div class="q-plan">${qKeys.map((key, index) => {
-    if (key === 'nutrition' && answers.nutrition_flow === 'garage') {
-      const choice = qNutritionChoices.find(([id]) => id === answers.nutrition_intent);
-      return `<section class="q-plan-card"><p class="muted small">Питание</p><h3>${esc(choice?.[1])}</h3>
-        <button class="btn-secondary" type="button" data-q-edit="nutrition">Изменить ответ</button></section>`;
+    if (answers.nutrition_flow === 'garage' && (key === 'nutrition' || answers.garage_scenes === true)) {
+      const choice = qGarageChoices[key].find(([id]) => id === answers[`${key}_intent`]);
+      return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]}</p><h3>${esc(choice?.[1])}</h3>
+        <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить ответ. ${qStages[index + 1]}">Изменить ответ</button></section>`;
     }
     const goal = answers.goals[key]?.[0];
     return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]} · 21 день</p>
@@ -534,7 +555,27 @@ function qBody(flow, screen) {
   return qChoices(screen.id === 'expert' ? qExpert : screen.options.map(option => [option, option]), value, screen.type === 'multi');
 }
 
-function qGaragePage() {
+function qGarageCards(screen) {
+  return `<div class="q-garage-cards">${qGarageChoices[screen.key].map(([id, title, description]) => `
+    <button type="button" data-intent="${id}" aria-pressed="false">
+      <img alt="" src="/assets/intro/garage/${id}.jpg" width="512" height="512">
+      <strong>${esc(title)}</strong><span>${esc(description)}</span>
+    </button>`).join('')}</div>`;
+}
+
+function qGaragePage(screen) {
+  if (screen.key !== 'nutrition') {
+    return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-labelledby="q-title">
+      <section class="q-garage-scene q-garage-comic">
+        <button class="btn-secondary q-garage-back" type="button" id="q-garage-back">← Назад</button>
+        <div class="q-garage-heading"><p>${qStages[screen.stage]}</p><h1 id="q-title" tabindex="-1">${screen.title}</h1></div>
+        <h2>Выберите наиболее близкий вам вариант</h2>
+        ${qGarageCards(screen)}
+        <p class="q-garage-hint" role="status">Нажмите на иллюстрацию. Повторно нажмите для подтверждения выбора ответа.</p>
+        <p class="muted small" role="status" id="q-save-status"></p>
+        <button class="btn-secondary" type="button" id="q-retry" hidden>Повторить сохранение черновика</button>
+      </section></main></div>`;
+  }
   return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-label="Диагностика">
     <section class="q-garage-scene q-garage-welcome" data-garage-scene="welcome">
       <div class="q-garage-dialog"><b>Механик</b>
@@ -557,11 +598,7 @@ function qGaragePage() {
     </section>
     <section class="q-garage-scene q-garage-comic" data-garage-scene="choices" hidden>
       <h1 tabindex="-1">Выберите наиболее близкий вам вариант</h1>
-      <div class="q-garage-cards">${qNutritionChoices.map(([id, title, description]) => `
-        <button type="button" data-intent="${id}" aria-pressed="false">
-          <img alt="" src="/assets/intro/garage/${id}.jpg" width="512" height="512">
-          <strong>${title}</strong><span>${description}</span>
-        </button>`).join('')}</div>
+      ${qGarageCards(screen)}
       <p class="q-garage-hint" role="status">Нажмите на иллюстрацию</p>
     </section>
     <section class="q-garage-scene q-garage-bay" data-garage-scene="reaction" hidden>
@@ -570,13 +607,15 @@ function qGaragePage() {
   </main></div>`;
 }
 
-function bindQGarage(flow) {
+function bindQGarage(flow, screen) {
+  const nutrition = screen.key === 'nutrition';
   const garage = $('.q-garage');
   const scenes = [...garage.querySelectorAll('[data-garage-scene]')];
   const cards = [...garage.querySelectorAll('[data-intent]')];
   const hint = garage.querySelector('.q-garage-hint');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let selected = flow.answers.nutrition_intent;
+  const answerKey = `${screen.key}_intent`;
+  let selected = nutrition ? flow.answers[answerKey] : null;
   let confirmed = false;
   function showScene(id) {
     if (!garage.isConnected) return;
@@ -589,14 +628,27 @@ function bindQGarage(flow) {
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.intent === selected)));
     if (selected) hint.textContent = 'Нажмите на выбранную иллюстрацию ещё раз, чтобы подтвердить';
   }
-  $('#q-garage-fuel').onclick = () => {
-    showScene('title');
-    setTimeout(() => showScene('question'), reducedMotion ? 850 : 1800);
-  };
-  $('#q-garage-choices').onclick = () => showScene('choices');
-  if (selected) {
-    updateCards();
-    showScene('choices');
+  const route = qRoute(flow.answers);
+  const index = route.findIndex(item => item.id === screen.id);
+  if (nutrition) {
+    $('#q-garage-fuel').onclick = () => {
+      showScene('title');
+      setTimeout(() => showScene('question'), reducedMotion ? 850 : 1800);
+    };
+    $('#q-garage-choices').onclick = () => showScene('choices');
+    if (selected) {
+      updateCards();
+      showScene('choices');
+    }
+  } else {
+    $('#q-garage-back').onclick = () => {
+      const previous = flow.edit ? 'review' : route[index - 1].id;
+      flow.edit = null;
+      qNavigate(flow, previous);
+    };
+    $('#q-save-status').textContent = flow.status;
+    $('#q-retry').hidden = !flow.saveFailed;
+    $('#q-retry').onclick = () => qSaveDraft(flow);
   }
   cards.forEach(card => {
     card.onclick = () => {
@@ -608,9 +660,16 @@ function bindQGarage(flow) {
         return;
       }
       confirmed = true;
-      flow.answers.nutrition_intent = id;
-      flow.position = flow.edit === 'nutrition' ? 'review' : 'movement';
+      flow.answers[answerKey] = id;
+      const next = flow.edit ? 'review' : route[index + 1].id;
       flow.edit = null;
+      if (!nutrition) {
+        delete flow.answers.goals[screen.key];
+        delete flow.answers.details[screen.key];
+        qNavigate(flow, next);
+        return;
+      }
+      flow.position = next;
       flow.error = '';
       qSaveDraft(flow);
       cards.forEach(option => { option.hidden = option !== card; });
@@ -631,7 +690,7 @@ function bindQGarage(flow) {
 function questionnairePage() {
   const flow = qFlow();
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
-  if (screen.type === 'garage') return qGaragePage();
+  if (screen.type === 'garage') return qGaragePage(screen);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -720,11 +779,11 @@ function qNavigate(flow, position) {
 function bindQuestionnaire() {
   const form = $('#questionnaire-form');
   const flow = qFlow();
+  const screen = qRoute(flow.answers).find(item => item.id === flow.position);
   if (!form) {
-    bindQGarage(flow);
+    bindQGarage(flow, screen);
     return;
   }
-  const screen = qRoute(flow.answers).find(item => item.id === flow.position);
   const error = $('#q-error');
   function showError(message) {
     flow.error = message;
@@ -850,7 +909,7 @@ function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],us
   ['Команды','▥',d.status==='draft'||d.status==='approved'?d.teams.length:bgpTeamCount],
 ].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}<h3>Проверка качества</h3><div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 async function showAnswers(id){try{const r=await api('questionnaire_answers',{id});if(!r.answers)return alert('Анкета отсутствует');showModal('Ответы участника', `<pre class="answers">${esc(JSON.stringify(r.answers,null,2))}</pre>`)}catch(e){alert(e.message)}}
-async function exportAnswers(){const keys=['nutrition','movement','recovery'],names=['Питание','Движение','Восстановление'],levels={never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'},expert={yes:'Да',no:'Нет',depends:'Зависит от условий'};const rows=[['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом']];for(const x of state.questionnaire_statuses.filter(x=>x.completed&&x.id!=='admin')){const r=await api('questionnaire_answers',{id:x.id}),a=r.answers||{};keys.forEach((k,i)=>{const id=a.goals?.[k]?.[0],goals=questionnaireGoals[k]||[];rows.push([x.id,a.name||'',names[i],goals[id-1]||(k==='nutrition'?qNutritionChoices.find(([key])=>key===a.nutrition_intent)?.[1]:'')||String(id||''),levels[a.starting_levels?.[k]]||'',(a.achievement_categories||[]).map(v=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[v]||v)).join(', '),a.achievement_description||'',expert[a.expert_willingness]||''])})}const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='bgp_ankety.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+async function exportAnswers(){const keys=['nutrition','movement','recovery'],names=['Питание','Движение','Восстановление'],levels={never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'},expert={yes:'Да',no:'Нет',depends:'Зависит от условий'};const rows=[['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом']];for(const x of state.questionnaire_statuses.filter(x=>x.completed&&x.id!=='admin')){const r=await api('questionnaire_answers',{id:x.id}),a=r.answers||{};keys.forEach((k,i)=>{const id=a.goals?.[k]?.[0],goals=questionnaireGoals[k]||[];rows.push([x.id,a.name||'',names[i],qGarageChoices[k].find(([key])=>key===a[`${k}_intent`])?.[1]||goals[id-1]||String(id||''),levels[a.starting_levels?.[k]]||'',(a.achievement_categories||[]).map(v=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[v]||v)).join(', '),a.achievement_description||'',expert[a.expert_willingness]||''])})}const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='bgp_ankety.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
 

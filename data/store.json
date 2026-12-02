@@ -27,12 +27,11 @@
             "password": "$2y$12$j3nam2NMeI1gR60xlTt2auBahfwCW7AZcoTmkh2WV4am1mHma.06O",
             "name": "Катя",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4",
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false,
+            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4"
         },
         {
             "id": "7b14b51831e8",
@@ -40,12 +39,11 @@
             "password": "$2y$12$CyQcWVQtTXX1WYzLHO0n9.MrZD17UTZeliw6sg9md0iVjKsQyiPX.",
             "name": "Петя",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4",
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false,
+            "distribution_reveal_seen": "1b7ea29ac6bc56499014bfc4"
         },
         {
             "id": "f4e887c20993",
@@ -56,7 +54,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true
+            "questionnaire_completed": false
         },
         {
             "id": "b0b57d50c9e2",
@@ -111,7 +109,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true
+            "questionnaire_completed": false
         },
         {
             "id": "7b0a5778d15e",
@@ -147,10 +145,7 @@
             "questionnaire_completed": false
         }
     ],
-    "teams": [
-        "Бирюзовая",
-        "Синяя"
-    ],
+    "teams": [],
     "checks": [
         {
             "user": "admin",
@@ -405,272 +400,29 @@
         "finalized": true,
         "date": "2026-11-17T15:46:41+00:00"
     },
-    "questionnaires": {
-        "600ff198d39a": {
-            "submitted_at": "2026-11-27T08:22:46+00:00",
-            "updated_at": "2026-11-27T08:22:46+00:00",
-            "answers": {
-                "name": "Катя",
-                "office": "Москва",
-                "goals": {
-                    "nutrition": [
-                        2
-                    ],
-                    "movement": [
-                        4
-                    ],
-                    "recovery": [
-                        1
-                    ]
-                },
-                "starting_levels": [],
-                "details": {
-                    "nutrition": [
-                        "Да, знаю",
-                        "Хотя бы раз в день"
-                    ],
-                    "movement": [
-                        "Да, есть, но не всегда его придерживаюсь",
-                        "Два раза в неделю"
-                    ],
-                    "recovery": [
-                        "6–7 часов",
-                        "Нет, не знаю"
-                    ]
-                },
-                "daily_actions": {
-                    "nutrition": "Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки",
-                    "movement": "Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану",
-                    "recovery": "Выделять достаточно времени на ночной сон с учетом индивидуальной потребности"
-                },
-                "custom_goals": [],
-                "achievement_categories": [
-                    "nutrition",
-                    "movement"
-                ],
-                "achievement_description": "Настроил себе ИИ-помощника для ПП",
-                "expert_willingness": "depends"
-            }
-        },
-        "7b14b51831e8": {
-            "submitted_at": "2026-11-27T08:27:50+00:00",
-            "updated_at": "2026-11-27T08:27:50+00:00",
-            "answers": {
-                "name": "Петя",
-                "office": "Санкт-Петербург",
-                "goals": {
-                    "nutrition": [
-                        6
-                    ],
-                    "movement": [
-                        3
-                    ],
-                    "recovery": [
-                        5
-                    ]
-                },
-                "starting_levels": [],
-                "details": {
-                    "nutrition": [
-                        [
-                            "Кофеиносодержащие напитки"
-                        ],
-                        "Да, знаю",
-                        "Ежедневно"
-                    ],
-                    "movement": [
-                        "Редко или никогда"
-                    ],
-                    "recovery": [
-                        [
-                            "Другое"
-                        ],
-                        "Практически никогда",
-                        "10 минут"
-                    ]
-                },
-                "daily_actions": {
-                    "nutrition": "Соблюдать выбранное ограничение на сегодня",
-                    "movement": "Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут",
-                    "recovery": "Уделять 10 минут одному из выбранных способов расслабления"
-                },
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "no"
-            }
-        },
-        "f4e887c20993": {
-            "submitted_at": "2026-11-27T09:56:15+00:00",
-            "updated_at": "2026-11-27T09:56:15+00:00",
-            "answers": {
-                "name": "Соня",
-                "office": "Москва",
-                "goals": {
-                    "nutrition": [
-                        6
-                    ],
-                    "movement": [
-                        1
-                    ],
-                    "recovery": [
-                        1
-                    ]
-                },
-                "starting_levels": [],
-                "details": {
-                    "nutrition": [
-                        [
-                            "Кофеиносодержащие напитки"
-                        ],
-                        "Нет, не знаю",
-                        "Ежедневно"
-                    ],
-                    "movement": [
-                        "Да",
-                        "Менее 3 000"
-                    ],
-                    "recovery": [
-                        "4–5 часов",
-                        "Да, знаю"
-                    ]
-                },
-                "daily_actions": {
-                    "nutrition": "Соблюдать выбранное ограничение на сегодня",
-                    "movement": "Выполнять индивидуальную цель по количеству шагов или выбранной активности",
-                    "recovery": "Выделять достаточно времени на ночной сон с учетом индивидуальной потребности"
-                },
-                "custom_goals": [],
-                "achievement_categories": [
-                    "nutrition"
-                ],
-                "achievement_description": "-25 кг",
-                "expert_willingness": "depends"
-            }
-        },
-        "fb24b1c772d3": {
-            "submitted_at": "2026-12-01T15:43:47+00:00",
-            "updated_at": "2026-12-01T22:19:48+00:00",
-            "answers": {
-                "name": "Вика",
-                "office": "Москва",
-                "goals": {
-                    "nutrition": [
-                        1
-                    ],
-                    "movement": [
-                        1
-                    ],
-                    "recovery": [
-                        5
-                    ]
-                },
-                "starting_levels": [],
-                "details": {
-                    "nutrition": [
-                        "Да, знаю",
-                        "3–5 кг",
-                        ""
-                    ],
-                    "movement": [
-                        "Да",
-                        "Менее 3 000"
-                    ],
-                    "recovery": [
-                        [
-                            "Прослушивание спокойной музыки"
-                        ],
-                        "Реже одного раза в неделю",
-                        "20 минут и более"
-                    ]
-                },
-                "daily_actions": {
-                    "nutrition": "Придерживаться индивидуального плана питания с умеренным дефицитом калорий",
-                    "movement": "Выполнять индивидуальную цель по количеству шагов или выбранной активности",
-                    "recovery": "Уделять 20 минут и более одному из выбранных способов расслабления"
-                },
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "depends"
-            }
-        }
-    },
+    "questionnaires": [],
     "questionnaire_config": {
         "closes_at": null,
-        "assignment_finalized": true
+        "assignment_finalized": false
     },
     "questionnaire_drafts": {
-        "0c88c65981bb": {
-            "updated_at": "2026-12-02T21:36:03+00:00",
+        "600ff198d39a": {
+            "updated_at": "2026-12-02T23:08:03+00:00",
             "answers": {
-                "name": "Глеб",
-                "office": "Москва",
-                "goals": {
-                    "nutrition": [
-                        3
-                    ]
-                },
-                "details": {
-                    "nutrition": [
-                        "Нет, не знаю",
-                        "Около 0–3 стаканов"
-                    ]
-                },
-                "achievement_categories": []
+                "name": "Катя",
+                "office": "",
+                "nutrition_flow": "garage",
+                "garage_scenes": true,
+                "goals": [],
+                "details": [],
+                "achievement_categories": [],
+                "nutrition_intent": "weight",
+                "movement_intent": "movement-sport",
+                "recovery_intent": "recovery-sleep"
             },
-            "position": "intro",
+            "position": "experience",
             "edit": null,
             "no_experience": false
         }
-    },
-    "distribution": {
-        "distribution_id": 1,
-        "status": "approved",
-        "team_count": 2,
-        "algorithm_version": "1.1",
-        "created_at": "2026-11-27T08:28:04+00:00",
-        "approved_at": "2026-11-27T09:22:41+00:00",
-        "source_signature": "e67580cabc373d42382bfd9032e648e51d819e7217620bfc603739d0649a0da4",
-        "teams": [
-            {
-                "team_id": 1,
-                "member_ids": [],
-                "average_goal_similarity": 0,
-                "popular_goals": [
-                    {
-                        "2": 1
-                    },
-                    {
-                        "1": 1
-                    },
-                    {
-                        "4": 1
-                    }
-                ],
-                "achievements_count": 1
-            },
-            {
-                "team_id": 2,
-                "member_ids": [
-                    "600ff198d39a",
-                    "7b14b51831e8"
-                ],
-                "average_goal_similarity": 0,
-                "popular_goals": [
-                    {
-                        "6": 1
-                    },
-                    {
-                        "5": 1
-                    },
-                    {
-                        "3": 1
-                    }
-                ],
-                "achievements_count": 0
-            }
-        ],
-        "reveal_token": "1b7ea29ac6bc56499014bfc4"
     }
 }
