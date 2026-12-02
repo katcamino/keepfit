@@ -1258,3 +1258,198 @@
 @media (prefers-reduced-motion: reduce) {
   .q-garage *, .q-garage *::before { animation: none !important; transition: none !important; }
 }
+
+.q-diagnostic-scene {
+  --diagnostic-yellow: #ffda56;
+  --diagnostic-green: #75e1a3;
+  position: relative;
+  overflow: hidden;
+  color: #f7f8fa;
+  background: #101113;
+  border: 1px solid #3b3d42;
+  border-radius: 20px;
+}
+.q-diagnostic-scene[data-step]:not([data-step="6"]) { cursor: pointer; }
+.q-diagnostic-stages {
+  display: flex;
+  gap: clamp(5px, 2vw, 18px);
+  justify-content: center;
+  align-items: center;
+  padding: 14px 8px;
+  border-bottom: 1px solid #34363c;
+  color: #b7bac2;
+  font-size: clamp(.67rem, 2.7vw, .9rem);
+}
+.q-diagnostic-stages [aria-current] { color: var(--diagnostic-yellow); font-weight: 700; }
+.q-diagnostic-heading { position: relative; z-index: 1; text-align: center; padding: 20px 10px 12px; }
+.q-diagnostic-heading h1 { margin: 0; font-size: clamp(1.3rem, 4vw, 2.5rem); }
+.q-diagnostic-heading p { margin: 4px 0 0; color: #d3d5da; }
+.q-diagnostic-heading .q-diagnostic-count { color: var(--diagnostic-yellow); }
+.q-diagnostic-board {
+  --tile-width: min(32%, 300px);
+  position: relative;
+  height: clamp(455px, 53vw, 535px);
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #27282c, #101113 73%);
+}
+.q-diagnostic-scene[data-step="0"] .q-diagnostic-board { height: clamp(270px, 42vw, 390px); }
+.q-diagnostic-car {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #101113, transparent 22% 78%, #101113),
+    url('/assets/intro/garage/diagnostics-car.jpg') center / auto 100% no-repeat;
+  animation: q-garage-camera .55s ease-out;
+}
+.q-diagnostic-scene[data-step="1"] .q-diagnostic-car::after {
+  content: "";
+  position: absolute;
+  inset: 0 35% auto;
+  height: 3px;
+  background: var(--diagnostic-yellow);
+  box-shadow: 0 0 28px 8px #ffda5670;
+  animation: q-diagnostic-scan 1.65s ease-in-out infinite;
+}
+@keyframes q-diagnostic-scan {
+  0%, 100% { top: 5%; opacity: .35; }
+  50% { top: 94%; opacity: 1; }
+}
+.q-diagnostic-system {
+  --system-color: var(--diagnostic-yellow);
+  --tile-edge: 14px;
+  position: absolute;
+  inset: 0;
+  color: var(--system-color);
+  pointer-events: none;
+}
+.q-diagnostic-system.is-satisfied { --system-color: var(--diagnostic-green); }
+.q-diagnostic-nutrition { --system-height: 19%; --pin: 47%; }
+.q-diagnostic-movement { --system-height: 49%; --pin: 58%; }
+.q-diagnostic-recovery { --system-height: 80%; --pin: 46%; }
+.q-diagnostic-line {
+  position: absolute;
+  left: calc(var(--tile-width) + var(--tile-edge));
+  right: calc(100% - var(--pin));
+  top: var(--system-height);
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  transform-origin: right;
+  animation: q-diagnostic-line .32s .2s both;
+}
+.q-diagnostic-movement .q-diagnostic-line {
+  left: var(--pin);
+  right: calc(var(--tile-width) + var(--tile-edge));
+  transform-origin: left;
+}
+.q-diagnostic-line::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 28%, transparent), 0 0 24px 6px currentColor;
+  transform: translate(50%, -50%);
+  animation: q-diagnostic-light .3s both;
+}
+.q-diagnostic-movement .q-diagnostic-line::after { inset-inline: 0 auto; transform: translate(-50%, -50%); }
+@keyframes q-diagnostic-line { from { transform: scaleX(0); } }
+@keyframes q-diagnostic-light { from { opacity: 0; } }
+.q-diagnostic-tile {
+  position: absolute;
+  top: var(--system-height);
+  left: var(--tile-edge);
+  width: var(--tile-width);
+  transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: minmax(0, 33%) minmax(0, 1fr);
+  gap: 9px;
+  align-items: center;
+  padding: 8px;
+  background: #17191d;
+  border: 1px solid var(--system-color);
+  border-radius: 10px;
+  box-shadow: 0 6px 23px #000a;
+  pointer-events: auto;
+  animation: q-diagnostic-light .24s .44s both;
+}
+.q-diagnostic-movement .q-diagnostic-tile { left: auto; right: var(--tile-edge); }
+.q-diagnostic-tile img { width: 100%; height: auto; border-radius: 5px; animation: q-diagnostic-light .28s .57s both; }
+.q-diagnostic-copy h2 { margin: 0; font-size: clamp(.76rem, 1.65vw, 1rem); line-height: 1.2; color: #fff; }
+.q-diagnostic-copy h2 span { color: var(--system-color); }
+.q-diagnostic-copy p { margin: 3px 0 0; font-size: clamp(.65rem, 1.4vw, .85rem); line-height: 1.25; }
+.q-diagnostic-category { color: #bfc2c9; }
+.q-diagnostic-copy .q-diagnostic-goal { margin-top: 6px; color: #f5f6f7; animation: q-diagnostic-light .26s .7s both; }
+.q-diagnostic-copy .q-diagnostic-status { margin-top: 7px; color: var(--system-color); animation: q-diagnostic-light .24s .84s both; }
+.q-diagnostic-status::before {
+  content: "";
+  display: inline-block;
+  width: .55em;
+  height: .55em;
+  margin-right: .4em;
+  vertical-align: .08em;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 7px currentColor;
+}
+.q-diagnostic-dialog { position: relative; display: flex; align-items: end; padding: 0 14px 14px; }
+.q-diagnostic-mechanic {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: clamp(94px, 20%, 180px);
+  height: auto;
+  animation: q-garage-appear .45s both;
+}
+.q-diagnostic-smile { display: none; }
+.q-diagnostic-scene[data-step="6"] .q-diagnostic-mechanic { display: none; }
+.q-diagnostic-scene[data-step="6"] .q-diagnostic-smile { display: block; }
+.q-diagnostic-scene[data-step="0"] .q-diagnostic-mechanic {
+  left: 50%;
+  bottom: 95%;
+  width: clamp(250px, 40vw, 375px);
+  translate: -50% 0;
+}
+.q-diagnostic-speech {
+  flex: 1;
+  min-width: 0;
+  margin-left: clamp(65px, 17%, 150px);
+  padding: 12px 14px;
+  background: #1b1d21;
+  border: 1px solid #42434a;
+  border-radius: 12px;
+}
+.q-diagnostic-scene[data-step="0"] .q-diagnostic-speech { margin-left: 0; }
+.q-diagnostic-speech b { color: var(--diagnostic-yellow); }
+.q-diagnostic-speech p { margin: 4px 0 10px; }
+.q-diagnostic-speech .btn-secondary { background: #282b30; border-color: #676a73; color: #fff; }
+.q-diagnostic-speech .btn-primary { background: var(--diagnostic-yellow); color: #1c1706; }
+.q-diagnostic-save, .q-diagnostic-scene #q-retry { margin: 0 14px 14px; }
+.q-diagnostic-prompts { padding-inline-start: 1.35em; }
+
+@media (max-width: 640px) {
+  .q-diagnostic-board { --tile-width: calc(63% - 8px); height: 470px; }
+  .q-diagnostic-car {
+    right: 63%;
+    background: radial-gradient(ellipse at center, transparent 40%, #101113 85%),
+      url('/assets/intro/garage/diagnostics-car.jpg') center / auto 67% no-repeat;
+  }
+  .q-diagnostic-scene[data-step="1"] .q-diagnostic-car::after { inset-inline: 0; animation-name: q-diagnostic-scan-mobile; }
+  .q-diagnostic-system { --tile-edge: 8px; --pin: 20%; }
+  .q-diagnostic-system .q-diagnostic-tile { left: auto; right: var(--tile-edge); }
+  .q-diagnostic-system .q-diagnostic-line {
+    left: var(--pin);
+    right: calc(var(--tile-width) + var(--tile-edge));
+    transform-origin: left;
+  }
+  .q-diagnostic-system .q-diagnostic-line::after { inset-inline: 0 auto; transform: translate(-50%, -50%); }
+  .q-diagnostic-speech { padding: 10px; font-size: .88rem; }
+}
+@keyframes q-diagnostic-scan-mobile {
+  0%, 100% { top: 19%; opacity: .35; }
+  50% { top: 81%; opacity: 1; }
+}

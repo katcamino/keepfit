@@ -407,7 +407,7 @@
     },
     "questionnaire_drafts": {
         "600ff198d39a": {
-            "updated_at": "2026-12-02T23:08:03+00:00",
+            "updated_at": "2026-12-02T23:29:37+00:00",
             "answers": {
                 "name": "Катя",
                 "office": "",
@@ -418,7 +418,8 @@
                 "achievement_categories": [],
                 "nutrition_intent": "weight",
                 "movement_intent": "movement-sport",
-                "recovery_intent": "recovery-sleep"
+                "recovery_intent": "recovery-sleep",
+                "achievement_description": ""
             },
             "position": "experience",
             "edit": null,

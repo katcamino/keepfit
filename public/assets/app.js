@@ -405,8 +405,27 @@ const qGarageChoices = {
     ['recovery-satisfied', 'Меня все устраивает', 'Мне хватает сна, отдыха и энергии.']
   ]
 };
-const qGarageTitles = {movement: 'Ходовая часть', recovery: 'Режим перезагрузки'};
+const qGarageTitles = {nutrition: 'Топливная система', movement: 'Ходовая часть', recovery: 'Режим перезагрузки'};
+const qDiagnosticPrompts = {
+  weight: 'Что вам уже помогало менять вес?',
+  healthier: 'Что вам уже помогало питаться полезнее?',
+  variety: 'Какие новые блюда или продукты вам понравилось добавлять в меню?',
+  'movement-daily': 'Что помогало вам больше двигаться в течение дня?',
+  'movement-training': 'Какой опыт тренировок или развития физической формы у вас есть?',
+  'movement-sport': 'Какие виды спорта вы пробовали и что вам понравилось?',
+  'recovery-sleep': 'Что вам уже помогало лучше высыпаться?',
+  'recovery-stress': 'Что помогает вам расслабиться и переключиться после работы?',
+  'recovery-rest': 'Какие занятия помогают вам восстановить силы?'
+};
 let questionnaire = null;
+
+function qDiagnosticResults(answers) {
+  return qKeys.map((key, index) => {
+    const choice = qGarageChoices[key].find(([id]) => id === answers[`${key}_intent`]);
+    const needsTuning = Boolean(choice && !choice[0].endsWith('satisfied'));
+    return {key, index, choice, needsTuning, prompt: qDiagnosticPrompts[choice?.[0]]};
+  });
+}
 
 function qAction(key, goal, details) {
   if (key === 'nutrition' && goal === 4) {
@@ -445,9 +464,11 @@ function qRoute(answers) {
       screens.push({...question, id: `${key}-${goal}-${detail}`, stage, key, detail, customMinutes, optional: question.optional && !customMinutes});
     });
   });
-  screens.push({id: 'experience', stage: 4, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience'});
+  const diagnosed = garage && answers.garage_scenes === true;
+  if (diagnosed) screens.push({id: 'diagnostics', stage: 3, title: 'Результаты диагностики', type: 'diagnostics'});
+  screens.push({id: 'experience', stage: 4, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
   if (answers.achievement_categories.length) {
-    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text'});
+    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
   }
   screens.push(
     {id: 'expert', stage: 4, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
@@ -473,7 +494,7 @@ function qError(flow, screen) {
   const value = qValue(flow, screen);
   if (screen.type === 'intro') return a.name?.trim() && qOffices.includes(a.office) ? '' : 'Укажите имя и выберите офис.';
   if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
-  if (screen.type === 'review') return '';
+  if (screen.type === 'review' || screen.type === 'diagnostics') return '';
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
   if (screen.type === 'number') {
@@ -544,13 +565,17 @@ function qBody(flow, screen) {
   }
   if (screen.type === 'review') return qSummary(a);
   if (screen.type === 'goal') return qChoices(questionnaireGoals[screen.key].map((goal, i) => [i + 1, questionnaireGoalEmoji[screen.key][i] + ' ' + goal]), value);
-  if (screen.type === 'experience') return qChoices(qExperience, value, true);
+  if (screen.type === 'experience') {
+    const hints = screen.diagnosed ? qDiagnosticFollowups(a) : '';
+    return hints + qChoices(qExperience, value, true);
+  }
   if (screen.type === 'text' || screen.type === 'number') {
     const field = screen.type === 'text'
       ? `<textarea class="field-input" name="answer" maxlength="1000" rows="4">${esc(value)}</textarea>`
       : `<input class="field-input" name="answer" type="number" ${screen.customMinutes ? 'min="1" max="1440" step="1" inputmode="numeric"' : 'min="0" step="any" inputmode="decimal"'} value="${esc(value)}">`;
     const label = screen.type === 'text' ? 'Ваш ответ' : screen.customMinutes ? 'Минуты' : 'Вес, кг';
-    return `<label class="field-wrap"><span class="field-label">${label}</span>${field}</label>`;
+    const prompts = screen.diagnosed ? qDiagnosticFollowups(a, a.achievement_categories) : '';
+    return prompts + `<label class="field-wrap"><span class="field-label">${label}</span>${field}</label>`;
   }
   return qChoices(screen.id === 'expert' ? qExpert : screen.options.map(option => [option, option]), value, screen.type === 'multi');
 }
@@ -561,6 +586,97 @@ function qGarageCards(screen) {
       <img alt="" src="/assets/intro/garage/${id}.jpg" width="512" height="512">
       <strong>${esc(title)}</strong><span>${esc(description)}</span>
     </button>`).join('')}</div>`;
+}
+
+function qDiagnosticFollowups(answers, categories = qKeys) {
+  const results = qDiagnosticResults(answers);
+  const prompts = results.filter(({key, prompt}) => categories.includes(key) && prompt);
+  if (prompts.length) return `<ul class="q-diagnostic-prompts">${prompts.map(({prompt}) => `<li>${esc(prompt)}</li>`).join('')}</ul>`;
+  if (results.every(({choice, needsTuning}) => choice && !needsTuning)) return '<p class="muted">Какие привычки помогают вам сохранять результат?</p>';
+  return '';
+}
+
+function qDiagnosticsPage(flow) {
+  const results = qDiagnosticResults(flow.answers);
+  return `<div class="q-garage-shell">${header()}<main class="q-garage q-diagnostics" aria-labelledby="q-title">
+    <section class="q-diagnostic-scene" data-step="0">
+      <nav class="q-diagnostic-stages" aria-label="Этапы заезда">
+        <span aria-current="step">Диагностика</span><span aria-hidden="true">→</span>
+        <span>Настройка</span><span aria-hidden="true">→</span><span>Выезд на трассу</span>
+      </nav>
+      <div class="q-diagnostic-heading">
+        <h1 id="q-title" tabindex="-1">Результаты диагностики</h1>
+        <p>Ваши цели на ближайший заезд</p>
+        <p class="q-diagnostic-count" hidden>Зон настройки: ${results.filter(({needsTuning}) => needsTuning).length}</p>
+      </div>
+      <div class="q-diagnostic-board">
+        <div class="q-diagnostic-car" role="img" aria-label="Гоночный автомобиль в гараже, вид сверху" hidden></div>
+        ${results.map(({key, index, choice, needsTuning}) => choice ? `
+          <div class="q-diagnostic-system q-diagnostic-${key}${needsTuning ? '' : ' is-satisfied'}" data-system hidden>
+            <span class="q-diagnostic-line" aria-hidden="true"></span>
+            <article class="q-diagnostic-tile">
+              <img src="/assets/intro/garage/${esc(choice[0])}.jpg" alt="" width="512" height="512">
+              <div class="q-diagnostic-copy">
+                <h2><span>0${index + 1}.</span> ${qGarageTitles[key]}</h2>
+                <p class="q-diagnostic-category">${qStages[index + 1]}</p>
+                <p class="q-diagnostic-goal">${esc(choice[1])}</p>
+                <p class="q-diagnostic-status">${needsTuning ? 'Требуется настройка' : 'Система в порядке'}</p>
+              </div>
+            </article>
+          </div>` : '').join('')}
+      </div>
+      <div class="q-diagnostic-dialog">
+        <img class="q-diagnostic-mechanic" src="/assets/intro/garage/diagnostics-mechanic.png" alt="" width="600" height="600">
+        <img class="q-diagnostic-mechanic q-diagnostic-smile" src="/assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="600" height="600">
+        <div class="q-diagnostic-speech">
+          <b>Механик</b><p id="q-diagnostic-message" aria-live="polite"></p>
+          <button class="btn-secondary" type="button" id="q-diagnostic-next" aria-describedby="q-diagnostic-message">Продолжить <span aria-hidden="true">→</span></button>
+          <button class="btn-primary" type="button" id="q-diagnostic-finish" hidden>Подобрать решения</button>
+        </div>
+      </div>
+      <p class="small q-diagnostic-save" role="status" id="q-save-status" ${flow.saveFailed ? '' : 'hidden'}>${esc(flow.status)}</p>
+      <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button>
+    </section>
+  </main></div>`;
+}
+
+function bindQDiagnostics(flow) {
+  const scene = $('.q-diagnostic-scene');
+  const car = scene.querySelector('.q-diagnostic-car');
+  const systems = [...scene.querySelectorAll('[data-system]')];
+  const next = $('#q-diagnostic-next');
+  const finish = $('#q-diagnostic-finish');
+  const message = $('#q-diagnostic-message');
+  const lines = [
+    'Так, первичную диагностику закончили. Посмотрим на результаты.',
+    'Проверили все три системы.',
+    'Начнем с топливной системы.',
+    'Теперь посмотрим на ходовую часть.',
+    'И, наконец, режим перезагрузки.',
+    'Теперь понятно, над чем будем работать.',
+    qDiagnosticResults(flow.answers).some(({needsTuning}) => needsTuning)
+      ? 'Проблемы обнаружены. Сейчас подберем решения – и вперед!'
+      : 'Отлично! Все системы в порядке. Давайте подумаем, как сохранить результат.'
+  ];
+  function showStep(step) {
+    flow.diagnosticStep = step;
+    scene.dataset.step = step;
+    car.hidden = step === 0;
+    systems.forEach((system, index) => { system.hidden = step < index + 2; });
+    scene.querySelector('.q-diagnostic-count').hidden = step < 5;
+    message.textContent = lines[step];
+    next.hidden = step === lines.length - 1;
+    finish.hidden = !next.hidden;
+  }
+  scene.onclick = event => {
+    if (next.hidden || event.target.closest('a, button') && !next.contains(event.target)) return;
+    const wasFocused = document.activeElement === next;
+    showStep(flow.diagnosticStep + 1);
+    if (wasFocused && next.hidden) finish.focus();
+  };
+  finish.onclick = () => qNavigate(flow, 'experience');
+  $('#q-retry').onclick = () => qSaveDraft(flow);
+  showStep(flow.diagnosticStep ?? 0);
 }
 
 function qGaragePage(screen) {
@@ -661,6 +777,7 @@ function bindQGarage(flow, screen) {
       }
       confirmed = true;
       flow.answers[answerKey] = id;
+      flow.diagnosticStep = 0;
       const next = flow.edit ? 'review' : route[index + 1].id;
       flow.edit = null;
       if (!nutrition) {
@@ -691,6 +808,7 @@ function questionnairePage() {
   const flow = qFlow();
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
   if (screen.type === 'garage') return qGaragePage(screen);
+  if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -745,7 +863,10 @@ function qSaveStatus(flow, message, failed = false) {
   if (questionnaire !== flow) return;
   const status = $('#q-save-status');
   const retry = $('#q-retry');
-  if (status) status.textContent = message;
+  if (status) {
+    status.textContent = message;
+    if (status.classList.contains('q-diagnostic-save')) status.hidden = !failed;
+  }
   if (retry) retry.hidden = !failed;
 }
 
@@ -780,6 +901,10 @@ function bindQuestionnaire() {
   const form = $('#questionnaire-form');
   const flow = qFlow();
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
+  if (screen.type === 'diagnostics') {
+    bindQDiagnostics(flow);
+    return;
+  }
   if (!form) {
     bindQGarage(flow, screen);
     return;
