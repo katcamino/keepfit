@@ -1,0 +1,11 @@
+**
+!public/
+!public/**
+!storage.php
+!pulse.php
+!Docker/
+!Docker/keepfit/
+!Docker/keepfit/Dockerfile
+!Docker/keepfit/apache.conf
+!Docker/keepfit/php.ini
+!Docker/keepfit/import.php

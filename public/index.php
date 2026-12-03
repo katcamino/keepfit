@@ -1,19 +1,71 @@
 <?php
-declare(strict_types=1);session_start();
-const DB=__DIR__.'/../data/store.json';
+declare(strict_types=1);
+require __DIR__ . '/../storage.php';
+require __DIR__ . '/../pulse.php';
+
+$path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (pulseMode()) {
+    if (!str_starts_with($path, '/keepfit/')) {
+        http_response_code(404);
+        exit;
+    }
+    $path = substr($path, strlen('/keepfit'));
+    header('Referrer-Policy: no-referrer');
+}
+
+if ($path === '/api/health') {
+    try {
+        if (pulseMode()) {
+            $ready = pulseDb()->query('SELECT 1 FROM keepfit_state WHERE id = 1')->fetchColumn();
+            if ($ready === false) {
+                reply(['status' => 'unavailable'], 503);
+            }
+        } else {
+            db();
+        }
+        reply(['status' => 'ok']);
+    } catch (Throwable $error) {
+        reply(['status' => 'unavailable'], 503);
+    }
+}
+
+if (str_starts_with($path, '/api/')) {
+    if (pulseMode()) {
+        session_name('keepfit_session');
+        session_set_cookie_params(['path' => '/keepfit/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+        header('Cache-Control: no-store');
+    }
+    set_exception_handler(function (Throwable $error): never {
+        error_log('Keepfit request failed: ' . get_class($error));
+        reply(['error' => 'Внутренняя ошибка сервиса'], 500);
+    });
+    ini_set('session.use_strict_mode', '1');
+    if (!@session_start()) {
+        reply(['error' => 'Не удалось открыть сессию'], 503);
+    }
+}
 if(!function_exists('mb_strlen')){function mb_strlen(string $s):int{return preg_match_all('/./us',$s);}}
 if(!function_exists('mb_substr')){function mb_substr(string $s,int $start,?int $length=null):string{return implode('',array_slice(preg_split('//u',$s,-1,PREG_SPLIT_NO_EMPTY),$start,$length));}}
-function db():array {return json_decode(file_get_contents(DB),true)?:[];}
-function save(array $d):void{$f=fopen(DB.'.lock','c');flock($f,LOCK_EX);$tmp=DB.'.tmp.'.bin2hex(random_bytes(5));file_put_contents($tmp,json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT));rename($tmp,DB);flock($f,LOCK_UN);fclose($f);}
 function reply($data,int $code=200):never{http_response_code($code);header('Content-Type: application/json; charset=utf-8');echo json_encode($data,JSON_UNESCAPED_UNICODE);exit;}
-function user(array $d):?array{foreach($d['users'] as $u)if(($u['id']??'')===($_SESSION['uid']??''))return $u;return null;}
+function user(array $d): ?array {
+    $uid = $_SESSION['uid'] ?? null;
+    if (!is_string($uid) || $uid === '') {
+        return null;
+    }
+    foreach ($d['users'] as $user) {
+        if (($user['id'] ?? null) === $uid) {
+            return $user;
+        }
+    }
+    return null;
+}
 function seasonKey(array $d):string {
     $season = (string)($d['season'] ?? 'Питание');
     if (preg_match('/восстанов/iu', $season)) return 'recovery';
     if (preg_match('/движ/iu', $season)) return 'movement';
     return 'nutrition';
 }
-function habits(array $d,string $id,?string $season=null):array{$season=$season??seasonKey($d);$catalog=['nutrition'=>['Есть больше овощей и фруктов','Поддерживать водный баланс','Собирать сбалансированную тарелку','Есть больше домашней еды','Выстроить комфортный режим питания','Сократить то, чего хочется есть меньше','Есть осознанно','Разнообразить питание','Разобраться со своим питанием'],'recovery'=>['Достаточно спать','Выстроить режим сна','Устраивать digital sunset','Создать вечерний ритуал восстановления','Учиться расслабляться в течение дня','Добавить больше движения и свежего воздуха','Регулярно бывать на природе','Учиться отключаться от работы','Планировать личное восстановление'],'movement'=>['Больше двигаться в течение дня','Не засиживаться на работе','Добавить ежедневную разминку','Развивать силу','Развивать гибкость и мобильность','Заботиться о спине и осанке','Добавлять интенсивную нагрузку','Выбрать свой вид спорта','Поставить спортивную цель','Найти свой формат активного отдыха']];$answers=$d['questionnaires'][$id]['answers']??[];if(isset($answers['daily_actions'][$season]))return [['id'=>(string)($answers['goals'][$season][0]??1),'name'=>$answers['daily_actions'][$season]]];$goals=$answers['goals'][$season]??[];$out=[];foreach($goals as $i){$i=(int)$i;$name=$catalog[$season][$i-1]??null;if(!$name)continue;if(!empty($answers['daily_actions'][$season]))$name=$answers['daily_actions'][$season];if($i===count($catalog[$season]))$name=trim((string)($answers['custom_goals'][$season]??''))?:$name;$out[]=['id'=>(string)$i,'name'=>$name];}if(!$out){foreach($d['users'] as $u)if($u['id']===$id){$out[]=['id'=>'legacy','name'=>$u['goal']?:'Ежедневная привычка'];break;}}return $out;}
+function habits(array $d,string $id,?string $season=null):array{$season=$season??seasonKey($d);$catalog=['nutrition'=>['Есть больше овощей и фруктов','Поддерживать водный баланс','Собирать сбалансированную тарелку','Есть больше домашней еды','Выстроить комфортный режим питания','Сократить то, чего хочется есть меньше','Есть осознанно','Разнообразить питание','Разобраться со своим питанием'],'recovery'=>['Достаточно спать','Выстроить режим сна','Устраивать digital sunset','Создать вечерний ритуал восстановления','Учиться расслабляться в течение дня','Добавить больше движения и свежего воздуха','Регулярно бывать на природе','Учиться отключаться от работы','Планировать личное восстановление'],'movement'=>['Больше двигаться в течение дня','Не засиживаться на работе','Добавить ежедневную разминку','Развивать силу','Развивать гибкость и мобильность','Заботиться о спине и осанке','Добавлять интенсивную нагрузку','Выбрать свой вид спорта','Поставить спортивную цель','Найти свой формат активного отдыха']];$answers=$d['questionnaires'][$id]['answers']??[];if(isset($answers['daily_actions'][$season]))return [['id'=>(string)($answers['goals'][$season][0]??1),'name'=>$answers['daily_actions'][$season]]];$goals=$answers['goals'][$season]??[];$out=[];foreach($goals as $i){$i=(int)$i;$name=$catalog[$season][$i-1]??null;if(!$name)continue;if(!empty($answers['daily_actions'][$season]))$name=$answers['daily_actions'][$season];if($i===count($catalog[$season]))$name=trim((string)($answers['custom_goals'][$season]??''))?:$name;$out[]=['id'=>(string)$i,'name'=>$name];}if(!$out){foreach($d['users'] as $u)if($u['id']===$id){$out[]=['id'=>'legacy','name'=>($u['goal']??'')?:'Ежедневная привычка'];break;}}return $out;}
 function seasonChecks(array $d,string $id,?string $season=null):array{$season=$season??seasonKey($d);$h=habits($d,$id,$season);$first=$h[0]['id']??'legacy';return array_values(array_filter($d['checks']??[],fn($x)=>($x['user']??'')===$id&&(($x['season']??$season)===$season)&&in_array((string)($x['habit']??$first),array_column($h,'id'),true)));}
 function successfulDays(array $d,string $id):int{$by=[];foreach(seasonChecks($d,$id) as $x)if(!empty($x['done']))$by[$x['date']]=true;return min(21,count($by));}
 function progress(array $d,string $id):int{$h=habits($d,$id);$count=count($h);if(!$count)return 0;$done=count(array_filter(seasonChecks($d,$id),fn($x)=>!empty($x['done'])));return min(100,(int)round($done/(21*$count)*100));}
@@ -79,8 +131,145 @@ for($iteration=0;$iteration<100;$iteration++){$gain=0;$swap=null;for($a=0;$a<$te
 foreach($groups as &$g)sort($g,SORT_STRING);unset($g);return ['distribution_id'=>1,'status'=>'draft','team_count'=>$teamCount,'algorithm_version'=>'1.1','created_at'=>date(DATE_ATOM),'approved_at'=>null,'source_signature'=>distributionSignature($d),'teams'=>distributionStats($d,$groups)];}
 function distributionSignature(array $d):string{$records=[];foreach(distributionMembers($d) as $id)$records[$id]=[$d['questionnaires'][$id]['updated_at']??'',$d['questionnaires'][$id]['answers']['goals']??[]];return hash('sha256',json_encode($records));}
 function distributionView(array $d):array{$dist=$d['distribution']??null;if(!$dist)return ['status'=>'not_started','stale'=>false,'teams'=>[]];$groups=array_map(fn($x)=>$x['member_ids'],$dist['teams']);$dist['teams']=distributionStats($d,$groups);$dist['stale']=$dist['status']==='draft'&&($dist['source_signature']??'')!==distributionSignature($d);return $dist;}
-function view(array $d):array{$u=user($d);$teams=[];foreach(($u['role']==='admin'||($d['distribution']['status']??'')==='approved')?$d['teams']:[] as $t)$teams[]=['name'=>$t,'progress'=>teamProgress($d,$t)];usort($teams,fn($a,$b)=>$b['progress']<=>$a['progress']);$people=array_map(function($x)use($d,$u){unset($x['password']);if($u['role']!=='admin'&&($d['distribution']['status']??'')!=='approved')$x['team']='';$x['progress']=progress($d,$x['id']);if($u['role']==='admin'||$x['id']===$u['id'])$x['achievements']=achievements($d,$x['id']);else unset($x['achievements']);$x['goals']=$d['questionnaires'][$x['id']]['answers']['goals']??[];return $x;},$d['users']);$mine=array_values(array_filter($d['checks'],fn($x)=>$x['user']===$u['id']));$metrics=array_values(array_filter($d['metrics'],fn($x)=>$x['user']===$u['id']));return ['me'=>array_values(array_filter($people,fn($x)=>$x['id']===$u['id']))[0],'users'=>$people,'teams'=>$teams,'checks'=>$mine,'habits'=>habits($d,$u['id']),'successful_days'=>successfulDays($d,$u['id']),'bot_reminder'=>!count(array_filter($mine,fn($x)=>($x['date']??'')===date('Y-m-d')&&($x['season']??seasonKey($d))===seasonKey($d))) ,'metrics'=>$metrics,'experts'=>$d['experts'],'notices'=>$d['notices'],'season'=>$d['season'],'draw'=>$d['draw'],'questionnaire'=>questionnaireStatus($d,$u),'questionnaire_config'=>questionnaireConfig($d),'distribution'=>$u['role']==='admin'?distributionView($d):['status'=>$d['distribution']['status']??'not_started','team_id'=>$u['team']??'','reveal_seen'=>(($u['distribution_reveal_seen']??'')===($d['distribution']['reveal_token']??'')&&!empty($d['distribution']['reveal_token']))],'team_names'=>teamNames(),'questionnaire_statuses'=>array_map(fn($x)=>['id'=>$x['id'],'completed'=>!empty($d['questionnaires'][$x['id']]),'draft'=>!empty($d['questionnaire_drafts'][$x['id']])&&empty($d['questionnaires'][$x['id']]),'date'=>$d['questionnaires'][$x['id']]['submitted_at']??null],$d['users'])];}
-if(str_starts_with($_SERVER['REQUEST_URI'],'/api/')){$action=trim(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH),'/');$action=substr($action,4);$d=db();$input=json_decode(file_get_contents('php://input'),true)?:[];if($action==='login'){$u=null;foreach($d['users'] as $x)if($x['login']===($input['login']??'')&&password_verify($input['password']??'',$x['password'])){$u=$x;break;}if(!$u)reply(['error'=>'Неверный логин или пароль'],401);session_regenerate_id(true);$_SESSION['uid']=$u['id'];reply(view($d));}if($action==='logout'){session_destroy();reply(['ok'=>true]);}if(!user($d))reply(['error'=>'Требуется вход'],401);$me=user($d);if($action==='state')reply(view($d));if($me['role']!=='admin'&&!empty($d['questionnaires'][$me['id']])&&(($d['distribution']['status']??'')!=='approved'||empty($me['team']))&&in_array($action,['check','bot_check','metric','expert_question','expert_self'],true))reply(['error'=>'Раздел доступен после распределения по командам'],403);if($action==='metric_photo'){$id=(string)($_GET['id']??'');foreach($d['metrics'] as $m)if(($m['user']??'')===$me['id']&&($m['photo']??'')===$id&&preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$id)){$file=__DIR__.'/../data/uploads/'.$id;if(!is_file($file))break;header('Content-Type: '.(new finfo(FILEINFO_MIME_TYPE))->file($file));readfile($file);exit;}reply(['error'=>'Фото не найдено'],404);}if($_SERVER['REQUEST_METHOD']!=='POST')reply(['error'=>'Метод не поддерживается'],405);
+function view(array $data): array {
+    $user = user($data);
+    $uid = $user['id'];
+    $admin = $user['role'] === 'admin';
+    $distribution = $data['distribution'] ?? [];
+    $approved = ($distribution['status'] ?? '') === 'approved';
+    $team = ($admin || $approved) ? ($user['team'] ?? '') : '';
+
+    $people = [];
+    foreach ($data['users'] as $person) {
+        $id = $person['id'];
+        if (!$admin && $person['role'] === 'admin') {
+            continue;
+        }
+        $entry = [
+            'progress' => progress($data, $id),
+            'chances' => (int)($person['chances'] ?? 0),
+        ];
+        if ($admin || $id === $uid || ($team !== '' && ($person['team'] ?? '') === $team)) {
+            $entry['id'] = $id;
+            $entry['role'] = $person['role'];
+            $entry['name'] = $person['name'];
+            $entry['team'] = $person['team'] ?? '';
+        }
+        if ($admin) {
+            $entry['login'] = $person['login'];
+        }
+        $people[] = $entry;
+    }
+
+    $teams = [];
+    foreach (($admin || $approved) ? $data['teams'] : [] as $name) {
+        $teams[] = ['name' => $name, 'progress' => teamProgress($data, $name)];
+    }
+    usort($teams, fn($a, $b) => $b['progress'] <=> $a['progress']);
+
+    $checks = array_values(array_filter($data['checks'], fn($check) => $check['user'] === $uid));
+    $metrics = array_values(array_filter($data['metrics'], fn($metric) => $metric['user'] === $uid));
+    $response = [
+        'me' => [
+            'id' => $uid,
+            'name' => $user['name'],
+            'role' => $user['role'],
+            'team' => $team,
+            'goal' => $user['goal'] ?? '',
+            'chances' => (int)($user['chances'] ?? 0),
+            'progress' => progress($data, $uid),
+            'achievements' => achievements($data, $uid),
+        ],
+        'users' => $people,
+        'teams' => $teams,
+        'checks' => $checks,
+        'habits' => habits($data, $uid),
+        'successful_days' => successfulDays($data, $uid),
+        'bot_reminder' => !array_filter($checks, fn($check) =>
+            ($check['date'] ?? '') === date('Y-m-d') && ($check['season'] ?? seasonKey($data)) === seasonKey($data)
+        ),
+        'metrics' => $metrics,
+        'experts' => $data['experts'],
+        'notices' => $data['notices'],
+        'season' => $data['season'],
+        'draw' => $data['draw'],
+        'questionnaire' => questionnaireStatus($data, $user),
+        'team_names' => teamNames(),
+        'distribution' => $admin ? distributionView($data) : [
+            'status' => $distribution['status'] ?? 'not_started',
+            'team_id' => $team,
+            'reveal_seen' => !empty($distribution['reveal_token'])
+                && ($user['distribution_reveal_seen'] ?? '') === $distribution['reveal_token'],
+        ],
+    ];
+    if ($admin) {
+        $response['questionnaire_config'] = questionnaireConfig($data);
+        $response['questionnaire_statuses'] = array_map(fn($person) => [
+            'id' => $person['id'],
+            'completed' => !empty($data['questionnaires'][$person['id']]),
+            'draft' => !empty($data['questionnaire_drafts'][$person['id']]) && empty($data['questionnaires'][$person['id']]),
+            'date' => $data['questionnaires'][$person['id']]['submitted_at'] ?? null,
+        ], $data['users']);
+    }
+    return $response;
+}
+
+if (str_starts_with($path, '/api/')) {
+    $action = substr($path, 5);
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+    $write = $post && !in_array($action, ['logout', 'state', 'questionnaire_answers', 'metric_photo'], true);
+    if ($post && pulseMode() && !preg_match('~^application/json(?:;|$)~i', $_SERVER['CONTENT_TYPE'] ?? '')) {
+        reply(['error' => 'Ожидается JSON'], 415);
+    }
+    $input = json_decode(file_get_contents('php://input'), true) ?: [];
+
+    if ($action === 'logout' && $post) {
+        $_SESSION = [];
+        session_destroy();
+        reply(['ok' => true]);
+    }
+    if (pulseMode()) {
+        if (in_array($action, ['login', 'user_create'], true)) {
+            reply(['error' => 'Учётными записями управляет Pulse'], 403);
+        }
+        $exchange = $action === 'pulse_login' && $post;
+        $token = $exchange ? ($input['token'] ?? null) : ($_SESSION['pulse_token'] ?? null);
+        $profile = pulseIdentity($token);
+        $d = db($write);
+        $uid = linkPulseUser($d, $profile, $exchange);
+        if ($uid === null) {
+            reply(['error' => 'Откройте сервис из каталога Pulse'], 401);
+        }
+        if ($exchange) {
+            save($d);
+            session_regenerate_id(true);
+            $_SESSION['pulse_token'] = $token;
+            $_SESSION['uid'] = $uid;
+            reply(view($d));
+        }
+        $_SESSION['uid'] = $uid;
+    } else {
+        $d = db($write && $action !== 'login');
+        if ($action === 'login' && $post) {
+            foreach ($d['users'] as $candidate) {
+                if ($candidate['login'] === ($input['login'] ?? '') &&
+                    password_verify($input['password'] ?? '', $candidate['password'] ?? '')) {
+                    session_regenerate_id(true);
+                    $_SESSION['uid'] = $candidate['id'];
+                    reply(view($d));
+                }
+            }
+            reply(['error' => 'Неверный логин или пароль'], 401);
+        }
+    }
+    $me = user($d);
+    if (!$me) {
+        reply(['error' => 'Требуется вход'], 401);
+    }
+    if ($action === 'state') {
+        reply(view($d));
+    }
+    if($me['role']!=='admin'&&!empty($d['questionnaires'][$me['id']])&&(($d['distribution']['status']??'')!=='approved'||empty($me['team']))&&in_array($action,['check','bot_check','metric','expert_question','expert_self'],true))reply(['error'=>'Раздел доступен после распределения по командам'],403);if($action==='metric_photo'){$id=(string)($_GET['id']??'');foreach($d['metrics'] as $m)if(($m['user']??'')===$me['id']&&($m['photo']??'')===$id&&preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$id)){$file=DATA_DIR.'/uploads/'.$id;if(!is_file($file))break;header('Content-Type: '.(new finfo(FILEINFO_MIME_TYPE))->file($file));readfile($file);exit;}reply(['error'=>'Фото не найдено'],404);}if($_SERVER['REQUEST_METHOD']!=='POST')reply(['error'=>'Метод не поддерживается'],405);
 if($action==='distribution_reveal_seen'){if($me['role']==='admin'||($d['distribution']['status']??'')!=='approved'||empty($me['team']))reply(['error'=>'Команда еще не назначена'],422);foreach($d['users'] as &$member)if($member['id']===$me['id']){$member['distribution_reveal_seen']=$d['distribution']['reveal_token']??'';break;}unset($member);}
 elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=questionnaireStatus($d,$me);if($me['role']==='admin')reply(['error'=>'Анкета предназначена участникам'],403);if(!$status['can_edit'])reply(['error'=>$status['globally_closed']?'Анкетирование закрыто администратором.':'Срок редактирования анкеты истёк.'],403);$answers=$input['answers']??null;if(!is_array($answers))reply(['error'=>'Некорректные ответы'],422);
 if($action==='questionnaire_draft'){
@@ -123,7 +312,7 @@ else{
         }
     }
     if(!is_array($answers['goals']??null))reply(['error'=>'Укажите цели'],422);foreach($catalog as $key=>$max){$vals=$answers['goals'][$key]??null;if(!is_array($vals)||count($vals)!==1||!is_int($vals[0])||$vals[0]<1||$vals[0]>$max)reply(['error'=>'Выберите одну цель для каждого сезона'],422);}$office=trim((string)($answers['office']??''));$name=trim((string)($answers['name']??''));if(!$name||mb_strlen($name)>120||!$office||mb_strlen($office)>120)reply(['error'=>'Укажите имя и офис'],422);$expert=$answers['expert_willingness']??'';if(!in_array($expert,['yes','no','depends'],true))reply(['error'=>'Укажите готовность стать экспертом'],422);$ach=$answers['achievement_categories']??[];if(!is_array($ach)||count(array_diff($ach,['nutrition','movement','recovery']))||count($ach)!==count(array_unique($ach)))reply(['error'=>'Некорректные достижения'],422);$description=trim((string)($answers['achievement_description']??''));if(mb_strlen($description)>1000)reply(['error'=>'Описание слишком длинное'],422);if(count($ach)&&!$description)reply(['error'=>'Опишите ваш опыт'],422);$actions=['nutrition'=>['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],'movement'=>['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],'recovery'=>['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']];$daily=[];foreach(array_keys($catalog) as $key){$idx=$answers['goals'][$key][0]-1;$daily[$key]=$actions[$key][$idx]??'';$v=$answers['details'][$key]??[];if($key==='nutrition'&&$idx===3){$variants=['Попробовать один новый для себя ингредиент','Попробовать одно новое для себя блюдо','Чередовать привычные продукты и блюда','Использовать новое сочетание ингредиентов хотя бы в одном приеме пищи'];$choices=['Пробовать новые, непривычные для меня ингредиенты','Пробовать новые блюда','Чередовать привычные продукты и блюда','Использовать новые сочетания ингредиентов'];$pos=array_search($v[0]??'', $choices,true);if($pos!==false)$daily[$key]=$variants[$pos];}if($key==='recovery'&&$idx===3){$n=($v[2]??'')==='Другое количество минут'?($v[3]??0):(int)($v[2]??0);if(is_numeric($n)&&$n>0&&$n<=1440)$daily[$key]='Проводить '.(int)$n.' минут на воздухе и/или на природе';}if($key==='recovery'&&$idx===4&&in_array($v[2]??'',['5 минут','10 минут','15 минут','20 минут и более'],true))$daily[$key]='Уделять '.$v[2].' одному из выбранных способов расслабления';} $first=$d['questionnaires'][$me['id']]['submitted_at']??date(DATE_ATOM);$d['questionnaires'][$me['id']]=['submitted_at'=>$first,'updated_at'=>date(DATE_ATOM),'answers'=>['name'=>$name,'office'=>$office,'goals'=>$answers['goals'],'starting_levels'=>[],'details'=>$answers['details']??[],'daily_actions'=>$daily,'custom_goals'=>[],'achievement_categories'=>array_values($ach),'achievement_description'=>$description,'expert_willingness'=>$expert]];if($garage){$d['questionnaires'][$me['id']]['answers']['nutrition_flow']='garage';$d['questionnaires'][$me['id']]['answers']['nutrition_intent']=$nutritionIntent;$d['questionnaires'][$me['id']]['answers']+=$sceneAnswers;}unset($d['questionnaire_drafts'][$me['id']]);foreach($d['users'] as &$u)if($u['id']===$me['id']){$u['questionnaire_completed']=true;$u['name']=$name;}unset($u);}}
-elseif($action==='questionnaire_reset'&&$me['role']==='admin'){if(($input['confirm']??'')!=='СБРОСИТЬ')reply(['error'=>'Подтвердите сброс'],422);$backup=__DIR__.'/../data/backup_'.date('Ymd_His').'_'.bin2hex(random_bytes(3)).'.json';if(file_put_contents($backup,json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT))===false)reply(['error'=>'Не удалось создать резервную копию'],500);$d['questionnaires']=[];$d['questionnaire_drafts']=[];unset($d['distribution']);$d['teams']=[];$d['questionnaire_config']['assignment_finalized']=false;foreach($d['users'] as &$u){if(($u['role']??'')!=='admin'){$u['questionnaire_completed']=false;$u['team']='';unset($u['team_assignment_status']);}}unset($u);}
+elseif($action==='questionnaire_reset'&&$me['role']==='admin'){if(($input['confirm']??'')!=='СБРОСИТЬ')reply(['error'=>'Подтвердите сброс'],422);$backup=DATA_DIR.'/backup_'.date('Ymd_His').'_'.bin2hex(random_bytes(3)).'.json';if(file_put_contents($backup,json_encode($d,JSON_UNESCAPED_UNICODE|JSON_PRETTY_PRINT))===false)reply(['error'=>'Не удалось создать резервную копию'],500);$d['questionnaires']=[];$d['questionnaire_drafts']=[];unset($d['distribution']);$d['teams']=[];$d['questionnaire_config']['assignment_finalized']=false;foreach($d['users'] as &$u){if(($u['role']??'')!=='admin'){$u['questionnaire_completed']=false;$u['team']='';unset($u['team_assignment_status']);}}unset($u);}
 elseif($action==='questionnaire_settings'&&$me['role']==='admin'){$v=trim((string)($input['closes_at']??''));if($v!==''&&(!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/',$v)||strtotime($v)===false))reply(['error'=>'Некорректная дата закрытия'],422);$d['questionnaire_config']['closes_at']=$v?:null;}
 elseif($action==='questionnaire_assign'&&$me['role']==='admin'){if(($d['distribution']['status']??'')==='approved')reply(['error'=>'Распределение утверждено'],403);try{$d['distribution']=buildDistribution($d,(int)($input['team_count']??10));}catch(RuntimeException $e){reply(['error'=>$e->getMessage()],422);}}
 elseif($action==='questionnaire_cancel'&&$me['role']==='admin'){
@@ -138,7 +327,7 @@ elseif($action==='questionnaire_move'&&$me['role']==='admin'){$dist=$d['distribu
 elseif($action==='questionnaire_finalize'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Сначала создайте черновик'],422);if(($dist['source_signature']??'')!==distributionSignature($d))reply(['error'=>'Анкеты изменились. Пересчитайте распределение'],409);$all=array_merge(...array_map(fn($t)=>$t['member_ids'],$dist['teams']));$eligible=distributionMembers($d);sort($all);if($all!==$eligible)reply(['error'=>'Состав не соответствует заполненным анкетам'],422);$names=array_slice(teamNames(),0,count($dist['teams']));$d['teams']=$names;foreach($d['users'] as &$u)if(in_array($u['id'],$eligible,true)){$index=array_search($u['id'],array_column($dist['teams'],'member_ids'));foreach($dist['teams'] as $t)if(in_array($u['id'],$t['member_ids'],true)){$u['team']=$names[$t['team_id']-1];$u['team_assignment_status']='approved';break;}}unset($u);$dist['status']='approved';$dist['approved_at']=date(DATE_ATOM);$dist['reveal_token']=bin2hex(random_bytes(12));$d['distribution']=$dist;$d['questionnaire_config']['assignment_finalized']=true;}
 elseif($action==='questionnaire_answers'&&$me['role']==='admin'){$id=(string)($input['id']??'');reply(['answers'=>$d['questionnaires'][$id]['answers']??null]);}
 elseif($action==='check'||$action==='bot_check'){$date=(string)($input['date']??date('Y-m-d'));$parsed=DateTimeImmutable::createFromFormat('!Y-m-d',$date);if(!$parsed||$parsed->format('Y-m-d')!==$date||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$season=seasonKey($d);$habits=habits($d,$me['id']);$habit=(string)($input['habit']??($habits[0]['id']??''));if(!in_array($habit,array_column($habits,'id'),true))reply(['error'=>'Привычка не найдена'],422);$done=$input['done']??null;if(!is_bool($done))reply(['error'=>'Выберите результат выполнения'],422);$d['checks']=array_values(array_filter($d['checks'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['season']??$season)===$season&&(string)($x['habit']??($habits[0]['id']??''))===$habit)));$d['checks'][]=['user'=>$me['id'],'date'=>$date,'season'=>$season,'habit'=>$habit,'done'=>$done,'updated_at'=>date(DATE_ATOM)];}
-elseif($action==='metric'){$type=$input['type']??'';$value=(float)($input['value']??0);if(!in_array($type,['steps','weight'],true)||($type==='steps'&&($value<0||$value>100000||floor($value)!=$value))||($type==='weight'&&($value<25||$value>350)))reply(['error'=>'Проверьте значение'],422);$date=(string)($input['date']??date('Y-m-d'));if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$image=(string)($input['image']??'');$photo='';if($image!==''){if(strlen($image)>5500000||!preg_match('~^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$~',$image,$m))reply(['error'=>'Изображение слишком большое или неверный формат'],422);$bytes=base64_decode($m[2],true);if($bytes===false||strlen($bytes)>4000000||!in_array((new finfo(FILEINFO_MIME_TYPE))->buffer($bytes),['image/jpeg','image/png','image/webp'],true))reply(['error'=>'Некорректное изображение'],422);$dir=__DIR__.'/../data/uploads';if(!is_dir($dir))mkdir($dir,0700,true);$ext=['jpeg'=>'jpg','png'=>'png','webp'=>'webp'][$m[1]];$photo=bin2hex(random_bytes(16)).'.'.$ext;if(file_put_contents($dir.'/'.$photo,$bytes)===false)reply(['error'=>'Ошибка сохранения фото'],500);}$d['metrics']=array_values(array_filter($d['metrics'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['type']??'')===$type)));$d['metrics'][]=['user'=>$me['id'],'type'=>$type,'value'=>$value,'date'=>$date,'photo'=>$photo,'at'=>date(DATE_ATOM)];}
+elseif($action==='metric'){$type=$input['type']??'';$value=(float)($input['value']??0);if(!in_array($type,['steps','weight'],true)||($type==='steps'&&($value<0||$value>100000||floor($value)!=$value))||($type==='weight'&&($value<25||$value>350)))reply(['error'=>'Проверьте значение'],422);$date=(string)($input['date']??date('Y-m-d'));if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$image=(string)($input['image']??'');$photo='';if($image!==''){if(strlen($image)>5500000||!preg_match('~^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$~',$image,$m))reply(['error'=>'Изображение слишком большое или неверный формат'],422);$bytes=base64_decode($m[2],true);if($bytes===false||strlen($bytes)>4000000||!in_array((new finfo(FILEINFO_MIME_TYPE))->buffer($bytes),['image/jpeg','image/png','image/webp'],true))reply(['error'=>'Некорректное изображение'],422);$dir=DATA_DIR.'/uploads';if(!is_dir($dir))mkdir($dir,0700,true);$ext=['jpeg'=>'jpg','png'=>'png','webp'=>'webp'][$m[1]];$photo=bin2hex(random_bytes(16)).'.'.$ext;if(file_put_contents($dir.'/'.$photo,$bytes)===false)reply(['error'=>'Ошибка сохранения фото'],500);}$d['metrics']=array_values(array_filter($d['metrics'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['type']??'')===$type)));$d['metrics'][]=['user'=>$me['id'],'type'=>$type,'value'=>$value,'date'=>$date,'photo'=>$photo,'at'=>date(DATE_ATOM)];}
 elseif($action==='user_create'&&$me['role']==='admin'){$login=trim($input['login']??'');$pass=$input['password']??'';if(!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/',$login)||strlen($pass)<8||count(array_filter($d['users'],fn($x)=>$x['login']===$login)))reply(['error'=>'Логин должен быть уникальным (от 3 символов), пароль от 8 символов'],422);$d['users'][]=['id'=>bin2hex(random_bytes(6)),'login'=>$login,'password'=>password_hash($pass,PASSWORD_DEFAULT),'name'=>trim($input['name']??$login),'role'=>'member','team'=>'','goal'=>trim($input['goal']??'Пить 8 стаканов воды'),'chances'=>0];}
 elseif($action==='assign'&&$me['role']==='admin'){reply(['error'=>'Используйте раздел распределения по командам'],403);}
 elseif($action==='chances'&&$me['role']==='admin'){$id=$input['id']??'';$n=(int)($input['value']??0);if($n<0||$n>7)reply(['error'=>'Допустимо от 0 до 7'],422);foreach($d['users'] as &$u)if($u['id']===$id&&$u['role']!=='admin')$u['chances']=$n;unset($u);}
@@ -149,4 +338,9 @@ elseif($action==='expert_self'){$id=(string)($input['id']??'');$found=false;fore
 elseif($action==='expert_admin'&&$me['role']==='admin'){$op=$input['operation']??'';$name=trim((string)($input['name']??''));$cat=$input['category']??'';$help=trim((string)($input['help']??''));$uid=(string)($input['user_id']??'');$basis=$input['basis']??'';if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);$record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];if($op==='create'){$record['id']='expert-'.bin2hex(random_bytes(5));$d['experts'][]=$record;}elseif($op==='update'){$found=false;foreach($d['experts'] as &$x)if($x['id']===($input['id']??'')){$x=array_merge($x,$record);$found=true;}unset($x);if(!$found)reply(['error'=>'Эксперт не найден'],404);}else reply(['error'=>'Неизвестная операция'],422);}
 elseif($action==='notice'&&$me['role']==='admin'){$text=trim($input['text']??'');if(!$text)reply(['error'=>'Введите текст'],422);array_unshift($d['notices'],['text'=>mb_substr($text,0,500),'date'=>date('d.m.Y')]);}
 else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);save($d);reply(view($d));}
-header('Content-Type: text/html; charset=utf-8');readfile(__DIR__.'/app.html');
+if (pulseMode() && !in_array($path, ['/', '/anketa', '/app'], true)) {
+    http_response_code(404);
+    exit;
+}
+header('Content-Type: text/html; charset=utf-8');
+readfile(__DIR__ . '/app.html');

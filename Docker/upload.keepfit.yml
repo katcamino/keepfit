@@ -1,0 +1,30 @@
+services:
+  bgp-keepfit:
+    image: bgp-keepfit:latest
+    container_name: bgp-keepfit
+    restart: unless-stopped
+    environment:
+      KEEPFIT_PULSE: "1"
+      KEEPFIT_PULSE_ADMIN_IDS: ${KEEPFIT_PULSE_ADMIN_IDS:-}
+      PULSE_CORE_URL: http://bgp-core:8000
+      MARIADB_HOST: ${MARIADB_HOST:-bgp-mariadb}
+      MARIADB_PORT: "${MARIADB_PORT:-3306}"
+      MARIADB_DB: ${MARIADB_DB:-bgp}
+      MARIADB_USER: ${MARIADB_USER:?Set MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD}
+    networks:
+      - bgp-net
+    volumes:
+      - keepfit_files:/var/www/keepfit/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1/keepfit/api/health"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+
+networks:
+  bgp-net:
+    external: true
+
+volumes:
+  keepfit_files:

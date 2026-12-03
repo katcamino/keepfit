@@ -364,7 +364,7 @@
 
 .welcome-banners__car {
   inset: 0;
-  background: url('/assets/intro/3.webp') center / 100% 100% no-repeat;
+  background: url('intro/3.webp') center / 100% 100% no-repeat;
   clip-path: polygon(5.3% 96.2%, 5.5% 93.9%, 5.6% 91.7%, 7.8% 91.6%, 10.9% 90.9%, 11% 91.8%, 13% 92.3%, 13.4% 93.5%, 15% 93.4%, 17% 95.2%, 17.1% 96.2%);
 }
 
@@ -415,7 +415,7 @@
 
 .welcome-banners__tile-art {
   aspect-ratio: 474 / 208;
-  background: url('/assets/intro/5.webp?v=2') var(--tile-x, 7%) var(--tile-y, 18.4%) / 352.11% 452.88%;
+  background: url('intro/5.webp?v=2') var(--tile-x, 7%) var(--tile-y, 18.4%) / 352.11% 452.88%;
 }
 
 .welcome-banners__tile:nth-child(3n + 2) { --tile-x: 49.62%; }
@@ -474,37 +474,9 @@
 .welcome-banners__join-slot .welcome-banners__cta { height: 100%; }
 .welcome-banners__cta:hover { background: #d6fcff; }
 
-.welcome-banners__cta:focus-visible,
-.welcome-auth__close:focus-visible {
+.welcome-banners__cta:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 4px;
-}
-
-.welcome-auth {
-  position: fixed;
-  width: min(420px, calc(100% - 32px));
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: clamp(16px, 4vw, 26px);
-  border: 1px solid #6b9299;
-  border-radius: 22px;
-  background: #11292f;
-  color: #fff;
-}
-
-.welcome-auth::backdrop { background: rgb(5 13 16 / .78); }
-.welcome-auth form { display: flex; justify-content: flex-end; margin-bottom: 4px; }
-.welcome-auth img { display: block; width: 100%; height: auto; margin-bottom: 14px; }
-.welcome-auth .welcome-banners__cta { min-height: 48px; border-radius: 12px; font-size: 1.15rem; }
-
-.welcome-auth__close {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #6b9299;
-  border-radius: 10px;
-  background: #1c3c44;
-  color: #fff;
-  font: 1.5rem/1 system-ui, sans-serif;
 }
 
 @media (max-width: 700px) {
@@ -668,6 +640,36 @@
   40% { transform: scale(1.04); box-shadow: 0 4px 0 #338086, 0 0 16px #82f2ff; }
 }
 
+.story-blackout {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 5vw, 4rem);
+  background: #000;
+}
+
+.story-blackout__title {
+  margin: 0;
+  color: #fff3dc;
+  font-size: clamp(1.125rem, 3.5vw, 2rem);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.story-blackout__title[hidden] {
+  display: none;
+}
+
+.story-blackout__title strong {
+  display: block;
+  margin-top: .25em;
+  font-size: clamp(1.75rem, 6vw, 3.75rem);
+  line-height: 1.1;
+}
+
 .product-intro {
   position: relative;
   display: grid;
@@ -690,6 +692,7 @@
 
 .product-intro__scene {
   width: min(100%, 70rem);
+  overflow: hidden;
 }
 
 .product-intro__art {
@@ -1094,6 +1097,11 @@
   padding-bottom: 4.5rem;
 }
 
+.product-intro__next:disabled {
+  cursor: default;
+  visibility: hidden;
+}
+
 .product-intro__join {
   display: inline-flex;
   min-height: 48px;
@@ -1150,8 +1158,8 @@
   background: #141a18;
 }
 .q-garage [hidden] { display: none; }
-.q-garage-welcome { --garage-photo: url('/assets/intro/garage/welcome.jpg'); }
-.q-garage-bay { --garage-photo: url('/assets/intro/garage/bay.jpg'); }
+.q-garage-welcome { --garage-photo: url('intro/garage/welcome.jpg'); }
+.q-garage-bay { --garage-photo: url('intro/garage/bay.jpg'); }
 .q-garage-welcome::before, .q-garage-bay::before {
   content: '';
   position: absolute;
@@ -1299,7 +1307,7 @@
   inset: 0;
   z-index: -1;
   background: linear-gradient(90deg, #101113, transparent 22% 78%, #101113),
-    url('/assets/intro/garage/diagnostics-car.jpg') center / auto 100% no-repeat;
+    url('intro/garage/diagnostics-car.jpg') center / auto 100% no-repeat;
   animation: q-garage-camera .55s ease-out;
 }
 .q-diagnostic-scene[data-step="1"] .q-diagnostic-car::after {
@@ -1436,7 +1444,7 @@
   .q-diagnostic-car {
     right: 63%;
     background: radial-gradient(ellipse at center, transparent 40%, #101113 85%),
-      url('/assets/intro/garage/diagnostics-car.jpg') center / auto 67% no-repeat;
+      url('intro/garage/diagnostics-car.jpg') center / auto 67% no-repeat;
   }
   .q-diagnostic-scene[data-step="1"] .q-diagnostic-car::after { inset-inline: 0; animation-name: q-diagnostic-scan-mobile; }
   .q-diagnostic-system { --tile-edge: 8px; --pin: 20%; }

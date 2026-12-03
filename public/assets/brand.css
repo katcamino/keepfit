@@ -1,12 +1,12 @@
 @font-face {
   font-family: "TT Hoves Pro Expanded";
-  src: url("/assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf") format("truetype");
+  src: url("fonts/TT-Hoves-Pro-Expanded-Light.ttf") format("truetype");
   font-weight: 300;
   font-display: swap;
 }
 @font-face {
   font-family: "TT Hoves Pro Expanded";
-  src: url("/assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf") format("truetype");
+  src: url("fonts/TT-Hoves-Pro-Expanded-Thin.ttf") format("truetype");
   font-weight: 100;
   font-display: swap;
 }

@@ -1,5 +1,17 @@
+const pulseMode = location.pathname.startsWith('/keepfit/');
+const basePath = pulseMode ? '/keepfit/' : '/';
+const questionnairePath = basePath + 'anketa';
+const dashboardPath = pulseMode ? basePath + 'app' : basePath;
+const storyFrameUrl = file => `${basePath}assets/intro/story/${file}.jpg`;
+const courtFrameFiles = ['1-pose-1', '1-pose-2'];
+const launchUrl = new URL(location.href);
+const pulseToken = pulseMode ? launchUrl.searchParams.get('sso') : null;
+if (pulseToken !== null) {
+  launchUrl.searchParams.delete('sso');
+  history.replaceState(null, '', launchUrl.pathname + launchUrl.search + launchUrl.hash);
+}
 let bgpTeamCount = 2;
-let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null,teamReveal=false;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch('/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);if(path==='questionnaire_cancel')teamReveal=false;err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['chat','rating','team','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['chat','◉','Чат'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
+let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null,teamReveal=false;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);if(path==='questionnaire_cancel')teamReveal=false;err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['chat','rating','team','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['chat','◉','Чат'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
@@ -53,7 +65,7 @@ matchMedia('(max-width: 860px)').addEventListener('change', event => {
   if (!event.matches) $('#mobile-nav[open]')?.close();
 });
 
-function renderWelcomeBanners() {
+function renderWelcomeBanners(startPath = questionnairePath) {
   const benefits = [
     ['Знакомства по интересам', 'Найдёшь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
     ['Поддержка команды', 'Сможешь делиться успехами и трудностями.'],
@@ -64,22 +76,22 @@ function renderWelcomeBanners() {
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
     <div class="welcome-banners__artwork welcome-banners__hero">
-      <img src="/assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+      <img src="assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
       <div class="welcome-banners__phone-light welcome-banners__phone-light--left" aria-hidden="true"></div>
       <div class="welcome-banners__phone-light welcome-banners__phone-light--right" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__artwork welcome-banners__program">
-      <img src="/assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+      <img src="assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
       <div class="welcome-banners__track-light" aria-hidden="true"></div>
       <div class="welcome-banners__goal-light" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__race">
-      <img src="/assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
       <span class="welcome-banners__car-cover" aria-hidden="true"></span>
       <span class="welcome-banners__car" aria-hidden="true"></span>
     </div>
     <div class="welcome-banners__artwork welcome-banners__experts">
-      <img src="/assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
+      <img src="assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
       <div class="welcome-banners__expert-underline" aria-hidden="true"></div>
       <div class="welcome-banners__expert-glint" aria-hidden="true"></div>
     </div>
@@ -97,26 +109,18 @@ function renderWelcomeBanners() {
       </ul>
     </section>
     <div class="welcome-banners__finish">
-      <img src="/assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
+      <img src="assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
       <div class="welcome-banners__finish-light" aria-hidden="true"></div>
       <div class="welcome-banners__join-slot">
-        <button class="welcome-banners__cta" type="button" aria-haspopup="dialog" aria-controls="welcome-auth">Войти</button>
+        <a class="welcome-banners__cta" href="${startPath}">Начать</a>
       </div>
     </div>
   </main>`;
-  $('#app').insertAdjacentHTML('beforeend', `<dialog id="welcome-auth" class="welcome-auth" aria-labelledby="welcome-auth-title">
-    <form method="dialog">
-      <button class="welcome-auth__close" type="submit" aria-label="Закрыть окно авторизации">×</button>
-    </form>
-    <h2 class="sr-only" id="welcome-auth-title">Макет авторизации</h2>
-    <img src="/assets/intro/auth-preview.png" width="640" height="410" alt="Экран авторизации с полями для логина и пароля">
-    <a class="welcome-banners__cta" href="/anketa" autofocus>Войти</a>
-  </dialog>`);
-  const join = $('.welcome-banners__join-slot button');
   const finish = $('.welcome-banners__finish');
-  const dialog = $('#welcome-auth');
-  join.addEventListener('click', () => dialog.showModal());
-  dialog.addEventListener('close', () => join.focus({preventScroll: true}));
+  if (startPath === questionnairePath && state.me.role !== 'admin' &&
+      state.questionnaire.can_edit && !state.questionnaire.completed && !state.questionnaire.draft) {
+    bindStoryStart(finish);
+  }
 
   if (!('IntersectionObserver' in window)) return;
   const carCover = $('.welcome-banners__car-cover');
@@ -141,7 +145,90 @@ function renderWelcomeBanners() {
   pulseObserver.observe($('.welcome-banners__prize').closest('.welcome-banners__tile'));
 }
 
-function renderProductIntro() {
+function bindStoryStart(finish) {
+  const promo = finish.closest('.welcome-banners');
+  const start = finish.querySelector('.welcome-banners__cta');
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  const courtImages = courtFrameFiles.map(file => {
+    const image = new Image();
+    image.src = storyFrameUrl(file);
+    return image;
+  });
+  const courtReady = Promise.all(courtImages.map(image => image.decode().then(() => image, () => null)));
+  let starting = false;
+
+  start.addEventListener('click', async event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+        event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (starting) return;
+    starting = true;
+    start.setAttribute('aria-disabled', 'true');
+
+    const images = await courtReady;
+    if (!promo.isConnected) return;
+    if (!images.at(-1)) {
+      location.assign(start.href);
+      return;
+    }
+
+    const animate = motion.matches;
+    const blackout = document.createElement('div');
+    blackout.className = 'story-blackout';
+    blackout.innerHTML = `<p class="story-blackout__title" hidden>
+      <span>Даже тем, кто привык побеждать,</span>
+      <strong>нужен пит-стоп</strong>
+    </p>`;
+    const title = blackout.querySelector('p');
+    document.body.append(blackout);
+
+    if (animate) {
+      finish.animate({opacity: [1, 0]}, {duration: 300, easing: 'ease-in', fill: 'forwards'});
+      const dim = blackout.animate({opacity: [0, 1]}, {duration: 350, easing: 'ease-in-out'});
+      await dim.finished;
+      title.hidden = false;
+      const [lead, emphasis] = title.children;
+      const fadeIn = {duration: 280, easing: 'ease-out', fill: 'both'};
+      lead.animate({opacity: [0, 1]}, fadeIn);
+      await emphasis.animate({opacity: [0, 1]}, {...fadeIn, delay: 420}).finished;
+      await title.animate({opacity: [1, 0]}, {
+        delay: 1350, duration: 300, easing: 'ease-in', fill: 'forwards',
+      }).finished;
+      title.remove();
+    } else {
+      title.hidden = false;
+      await new Promise(resolve => setTimeout(resolve, 2050));
+    }
+
+    if (!promo.isConnected) {
+      blackout.remove();
+      return;
+    }
+    history.pushState(null, '', start.href);
+    if (!animate) {
+      blackout.remove();
+      renderProductIntro(images).focus({preventScroll: true});
+      return;
+    }
+    const next = renderProductIntro(images, true);
+    const art = $('.product-intro__art');
+    const reveal = {delay: 250, duration: 700, easing: 'ease-out', fill: 'both'};
+    const zoom = art.animate({transform: ['scale(1)', 'scale(1.035)']}, reveal);
+    await blackout.animate({opacity: [1, 0]}, reveal).finished;
+    blackout.remove();
+    next.disabled = false;
+    if (next.isConnected && document.activeElement === document.body) {
+      next.focus({preventScroll: true});
+    }
+    next.addEventListener('click', () => zoom.cancel(), {once: true});
+  });
+}
+
+window.addEventListener('popstate', () => {
+  if (state) render();
+});
+
+function renderProductIntro(courtImages, entering = false) {
   const scenes = [
     [1, 'Юрист завершает речь за трибуной и протягивает руку к слушателям. Коллега показывает большой палец.'],
     [2, 'Вечером юрист закрывает папку с делом.'],
@@ -160,7 +247,7 @@ function renderProductIntro() {
     '<span class="intro-detail intro-keys">дзынь!</span>',
     '<span class="intro-detail intro-pop">щёлк!</span><span class="intro-button"><i></i></span>',
     `<div class="intro-meals">${[1, 2, 3].map(meal =>
-      `<img src="/assets/intro/story/6-meal-${meal}.jpg" alt="">`).join('')}</div>`,
+      `<img src="assets/intro/story/6-meal-${meal}.jpg" alt="">`).join('')}</div>`,
     '<span class="intro-detail intro-spark">✦</span>',
     '<div class="intro-health"><div class="intro-gauge"><i></i><i></i><i></i><i></i><i></i></div><span>Здоровье</span></div>',
     '<span class="intro-knocks"><span>Тук</span><span>-тук!</span></span><span class="intro-knock-impact"></span>',
@@ -173,10 +260,10 @@ function renderProductIntro() {
       <div class="product-intro__art"></div>
       <p class="product-intro__description sr-only" role="status"></p>
     </div>
-    <button class="product-intro__next" type="button" aria-label="Следующий кадр">
+    <button class="product-intro__next" type="button" aria-label="Следующий кадр" ${entering ? 'disabled' : ''}>
       <span>Коснись экрана, чтобы продолжить</span>
     </button>
-    <a class="product-intro__join" href="/anketa?start=1" hidden>Ознакомиться</a>
+    <a class="product-intro__join" href="${questionnairePath}?start=1" hidden>Ознакомиться</a>
   </main>`;
 
   const art = $('.product-intro__art');
@@ -185,7 +272,7 @@ function renderProductIntro() {
   const next = $('.product-intro__next');
   const join = $('.product-intro__join');
   const artwork = {
-    1: ['1-pose-1', '1-pose-2'],
+    1: courtFrameFiles,
     4: ['4-pose-1', '4-pose-2', '4-annoyed', '4-eye-roll'],
     6: ['6-pose-1', '6-pose-2', '6-reaction'],
     7: ['7-cupboard', '7-grab-chips', '7-smile', '7-open-bag', '7-bite', '7-stomach'],
@@ -195,9 +282,8 @@ function renderProductIntro() {
     11: ['10-service'],
   };
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
-  const frameUrl = file => `/assets/intro/story/${file}.jpg`;
   const frameFiles = frame => artwork[frame] ?? [String(frame)];
-  const knock = new Audio('/assets/intro/story/door-knock.wav');
+  const knock = new Audio(basePath+'assets/intro/story/door-knock.wav');
   // These are the two impact onsets in door-knock.wav, in seconds.
   const knockOnsets = [0.08, 0.33];
   let index = 0;
@@ -236,19 +322,22 @@ function renderProductIntro() {
     art.style.removeProperty('--knock-contact');
     art.classList.remove('is-playing');
     art.classList.toggle('portrait-art', Boolean(artwork[frame]));
-    art.innerHTML = `<img class="product-intro__image" alt="">
-      <div class="product-intro__effects" aria-hidden="true">${details[index]}</div>`;
-    const image = art.querySelector('img');
+    art.innerHTML = `<div class="product-intro__effects" aria-hidden="true">${details[index]}</div>`;
+    const prepared = index === 0 ? courtImages : null;
+    const image = prepared?.at(-1) ?? new Image();
+    image.className = 'product-intro__image';
     image.alt = caption;
-    image.src = frameUrl(files.at(-1));
+    if (!prepared) image.src = storyFrameUrl(files.at(-1));
+    art.prepend(image);
 
     const poses = motion.matches ? files.slice(0, -1) : [];
     const posesReady = poses.map((file, poseIndex) => {
-      const pose = new Image();
+      const pose = prepared ? prepared[poseIndex] : new Image();
+      if (!pose) return;
       pose.className = 'product-intro__opening';
       pose.dataset.pose = String(poseIndex + 1);
       pose.alt = '';
-      pose.src = frameUrl(file);
+      if (!prepared) pose.src = storyFrameUrl(file);
       image.after(pose);
       return pose.decode().catch(() => pose.remove());
     });
@@ -270,20 +359,30 @@ function renderProductIntro() {
     const nextFiles = frameFiles(scenes[position][0]);
     upcoming = (motion.matches ? nextFiles : nextFiles.slice(-1)).map(file => {
       const preload = new Image();
-      preload.src = frameUrl(file);
+      preload.src = storyFrameUrl(file);
       return preload;
     });
   }
 
   next.addEventListener('click', () => {
+    if (next.disabled || next.hidden) return;
     if (scenes[index][0] === 9) knock.pause();
     index++;
     showFrame();
   });
   showFrame();
-  scrollTo(0, 0);
+  scrollTo({top: 0, left: 0, behavior: 'instant'});
+  return next;
 }
 function render() {
+  if (!state && pulseMode) {
+    $('#app').innerHTML = `<main class="login-shell mx-auto"><section class="login adm-card adm-card-accent">
+      <h1>Будь в форме</h1>
+      <p role="status">${esc(err || 'Для доступа нужна учётная запись Pulse.')}</p>
+      <a class="btn-primary" href="/services">Открыть через Pulse</a>
+    </section></main>`;
+    return;
+  }
   if (!state) {
     $('#app').innerHTML = `<main class="login-shell mx-auto">${header()}
       <section class="login adm-card adm-card-accent">
@@ -305,11 +404,17 @@ function render() {
     return;
   }
   const user = state.me;
+  const questionnaire = state.questionnaire;
+  if (pulseMode && location.pathname === basePath) {
+    const needsQuestionnaire = user.role !== 'admin' && !questionnaire.completed && questionnaire.can_edit;
+    renderWelcomeBanners(needsQuestionnaire ? questionnairePath : dashboardPath);
+    return;
+  }
   if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'experts'].includes(tab)) tab = 'home';
-  if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === '/anketa') && state.questionnaire.can_edit) {
-    const started = state.questionnaire.draft || (location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1');
+  if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === questionnairePath) && state.questionnaire.can_edit) {
+    const started = state.questionnaire.draft || (location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1');
     if (!state.questionnaire.completed && !started) {
-      if (location.pathname === '/anketa') renderProductIntro();
+      if (pulseMode || location.pathname === questionnairePath) renderProductIntro();
       else renderWelcomeBanners();
       return;
     }
@@ -317,7 +422,7 @@ function render() {
     bindQuestionnaire();
     return;
   }
-  if (location.pathname === '/anketa' && state.questionnaire.completed && !state.questionnaire.can_edit) history.replaceState(null, '', '/');
+  if (location.pathname === questionnairePath && state.questionnaire.completed && !state.questionnaire.can_edit) history.replaceState(null, '', dashboardPath);
   $('#app').innerHTML = `<div class="shell">${header(user)}
     <div class="layout">
       <aside class="side">${navigation(user)}</aside>
@@ -336,14 +441,14 @@ function teamSortingPage(u){const names=state.team_names||[];return `<div class=
 function spinTeamWheel(){const wheel=document.getElementById('team-wheel');if(!wheel||wheel.dataset.spinning)return;wheel.dataset.spinning='1';const index=Math.max(0,(state.team_names||[]).indexOf(state.me.team));wheel.style.transform=`rotate(${1800-index*36-18}deg)`;document.querySelector('.sorting-button').disabled=true;setTimeout(()=>{teamReveal=true;render();scrollTo(0,0)},2800)}
 function teamResultPage(u,members){return `<div class="sorting-scene adm-card adm-card-accent result-scene"><div class="sorting-copy"><div class="eyebrow">ПОДБОР КОМАНД</div><h1>Шляпа выбрала <em>тебе команду!</em></h1><p>На основе твоих ответов мы подобрали команду с близкими целями и интересами.</p><div class="team-avatars">${members.slice(0,5).map(x=>`<span title="${esc(x.name)}">${esc((x.name||'?').slice(0,1))}</span>`).join('')}${members.length>5?`<span>+${members.length-5}</span>`:''}</div><div class="sorting-facts"><p>◎ Похожие цели и интересы</p><p>♧ Сбалансированный состав</p><p>▥ Учет отделов и локаций</p></div><button class="sorting-button btn-primary" onclick="enterAssignedTeam()">Перейти к команде →</button></div><div class="sorting-art"><div class="hat-art">🎩</div><div class="result-plaque adm-card"><span>Твоя команда</span><strong>${esc(u.team)}</strong><span>${members.length} участников</span></div></div></div>`}
 async function enterAssignedTeam(){try{state=await api('distribution_reveal_seen',{});teamReveal=false;tab='team';render();scrollTo(0,0)}catch(e){err=e.message;render()}}
-function page(){let u=state.me,p=u.progress,days=state.successful_days||0;let members=state.users.filter(x=>x.team===u.team&&x.role!=='admin');if(tab==='home'){if(u.role!=='admin'&&state.distribution?.status==='approved'&&u.team&&!state.distribution.reveal_seen){return teamReveal?teamResultPage(u,members):teamSortingPage(u)};if(u.role!=='admin'&&state.questionnaire.completed&&!u.team&&!teamReveal)return `<div class="hero"><h1>Анкета принята!</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${state.questionnaire.can_edit?card('Анкета',`<a href="/anketa">Изменить ответы</a>`):''}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(u.team||'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="/api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
+function page(){let u=state.me,p=u.progress,days=state.successful_days||0;let members=state.users.filter(x=>u.team&&x.team===u.team&&x.role!=='admin');if(tab==='home'){if(u.role!=='admin'&&state.distribution?.status==='approved'&&u.team&&!state.distribution.reveal_seen){return teamReveal?teamResultPage(u,members):teamSortingPage(u)};if(u.role!=='admin'&&state.questionnaire.completed&&!u.team&&!teamReveal)return `<div class="hero"><h1>Анкета принята!</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${state.questionnaire.can_edit?card('Анкета',`<a href="${questionnairePath}">Изменить ответы</a>`):''}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(u.team||'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
 if(tab==='chat')return botPage();
 if(tab==='rating'){const ranked=(key)=>{let xs=state.users.filter(x=>x.role!=='admin').sort((a,b)=>(b[key]||0)-(a[key]||0));let last=null,place=0;return xs.map((x,i)=>{if(x[key]!==last){place=i+1;last=x[key]}return `<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${place}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x[key]||0}${key==='progress'?'%':''}</b></div>`}).join('')};return `<div class="hero"><h1>Рейтинг</h1></div>${card('Команды',state.teams.map((x,i)=>`<div class="item flex"><span>${i+1}. ${esc(x.name)}</span><b>${x.progress}%</b></div>`).join('')||'Команды еще не сформированы')}${card('Общий рейтинг',ranked('progress'))}${card('Рейтинг шансов',ranked('chances'))}`;}
-if(tab==='team')return `<div class="hero"><h1>Твоя команда</h1><p class="muted">${esc(u.team||'Пока не назначена')}</p></div>${card('Участники',members.map(x=>{const seasons=[['nutrition','Питание'],['movement','Движение'],['recovery','Восстановление']];const common=seasons.filter(([k])=>(x.goals?.[k]||[]).some(g=>(u.goals?.[k]||[]).includes(g))).map(([,label])=>label);const expert=state.experts.some(e=>e.active!==false&&e.user_id===x.id);return `<div class="item"><b>${esc(x.name)}</b> ${expert?'<span class="act-badge-ok">Эксперт</span>':''}<span class="muted"> · ${x.progress}%</span>${x.id!==u.id&&common.length?`<p class="small muted">Общие цели: ${common.join(', ')}</p>`:''}</div>`}).join('')||'Участники пока не распределены')}`;
+if(tab==='team')return `<div class="hero"><h1>Твоя команда</h1><p class="muted">${esc(u.team||'Пока не назначена')}</p></div>${card('Участники',members.map(x=>{const expert=state.experts.some(e=>e.active!==false&&e.user_id===x.id);return `<div class="item"><b>${esc(x.name)}</b> ${expert?'<span class="act-badge-ok">Эксперт</span>':''}<span class="muted"> · ${x.progress}%</span></div>`}).join('')||'Участники пока не распределены')}`;
 if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${card('Участники',`<div class="scroll"><table class="admin-table"><tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th>Анкета</th></tr>${state.users.filter(x=>x.role!=='admin').map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.login)}</td><td>${esc(x.team)}</td><td>${x.progress}%</td><td><input class="field-input" type="number" min="0" max="7" value="${x.chances}" onchange="act('chances',{id:'${x.id}',value:+this.value})"></td><td>${questionnaireBadge(state.questionnaire_statuses.find(q=>q.id===x.id))}</td></tr>`).join('')}</table></div>`)}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${esc(x.text)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="/api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${esc(x.text)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${card('Участники',`<div class="scroll"><table class="admin-table"><tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th>Анкета</th></tr>${state.users.filter(x=>x.role!=='admin').map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.login)}</td><td>${esc(x.team)}</td><td>${x.progress}%</td><td><input class="field-input" type="number" min="0" max="7" value="${x.chances}" onchange="act('chances',{id:'${x.id}',value:+this.value})"></td><td>${questionnaireBadge(state.questionnaire_statuses.find(q=>q.id===x.id))}</td></tr>`).join('')}</table></div>`)}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${esc(x.text)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${esc(x.text)}</div>`).join('')||'Нет уведомлений')}`}
 
 function expertQuestion(id){const x=state.experts.find(e=>e.id===id);if(!x)return;const question=prompt('Ваш вопрос эксперту '+x.name+':');if(question&&question.trim())act('expert_question',{id,question:question.trim()})}
 function expertEdit(x){return `<form data-api="expert_self" class="form"><input type="hidden" name="id" value="${esc(x.id)}"><label class="field-wrap"><span class="field-label">Спроси меня про…</span><textarea class="field-input" name="help" required maxlength="600">${esc(x.help)}</textarea></label><label class="field-wrap"><span class="field-label">Компетенции</span><textarea class="field-input" name="competencies" maxlength="600">${esc(x.competencies||'')}</textarea></label><label class="field-wrap"><span class="field-label">Основание экспертности</span><select class="field-input" name="basis"><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select></label><button class="btn-primary">Сохранить профиль</button></form>`}
@@ -353,7 +458,8 @@ function expertResults(visible,categories){return categories.map(c=>{const items
 function adminExperts(){return `<form data-api="expert_admin" class="form"><input type="hidden" name="operation" value="create"><input class="field-input" name="name" placeholder="Имя эксперта" required><select class="field-input" name="category"><option>Питание</option><option>Движение</option><option>Восстановление</option></select><select class="field-input" name="user_id"><option value="">Без привязки к аккаунту</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" placeholder="Спроси меня про…" required><select class="field-input" name="basis"><option value="">Основание экспертности</option><option value="professional">Профессиональные знания</option><option value="personal">Личный опыт</option></select><button class="btn-primary">Назначить эксперта</button></form>${state.experts.map(x=>`<div class="item"><b>${esc(x.name)}</b> · ${esc(x.category)} · ${x.active===false?'Отключен':'Активен'}<form class="form" data-api="expert_admin"><input type="hidden" name="operation" value="update"><input type="hidden" name="id" value="${esc(x.id)}"><input class="field-input" name="name" value="${esc(x.name)}" required><select class="field-input" name="category">${['Питание','Движение','Восстановление'].map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><select class="field-input" name="user_id"><option value="">Без привязки</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}" ${x.user_id===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" value="${esc(x.help)}" required><input class="field-input" name="competencies" value="${esc(x.competencies||'')}" placeholder="Компетенции"><select class="field-input" name="basis"><option value="">Не указано</option><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select><select class="field-input" name="active"><option value="1" ${x.active!==false?'selected':''}>Включен</option><option value="0" ${x.active===false?'selected':''}>Отключен</option></select><button class="btn-secondary">Сохранить изменения</button></form></div>`).join('')}`}
 function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats)}
 
-function metricForm(type,title,placeholder){return `<form data-api="metric" class="adm-card adm-card-accent" style="margin:0;padding:14px"><b>${title}</b><input type="hidden" name="type" value="${type}"><input class="field-input" style="margin:12px 0" name="value" type="number" step="${type==='steps'?'1':'0.1'}" placeholder="${placeholder}" required><label class="field-wrap"><span class="field-label">Фото (JPG, PNG, WEBP, до 4 МБ)</span><input class="field-input" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn-primary" style="width:100%">Сохранить</button></form>`}function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(f.dataset.api==='metric'){const file=f.querySelector('[name=photo]')?.files?.[0];if(file){if(file.size>4000000||!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Фото должно быть JPG, PNG или WEBP до 4 МБ');return}v.image=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}delete v.photo}act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});questionnaire=null;state=null;tab='home';render()}api('state').then(x=>{state=x;render()}).catch(()=>render());if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+function metricForm(type,title,placeholder){return `<form data-api="metric" class="adm-card adm-card-accent" style="margin:0;padding:14px"><b>${title}</b><input type="hidden" name="type" value="${type}"><input class="field-input" style="margin:12px 0" name="value" type="number" step="${type==='steps'?'1':'0.1'}" placeholder="${placeholder}" required><label class="field-wrap"><span class="field-label">Фото (JPG, PNG, WEBP, до 4 МБ)</span><input class="field-input" name="photo" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="btn-primary" style="width:100%">Сохранить</button></form>`}function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));if(f.dataset.api==='metric'){const file=f.querySelector('[name=photo]')?.files?.[0];if(file){if(file.size>4000000||!['image/jpeg','image/png','image/webp'].includes(file.type)){alert('Фото должно быть JPG, PNG или WEBP до 4 МБ');return}v.image=await new Promise((resolve,reject)=>{let reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file)})}delete v.photo}act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});questionnaire=null;state=null;tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{state=x;render()}).catch(error=>{if(pulseMode) err=error.message;render()});
+if('serviceWorker' in navigator) navigator.serviceWorker.register(basePath+'sw.js').catch(()=>{});
 
 
 const questionnaireGoals={nutrition:['Снизить вес за счет дефицита калорий','Питаться сбалансировано','Регулярно пить воду','Разнообразить рацион','Наладить режим питания','Сократить количество нежелательных продуктов в рационе'],movement:['Увеличить количество шагов','Сократить время непрерывного сидения','Добавить разминку или танцевальную паузу','Придерживаться плана тренировок (силовые/кардио/гибкость)','Регулярно заниматься выбранным видом спорта'],recovery:['Спать свою норму часов','Выстроить режим сна','Убирать гаджеты минимум за час до сна','Гулять неспешно на свежем воздухе минимум 30 минут в день','Практиковать осознанный отдых (медитацию, дыхательные техники) для восстановления сил']};const questionnaireGoalEmoji={nutrition:['⚖️','🥗','💧','🌈','🕒','🚫'],movement:['👟','🪑','💃','🏋️','🏅'],recovery:['😴','🛏️','📵','🌳','🧘']}
@@ -513,7 +619,7 @@ function qFlow() {
   if (questionnaire?.owner === state.me.id) return questionnaire;
   const status = state.questionnaire;
   const answers = structuredClone(status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
-  if (!status.completed && !status.draft && location.pathname === '/anketa' && new URLSearchParams(location.search).get('start') === '1') {
+  if (!status.completed && !status.draft && location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1') {
     answers.nutrition_flow = 'garage';
   }
   if (!status.completed && answers.nutrition_flow === 'garage') answers.garage_scenes = true;
@@ -583,7 +689,7 @@ function qBody(flow, screen) {
 function qGarageCards(screen) {
   return `<div class="q-garage-cards">${qGarageChoices[screen.key].map(([id, title, description]) => `
     <button type="button" data-intent="${id}" aria-pressed="false">
-      <img alt="" src="/assets/intro/garage/${id}.jpg" width="512" height="512">
+      <img alt="" src="assets/intro/garage/${id}.jpg" width="512" height="512">
       <strong>${esc(title)}</strong><span>${esc(description)}</span>
     </button>`).join('')}</div>`;
 }
@@ -615,7 +721,7 @@ function qDiagnosticsPage(flow) {
           <div class="q-diagnostic-system q-diagnostic-${key}${needsTuning ? '' : ' is-satisfied'}" data-system hidden>
             <span class="q-diagnostic-line" aria-hidden="true"></span>
             <article class="q-diagnostic-tile">
-              <img src="/assets/intro/garage/${esc(choice[0])}.jpg" alt="" width="512" height="512">
+              <img src="assets/intro/garage/${esc(choice[0])}.jpg" alt="" width="512" height="512">
               <div class="q-diagnostic-copy">
                 <h2><span>0${index + 1}.</span> ${qGarageTitles[key]}</h2>
                 <p class="q-diagnostic-category">${qStages[index + 1]}</p>
@@ -626,8 +732,8 @@ function qDiagnosticsPage(flow) {
           </div>` : '').join('')}
       </div>
       <div class="q-diagnostic-dialog">
-        <img class="q-diagnostic-mechanic" src="/assets/intro/garage/diagnostics-mechanic.png" alt="" width="600" height="600">
-        <img class="q-diagnostic-mechanic q-diagnostic-smile" src="/assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="600" height="600">
+        <img class="q-diagnostic-mechanic" src="assets/intro/garage/diagnostics-mechanic.png" alt="" width="600" height="600">
+        <img class="q-diagnostic-mechanic q-diagnostic-smile" src="assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="600" height="600">
         <div class="q-diagnostic-speech">
           <b>Механик</b><p id="q-diagnostic-message" aria-live="polite"></p>
           <button class="btn-secondary" type="button" id="q-diagnostic-next" aria-describedby="q-diagnostic-message">Продолжить <span aria-hidden="true">→</span></button>
@@ -1004,7 +1110,7 @@ function bindQuestionnaire() {
       state = await api('questionnaire_save', {answers: flow.answers});
       questionnaire = null;
       err = '';
-      history.replaceState(null, '', '/');
+      history.replaceState(null, '', dashboardPath);
       tab = 'home';
       render();
       scrollTo(0, 0);
@@ -1025,7 +1131,7 @@ function showErrorOnScreen(flow, message) {
 }
 
 
-function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="/anketa">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${x.completed?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
+function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${x.completed?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
 function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],

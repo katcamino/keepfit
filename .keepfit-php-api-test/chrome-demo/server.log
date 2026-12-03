@@ -15,3 +15,11 @@
 [Thu Dec  3 00:37:48 2026] 127.0.0.1:51431 Accepted
 [Thu Dec  3 00:37:48 2026] 127.0.0.1:51431 [200]: GET /favicon.ico
 [Thu Dec  3 00:37:48 2026] 127.0.0.1:51431 Closing
+[Thu Dec  3 00:47:13 2026] 127.0.0.1:59158 Closed without sending a request; it was probably just an unused speculative preconnection
+[Thu Dec  3 00:47:13 2026] 127.0.0.1:59158 Closing
+[Thu Dec  3 02:01:25 2026] 127.0.0.1:62690 Accepted
+[Thu Dec  3 02:01:25 2026] 127.0.0.1:62690 [200]: GET /api/state
+[Thu Dec  3 02:01:25 2026] 127.0.0.1:62690 Closing
+[Thu Dec  3 02:01:26 2026] 127.0.0.1:62691 Accepted
+[Thu Dec  3 02:01:26 2026] 127.0.0.1:62691 [200]: GET /anketa?start=1
+[Thu Dec  3 02:01:26 2026] 127.0.0.1:62691 Closing
