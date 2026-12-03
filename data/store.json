@@ -87,7 +87,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "1b4007fa38ca",
@@ -509,11 +509,51 @@
                 "movement_intent": "movement-training",
                 "recovery_intent": "recovery-stress"
             }
+        },
+        "0c88c65981bb": {
+            "submitted_at": "2026-12-03T11:50:34+00:00",
+            "updated_at": "2026-12-03T11:50:34+00:00",
+            "answers": {
+                "name": "Глеб",
+                "office": "Москва",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "no",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "variety",
+                "garage_scenes": true,
+                "movement_intent": "movement-training",
+                "recovery_intent": "recovery-rest"
+            }
         }
     },
     "questionnaire_config": {
         "closes_at": null,
         "assignment_finalized": false
     },
-    "questionnaire_drafts": []
+    "questionnaire_drafts": {
+        "1b4007fa38ca": {
+            "updated_at": "2026-12-03T11:51:38+00:00",
+            "answers": {
+                "name": "Ваня",
+                "office": "",
+                "nutrition_flow": "garage",
+                "garage_scenes": true,
+                "goals": [],
+                "details": [],
+                "achievement_categories": [],
+                "nutrition_intent": "weight",
+                "movement_intent": "movement-sport",
+                "recovery_intent": "recovery-sleep"
+            },
+            "position": "diagnostics",
+            "edit": null,
+            "no_experience": false
+        }
+    }
 }

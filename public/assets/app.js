@@ -263,7 +263,11 @@ function renderProductIntro(courtImages, entering = false) {
     <button class="product-intro__next" type="button" aria-label="Следующий кадр" ${entering ? 'disabled' : ''}>
       <span>Коснись экрана, чтобы продолжить</span>
     </button>
-    <a class="product-intro__join" href="${questionnairePath}?start=1" hidden>Ознакомиться</a>
+    <button class="product-intro__join" type="button" hidden>
+      <span class="product-intro__power" aria-hidden="true"></span>
+      <span class="product-intro__join-label">Запустить диагностику</span>
+      <span class="product-intro__ignition" aria-hidden="true"></span>
+    </button>
   </main>`;
 
   const art = $('.product-intro__art');
@@ -351,6 +355,7 @@ function renderProductIntro(courtImages, entering = false) {
 
     if (index === scenes.length - 1) {
       next.hidden = true;
+      art.append(join);
       join.hidden = false;
       join.focus({preventScroll: true});
       upcoming = [];
@@ -363,6 +368,24 @@ function renderProductIntro(courtImages, entering = false) {
       return preload;
     });
   }
+
+  join.addEventListener('click', async () => {
+    if (join.getAttribute('aria-disabled') === 'true') return;
+    join.setAttribute('aria-disabled', 'true');
+    join.querySelector('.product-intro__join-label').textContent = 'Запуск диагностики…';
+    description.textContent = 'Запуск диагностики. Первая система — питание.';
+
+    if (motion.matches) {
+      await join.querySelector('.product-intro__ignition').animate(
+        {transform: ['scaleX(0)', 'scaleX(1)']},
+        {duration: 700, easing: 'ease-out', fill: 'forwards'},
+      ).finished;
+    }
+
+    if (!join.isConnected) return;
+    history.pushState({launchDiagnostics: true}, '', `${questionnairePath}?start=1`);
+    render();
+  });
 
   next.addEventListener('click', () => {
     if (next.disabled || next.hidden) return;
@@ -689,7 +712,7 @@ function qBody(flow, screen) {
 function qGarageCards(screen) {
   return `<div class="q-garage-cards">${qGarageChoices[screen.key].map(([id, title, description]) => `
     <button type="button" data-intent="${id}" aria-pressed="false">
-      <img alt="" src="assets/intro/garage/${id}.jpg" width="512" height="512">
+      <div class="q-garage-art q-${screen.key}-art" aria-hidden="true"></div>
       <strong>${esc(title)}</strong><span>${esc(description)}</span>
     </button>`).join('')}</div>`;
 }
@@ -853,14 +876,17 @@ function bindQGarage(flow, screen) {
   const route = qRoute(flow.answers);
   const index = route.findIndex(item => item.id === screen.id);
   if (nutrition) {
-    $('#q-garage-fuel').onclick = () => {
+    const startFuelCheck = () => {
       showScene('title');
       setTimeout(() => showScene('question'), reducedMotion ? 850 : 1800);
     };
+    $('#q-garage-fuel').onclick = startFuelCheck;
     $('#q-garage-choices').onclick = () => showScene('choices');
     if (selected) {
       updateCards();
       showScene('choices');
+    } else if (history.state?.launchDiagnostics) {
+      startFuelCheck();
     }
   } else {
     $('#q-garage-back').onclick = () => {
