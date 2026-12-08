@@ -166,12 +166,23 @@ function view(array $data): array {
         $entry = [
             'progress' => progress($data, $id),
             'chances' => (int)($person['chances'] ?? 0),
+            'rating_avatar' => $person['rating_avatar'] ?? null,
         ];
         if ($admin || $id === $uid || ($team !== '' && ($person['team'] ?? '') === $team)) {
             $entry['id'] = $id;
             $entry['role'] = $person['role'];
             $entry['name'] = $person['name'];
             $entry['team'] = $person['team'] ?? '';
+        }
+        if ($team !== '' && ($person['team'] ?? '') === $team && $person['role'] !== 'admin') {
+            $answers = $data['questionnaires'][$id]['answers'] ?? [];
+            $entry['team_profile'] = [
+                'position' => $person['position'] ?? '',
+                'avatar' => $person['avatar'] ?? '',
+                'photo' => $person['team_photo'] ?? null,
+                'goal_ids' => array_map(fn($ids) => $ids[0] ?? null, $answers['goals'] ?? []),
+                'goal' => $person['goal'] ?? '',
+            ];
         }
         if ($admin) {
             $entry['login'] = $person['login'];
@@ -181,7 +192,7 @@ function view(array $data): array {
 
     $teams = [];
     foreach (($admin || $approved) ? $data['teams'] : [] as $name) {
-        $teams[] = ['name' => $name, 'progress' => teamProgress($data, $name)];
+        $teams[] = ['name' => $name, 'display_name' => $data['team_display_names'][$name] ?? $name, 'progress' => teamProgress($data, $name)];
     }
     usort($teams, fn($a, $b) => $b['progress'] <=> $a['progress']);
 
@@ -197,11 +208,14 @@ function view(array $data): array {
             'team' => $team,
             'goal' => $user['goal'] ?? '',
             'chances' => (int)($user['chances'] ?? 0),
+            'rating_avatar' => $user['rating_avatar'] ?? null,
             'progress' => progress($data, $uid),
             'achievements' => achievements($data, $uid),
         ],
         'users' => $people,
         'teams' => $teams,
+        'team_display_name' => $data['team_display_names'][$team] ?? $team,
+        'season_day' => elapsedSeasonDays($data),
         'checks' => $checks,
         'habits' => habits($data, $uid),
         'successful_days' => successfulDays($data, $uid),
@@ -293,8 +307,102 @@ if (str_starts_with($path, '/api/')) {
     if ($action === 'state') {
         reply(view($d));
     }
+    if ($action === 'team_photo') {
+        $team = $me['team'] ?? '';
+        if ($team === '' || $me['role'] === 'admin' || ($d['distribution']['status'] ?? '') !== 'approved') {
+            reply(['error' => 'Команда еще не назначена'], 403);
+        }
+        $dir = DATA_DIR . '/team-photos';
+        if (!$post) {
+            if ($_SERVER['REQUEST_METHOD'] !== 'GET') reply(['error' => 'Метод не поддерживается'], 405);
+            $id = $_GET['id'] ?? '';
+            if (is_string($id) && preg_match('/\A[a-f0-9]{32}\.jpg\z/', $id)) {
+                foreach ($d['users'] as $member) {
+                    if (($member['team'] ?? '') !== $team || ($member['team_photo'] ?? null) !== $id) continue;
+                    $file = @fopen($dir . '/' . $id, 'rb');
+                    if (!$file) break;
+                    header('Content-Type: image/jpeg');
+                    header('Cache-Control: private, no-store');
+                    header('X-Content-Type-Options: nosniff');
+                    fpassthru($file);
+                    fclose($file);
+                    exit;
+                }
+            }
+            reply(['error' => 'Фото не найдено'], 404);
+        }
+        $image = $input['image'] ?? '';
+        $prefix = 'data:image/jpeg;base64,';
+        if (!is_string($image) || strlen($image) > 1600000 || !str_starts_with($image, $prefix)) {
+            reply(['error' => 'Некорректное изображение'], 422);
+        }
+        $bytes = base64_decode(substr($image, strlen($prefix)), true);
+        $size = $bytes !== false && $bytes !== '' ? @getimagesizefromstring($bytes) : false;
+        if (!$size || $size[2] !== IMAGETYPE_JPEG || $size[0] !== 720 || $size[1] !== 1080) {
+            reply(['error' => 'Некорректное изображение'], 422);
+        }
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            reply(['error' => 'Не удалось сохранить фото'], 500);
+        }
+        $id = bin2hex(random_bytes(16)) . '.jpg';
+        $path = $dir . '/' . $id;
+        try {
+            if (file_put_contents($path, $bytes) !== strlen($bytes)) {
+                throw new RuntimeException('Could not write team photo');
+            }
+            foreach ($d['users'] as &$member) {
+                if ($member['id'] !== $me['id']) continue;
+                $member['team_photo'] = $id;
+                break;
+            }
+            unset($member);
+            save($d);
+        } catch (Throwable $error) {
+            if (is_file($path)) @unlink($path);
+            throw $error;
+        }
+        $old = $me['team_photo'] ?? '';
+        if (preg_match('/\A[a-f0-9]{32}\.jpg\z/', $old)) @unlink($dir . '/' . $old);
+        reply(view($d));
+    }
+    if ($action === 'team_name' || $action === 'team_chat') {
+        $team = $me['team'] ?? '';
+        if ($team === '' || $me['role'] === 'admin' || ($d['distribution']['status'] ?? '') !== 'approved') {
+            reply(['error' => 'Команда еще не назначена'], 403);
+        }
+        if ($action === 'team_name') {
+            if (!$post) reply(['error' => 'Метод не поддерживается'], 405);
+            $name = is_string($input['name'] ?? null) ? trim($input['name']) : '';
+            if ($name === '' || mb_strlen($name) > 40) reply(['error' => 'Введите название до 40 символов'], 422);
+            $d['team_display_names'][$team] = $name;
+            save($d);
+            reply(view($d));
+        }
+        $revision = $d['distribution']['reveal_token'] ?? $d['distribution']['approved_at'] ?? 'legacy';
+        $messages = $d['team_chat'][$revision][$team] ?? [];
+        if ($post) {
+            $message = is_string($input['text'] ?? null) ? trim($input['text']) : '';
+            if ($message === '' || mb_strlen($message) > 1000) reply(['error' => 'Введите сообщение до 1000 символов'], 422);
+            $messages[] = ['name' => $me['name'], 'text' => $message, 'date' => date(DATE_ATOM)];
+            $d['team_chat'][$revision][$team] = array_slice($messages, -100);
+            save($d);
+        }
+        reply(['messages' => array_slice($messages, -100)]);
+    }
     if($me['role']!=='admin'&&!empty($d['questionnaires'][$me['id']])&&(($d['distribution']['status']??'')!=='approved'||empty($me['team']))&&in_array($action,['check','bot_check','metric','expert_question','expert_self'],true))reply(['error'=>'Раздел доступен после распределения по командам'],403);if($action==='metric_photo'){$id=(string)($_GET['id']??'');foreach($d['metrics'] as $m)if(($m['user']??'')===$me['id']&&($m['photo']??'')===$id&&preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$id)){$file=DATA_DIR.'/uploads/'.$id;if(!is_file($file))break;header('Content-Type: '.(new finfo(FILEINFO_MIME_TYPE))->file($file));readfile($file);exit;}reply(['error'=>'Фото не найдено'],404);}if($_SERVER['REQUEST_METHOD']!=='POST')reply(['error'=>'Метод не поддерживается'],405);
-if ($action === 'distribution_reveal_seen') {
+if ($action === 'rating_avatar') {
+    if ($me['role'] === 'admin') reply(['error' => 'Аватар рейтинга доступен участникам'], 403);
+    $avatar = $input['avatar'] ?? null;
+    if (!is_int($avatar) || $avatar < 0 || $avatar >= 12) reply(['error' => 'Выберите аватар из списка'], 422);
+    foreach ($d['users'] as &$person) {
+        if ($person['id'] === $me['id']) {
+            $person['rating_avatar'] = $avatar;
+            break;
+        }
+    }
+    unset($person);
+}
+elseif ($action === 'distribution_reveal_seen') {
     $assignment = $me['role'] === 'admin' ? null : pitStopAssignment($d, $me);
     if (!$assignment) reply(['error' => 'Команда еще не назначена'], 422);
     if (($input['revision'] ?? null) !== $assignment['revision'] || ($input['team_id'] ?? null) !== $assignment['team_id']) {
