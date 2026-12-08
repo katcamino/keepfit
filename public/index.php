@@ -97,6 +97,24 @@ function teamProgress(array $d,string $team):int{
     return (int)round($total/count($members));
 }
 function teamNames():array{return ['Бирюзовая','Синяя','Зеленая','Красная','Желтая','Оранжевая','Фиолетовая','Розовая','Белая','Бордовая'];}
+function pitStopTeams(): array {
+    $colors = ['#89dacf','#839fff','#87c982','#f37e78','#eed46f','#f4ac68','#b99af4','#ed9fc4','#edf2f2','#ca7995'];
+    $names = teamNames();
+    return array_map(fn($id) => ['id' => $id, 'name' => $names[$id - 1], 'color' => $colors[$id - 1]],
+        [10, 1, 2, 3, 4, 9, 8, 7, 6, 5]);
+}
+
+function pitStopAssignment(array $data, array $user): ?array {
+    $distribution = $data['distribution'] ?? [];
+    if (($distribution['status'] ?? '') !== 'approved' || empty($user['team'])) return null;
+    foreach (pitStopTeams() as $team) {
+        if ($team['name'] !== $user['team']) continue;
+        // Existing approved distributions may predate the reveal token.
+        $revision = $distribution['reveal_token'] ?? hash('sha256', json_encode($distribution));
+        return ['team_id' => $team['id'], 'revision' => $revision];
+    }
+    return null;
+}
 function questionnaireConfig(array $d):array{return array_merge(['closes_at'=>null,'assignment_finalized'=>false],$d['questionnaire_config']??[]);}
 function questionnaireStatus(array $d,array $u):array {
     $q=$d['questionnaires'][$u['id']]??null;
@@ -169,6 +187,8 @@ function view(array $data): array {
 
     $checks = array_values(array_filter($data['checks'], fn($check) => $check['user'] === $uid));
     $metrics = array_values(array_filter($data['metrics'], fn($metric) => $metric['user'] === $uid));
+    $assignment = $admin ? null : pitStopAssignment($data, $user);
+    $view = $user['pit_stop_view'] ?? [];
     $response = [
         'me' => [
             'id' => $uid,
@@ -195,11 +215,15 @@ function view(array $data): array {
         'draw' => $data['draw'],
         'questionnaire' => questionnaireStatus($data, $user),
         'team_names' => teamNames(),
+        'pit_stop_teams' => $admin ? [] : pitStopTeams(),
         'distribution' => $admin ? distributionView($data) : [
             'status' => $distribution['status'] ?? 'not_started',
-            'team_id' => $team,
-            'reveal_seen' => !empty($distribution['reveal_token'])
-                && ($user['distribution_reveal_seen'] ?? '') === $distribution['reveal_token'],
+            'team_id' => $assignment['team_id'] ?? null,
+            'revision' => $assignment['revision'] ?? null,
+            'reveal_seen' => $assignment !== null && (
+                (($view['revision'] ?? null) === $assignment['revision'] && ($view['team_id'] ?? null) === $assignment['team_id'])
+                || (!empty($distribution['reveal_token']) && ($user['distribution_reveal_seen'] ?? '') === $distribution['reveal_token'])
+            ),
         ],
     ];
     if ($admin) {
@@ -270,7 +294,27 @@ if (str_starts_with($path, '/api/')) {
         reply(view($d));
     }
     if($me['role']!=='admin'&&!empty($d['questionnaires'][$me['id']])&&(($d['distribution']['status']??'')!=='approved'||empty($me['team']))&&in_array($action,['check','bot_check','metric','expert_question','expert_self'],true))reply(['error'=>'Раздел доступен после распределения по командам'],403);if($action==='metric_photo'){$id=(string)($_GET['id']??'');foreach($d['metrics'] as $m)if(($m['user']??'')===$me['id']&&($m['photo']??'')===$id&&preg_match('/^[a-f0-9]{32}\.(jpg|png|webp)$/',$id)){$file=DATA_DIR.'/uploads/'.$id;if(!is_file($file))break;header('Content-Type: '.(new finfo(FILEINFO_MIME_TYPE))->file($file));readfile($file);exit;}reply(['error'=>'Фото не найдено'],404);}if($_SERVER['REQUEST_METHOD']!=='POST')reply(['error'=>'Метод не поддерживается'],405);
-if($action==='distribution_reveal_seen'){if($me['role']==='admin'||($d['distribution']['status']??'')!=='approved'||empty($me['team']))reply(['error'=>'Команда еще не назначена'],422);foreach($d['users'] as &$member)if($member['id']===$me['id']){$member['distribution_reveal_seen']=$d['distribution']['reveal_token']??'';break;}unset($member);}
+if ($action === 'distribution_reveal_seen') {
+    $assignment = $me['role'] === 'admin' ? null : pitStopAssignment($d, $me);
+    if (!$assignment) reply(['error' => 'Команда еще не назначена'], 422);
+    if (($input['revision'] ?? null) !== $assignment['revision'] || ($input['team_id'] ?? null) !== $assignment['team_id']) {
+        reply(['error' => 'Распределение изменилось. Открой актуальный результат.'], 409);
+    }
+    $outcome = $input['outcome'] ?? '';
+    if (!in_array($outcome, ['completed', 'skipped'], true)) reply(['error' => 'Неверный статус просмотра'], 422);
+    foreach ($d['users'] as &$member) {
+        if ($member['id'] !== $me['id']) continue;
+        $previous = $member['pit_stop_view'] ?? [];
+        if (($previous['revision'] ?? null) !== $assignment['revision']
+            || ($previous['team_id'] ?? null) !== $assignment['team_id']
+            || ($previous['outcome'] ?? null) !== 'completed') {
+            $member['pit_stop_view'] = $assignment + ['outcome' => $outcome];
+        }
+        unset($member['distribution_reveal_seen']);
+        break;
+    }
+    unset($member);
+}
 elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=questionnaireStatus($d,$me);if($me['role']==='admin')reply(['error'=>'Анкета предназначена участникам'],403);if(!$status['can_edit'])reply(['error'=>$status['globally_closed']?'Анкетирование закрыто администратором.':'Срок редактирования анкеты истёк.'],403);$answers=$input['answers']??null;if(!is_array($answers))reply(['error'=>'Некорректные ответы'],422);
 if($action==='questionnaire_draft'){
     $position=$input['position']??null;

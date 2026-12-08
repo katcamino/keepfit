@@ -6,6 +6,7 @@ const ASSETS = [
   'assets/brand.css',
   'assets/style.css',
   'assets/app.js',
+  'assets/pit-stop.js',
   'assets/icon.svg',
   'assets/fonts/TT-Hoves-Pro-Expanded-Light.ttf',
   'assets/fonts/TT-Hoves-Pro-Expanded-Thin.ttf',
