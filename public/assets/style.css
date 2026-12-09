@@ -83,6 +83,14 @@
 .admin-table :is(td, th) { text-align: left; padding: .65rem .5rem; border-bottom: 1px solid var(--border-subtle); }
 .admin-table th { color: var(--muted); font-weight: 300; }
 .admin-table input { width: 4.2rem; }
+.admin-questionnaire-toolbar, .admin-questionnaire-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+.admin-questionnaire-counts { list-style: none; margin: 0; padding: 0; }
+.admin-participants:has(.admin-questionnaire-toggle:not(:checked)) .admin-questionnaire-status { display: none; }
 .my-rank { border-radius: .65rem; padding-inline: .7rem; background: color-mix(in srgb, var(--tiffany) 10%, transparent); }
 .expert-heading { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1.25rem; }
 .expert-search { max-width: 245px; }
@@ -124,9 +132,18 @@
 #q-title:focus { outline: none; }
 .q-body { margin-bottom: 1rem; }
 .q-plan { display: grid; gap: .65rem; }
-.q-plan-card { background: var(--bg-card); border: 1px solid var(--border-ui); border-radius: .75rem; padding: .85rem; }
+.q-plan-card { position: relative; background: var(--bg-card); border: 1px solid var(--border-ui); border-radius: .75rem; padding: .85rem 4.25rem .85rem .85rem; }
 .q-plan-card p, .q-plan-card h3 { margin: 0 0 .4rem; }
-.q-plan-card button { margin-top: .3rem; }
+.q-plan-edit {
+  position: absolute;
+  top: .65rem;
+  right: .65rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
 .q-controls { display: grid; gap: .45rem; padding-block: .55rem; }
 .q-controls button { min-height: 44px; }
 .q-controls [hidden] { display: none; }

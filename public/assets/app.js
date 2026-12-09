@@ -13,14 +13,77 @@ if (pulseToken !== null) {
 }
 let bgpTeamCount = 2;
 let ratingView = 'teams';
+let showParticipantQuestionnaireStatus = true;
+let participantQuestionnaireFilter = '';
 let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['chat','rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['chat','◉','Чат'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
+const questionnaireStatuses = {
+  not_started: { label: 'Не начата', badgeClass: 'muted' },
+  in_progress: { label: 'В процессе заполнения', badgeClass: 'act-badge-warning' },
+  completed: { label: 'Завершена', badgeClass: 'act-badge-ok' },
+};
+
+function questionnaireStatusKey(status) {
+  if (status?.completed) return 'completed';
+  return status?.draft ? 'in_progress' : 'not_started';
+}
+
 function questionnaireBadge(status) {
-  if (status?.completed) return '<span class="act-badge-ok">Заполнена</span>';
-  if (status?.draft) return '<span class="act-badge-warning">Черновик</span>';
-  return '<span class="muted">Не заполнена</span>';
+  const { label, badgeClass } = questionnaireStatuses[questionnaireStatusKey(status)];
+  return `<span class="${badgeClass}">${label}</span>`;
+}
+
+function filterAdminParticipants(select) {
+  participantQuestionnaireFilter = select.value;
+  const participants = select.closest('.admin-participants');
+  let hasVisibleRows = false;
+  for (const row of participants.querySelectorAll('[data-questionnaire-status]')) {
+    row.hidden = Boolean(participantQuestionnaireFilter && row.dataset.questionnaireStatus !== participantQuestionnaireFilter);
+    if (!row.hidden) hasVisibleRows = true;
+  }
+  participants.querySelector('.admin-participants-empty').hidden = hasVisibleRows;
+}
+
+function adminParticipants() {
+  const statuses = new Map(state.questionnaire_statuses.map(status => [status.id, status]));
+  const counts = { not_started: 0, in_progress: 0, completed: 0 };
+  const rows = state.users.filter(user => user.role !== 'admin').map(user => {
+    const status = statuses.get(user.id);
+    const statusKey = questionnaireStatusKey(status);
+    counts[statusKey]++;
+    return { user, status, statusKey, hidden: Boolean(participantQuestionnaireFilter && statusKey !== participantQuestionnaireFilter) };
+  });
+  const statusOptions = Object.entries(questionnaireStatuses);
+  return card('Участники', `<div class="admin-participants">
+    <div class="admin-questionnaire-toolbar">
+      <label for="participant-questionnaire-filter">Статус анкеты
+        <select id="participant-questionnaire-filter" class="field-input" onchange="filterAdminParticipants(this)">
+          <option value="">Все статусы</option>
+          ${statusOptions.map(([key, { label }]) =>
+            `<option value="${key}" ${key === participantQuestionnaireFilter ? 'selected' : ''}>${label}</option>`).join('')}
+        </select>
+      </label>
+      <ul class="admin-questionnaire-counts" aria-label="Статусы анкет всех участников">
+        ${statusOptions.map(([key, { label, badgeClass }]) =>
+          `<li class="${badgeClass}">${label} <strong>${counts[key]}</strong></li>`).join('')}
+      </ul>
+    </div>
+    <p><label><input type="checkbox" class="admin-questionnaire-toggle"
+      ${showParticipantQuestionnaireStatus ? 'checked' : ''}
+      onchange="showParticipantQuestionnaireStatus=this.checked"> Показывать статус анкеты</label></p>
+    <div class="scroll"><table class="admin-table">
+      <tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th class="admin-questionnaire-status">Статус анкеты</th></tr>
+      ${rows.map(({ user, status, statusKey, hidden }) => `<tr data-questionnaire-status="${statusKey}" ${hidden ? 'hidden' : ''}>
+        <td>${esc(user.name)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.progress}%</td>
+        <td><input class="field-input" type="number" min="0" max="7" value="${user.chances}"
+          data-user-id="${esc(user.id)}" onchange="act('chances',{id:this.dataset.userId,value:+this.value})"></td>
+        <td class="admin-questionnaire-status">${questionnaireBadge(status)}</td>
+      </tr>`).join('')}
+    </table></div>
+    <p class="muted admin-participants-empty" ${rows.some(row => !row.hidden) ? 'hidden' : ''}>Участники не найдены.</p>
+  </div>`);
 }
 
 function toggleTheme(button) {
@@ -1056,7 +1119,7 @@ if(tab==='team-chat'&&u.team)return teamChatPage();
 if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${card('Участники',`<div class="scroll"><table class="admin-table"><tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th>Анкета</th></tr>${state.users.filter(x=>x.role!=='admin').map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.login)}</td><td>${esc(x.team)}</td><td>${x.progress}%</td><td><input class="field-input" type="number" min="0" max="7" value="${x.chances}" onchange="act('chances',{id:'${x.id}',value:+this.value})"></td><td>${questionnaireBadge(state.questionnaire_statuses.find(q=>q.id===x.id))}</td></tr>`).join('')}</table></div>`)}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${esc(x.text)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${esc(x.text)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${esc(x.text)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${esc(x.text)}</div>`).join('')||'Нет уведомлений')}`}
 
 function expertQuestion(id){const x=state.experts.find(e=>e.id===id);if(!x)return;const question=prompt('Ваш вопрос эксперту '+x.name+':');if(question&&question.trim())act('expert_question',{id,question:question.trim()})}
 function expertEdit(x){return `<form data-api="expert_self" class="form"><input type="hidden" name="id" value="${esc(x.id)}"><label class="field-wrap"><span class="field-label">Спроси меня про…</span><textarea class="field-input" name="help" required maxlength="600">${esc(x.help)}</textarea></label><label class="field-wrap"><span class="field-label">Компетенции</span><textarea class="field-input" name="competencies" maxlength="600">${esc(x.competencies||'')}</textarea></label><label class="field-wrap"><span class="field-label">Основание экспертности</span><select class="field-input" name="basis"><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select></label><button class="btn-primary">Сохранить профиль</button></form>`}
@@ -1289,16 +1352,21 @@ function qChoices(items, value, multiple = false) {
 
 function qSummary(answers) {
   return `<div class="q-plan">${qKeys.map((key, index) => {
-    if (answers.nutrition_flow === 'garage' && (key === 'nutrition' || answers.garage_scenes === true)) {
+    const isGarageAnswer = answers.nutrition_flow === 'garage' && (key === 'nutrition' || answers.garage_scenes === true);
+    const editButton = `<button class="btn-secondary q-plan-edit" type="button" data-q-edit="${key}" aria-label="Изменить ${isGarageAnswer ? 'ответ' : 'цель'}. ${qStages[index]}">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 6l4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/>
+      </svg></button>`;
+    if (isGarageAnswer) {
       const choice = qGarageChoices[key].find(([id]) => id === answers[`${key}_intent`]);
       return `<section class="q-plan-card"><p class="muted small">${qStages[index]}</p><h3>${esc(choice?.[1])}</h3>
-        <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить ответ. ${qStages[index]}">Изменить ответ</button></section>`;
+        ${editButton}</section>`;
     }
     const goal = answers.goals[key]?.[0];
     return `<section class="q-plan-card"><p class="muted small">${qStages[index]} · 21 день</p>
       <h3>${esc(questionnaireGoals[key][goal - 1])}</h3>
       <p class="muted small">Ежедневное действие</p><p>${esc(qAction(key, goal, answers.details[key] || []))}</p>
-      <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить цель. ${qStages[index]}">Изменить цель</button></section>`;
+      ${editButton}</section>`;
   }).join('')}</div>`;
 }
 
