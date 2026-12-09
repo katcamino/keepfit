@@ -1037,7 +1037,18 @@ function bindTeamChat() {
   teamCleanup = () => clearInterval(timer);
 }
 
-function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${state.questionnaire.can_edit?card('Анкета',`<a href="${questionnaireEditPath}">Изменить ответы</a>`):''}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
+function questionnaireConfirmation() {
+  const {can_edit, edit_deadline} = state.questionnaire;
+  if (!can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истёк.</p>');
+  const deadline = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: 'Europe/Moscow'
+  }).format(new Date(edit_deadline));
+  return card('Анкета', `<p>Анкета заполнена! Вы можете изменить свои ответы до <time datetime="${esc(edit_deadline)}">${esc(deadline)}</time> (мск).</p>
+    <a href="${questionnaireEditPath}">Изменить ответы</a>`);
+}
+
+function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${u.role!=='admin'&&state.questionnaire.completed&&state.questionnaire.can_edit?questionnaireConfirmation():''}${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
 if(tab==='chat')return botPage();
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
@@ -1082,10 +1093,9 @@ recovery:[
 [Q('Какие способы расслабления вы хотели бы практиковать?',['Дыхательные упражнения','Медитация','Упражнения на расслабление мышц','Прослушивание спокойной музыки','Отдых в тишине без телефона и других отвлекающих факторов','Практики осознанности','Другое'],'multi'),Q('Как часто сейчас вы специально выделяете время, чтобы расслабиться и снять напряжение?',['Ежедневно','Несколько раз в неделю','Примерно раз в неделю','Реже одного раза в неделю','Практически никогда']),Q('Сколько времени вы готовы ежедневно уделять расслаблению?',['5 минут','10 минут','15 минут','20 минут и более'])]]};
 const questionnaireActions={nutrition:['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],movement:['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],recovery:['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']};
 const qKeys = ['nutrition', 'movement', 'recovery'];
-const qStages = ['Знакомство', 'Питание', 'Движение', 'Восстановление', 'Опыт и экспертность', 'Проверка плана'];
+const qStages = ['Питание', 'Движение', 'Восстановление', 'Опыт и экспертность', 'Проверка плана'];
 const qExperience = [['nutrition', 'Питание'], ['movement', 'Движение'], ['recovery', 'Сон и восстановление'], ['none', 'Пока нет такого опыта']];
 const qExpert = [['yes', 'Да'], ['depends', 'Возможно, хочу узнать подробнее'], ['no', 'Пока нет']];
-const qOffices = ['Москва', 'Санкт-Петербург', 'Пермь', 'Дубай'];
 const qOtherMinutes = 'Другое количество минут';
 const qNutritionChoices = [
   ['weight', 'Хочу изменить вес', 'Хочу комфортнее чувствовать себя в своем теле.', 'Понял. Учтём, что вы хотите изменить вес.'],
@@ -1173,14 +1183,13 @@ function qAction(key, goal, details) {
 }
 
 function qRoute(answers) {
-  const intro = {id: 'intro', stage: 0, title: 'Имя и офис', type: 'intro'};
   const garage = answers.nutrition_flow === 'garage';
   const screens = garage
-    ? [{id: 'garage', stage: 1, key: 'nutrition', title: 'Топливная система', type: 'garage'}]
-    : [{...intro, title: 'Начнём с ваших целей'}];
+    ? [{id: 'garage', stage: 0, key: 'nutrition', title: 'Топливная система', type: 'garage'}]
+    : [];
   qKeys.forEach((key, index) => {
     if (garage && key === 'nutrition') return;
-    const stage = index + 1;
+    const stage = index;
     if (garage && answers.garage_scenes === true) {
       screens.push({id: key, stage, key, title: qGarageTitles[key], type: 'garage'});
       return;
@@ -1194,18 +1203,15 @@ function qRoute(answers) {
     });
   });
   const diagnosed = garage && answers.garage_scenes === true;
-  if (diagnosed) screens.push({id: 'diagnostics', stage: 3, title: 'Результаты диагностики', type: 'diagnostics'});
-  screens.push({id: 'experience', stage: 4, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
+  if (diagnosed) screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
+  screens.push({id: 'experience', stage: 3, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
   if (answers.achievement_categories.length) {
-    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
+    screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
   }
   screens.push(
-    {id: 'expert', stage: 4, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
+    {id: 'expert', stage: 3, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
   );
-  if (garage) {
-    screens.push({...intro, stage: 4, id: 'profile'});
-  }
-  screens.push({id: 'review', stage: 5, title: 'Ваши цели и ежедневные действия', type: 'review'});
+  screens.push({id: 'review', stage: 4, title: 'Ваши цели и ежедневные действия', type: 'review'});
   return screens;
 }
 
@@ -1221,7 +1227,6 @@ function qValue(flow, screen) {
 function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
-  if (screen.type === 'intro') return a.name?.trim() && qOffices.includes(a.office) ? '' : 'Укажите имя и выберите офис.';
   if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
   if (screen.type === 'review' || screen.type === 'diagnostics') return '';
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
@@ -1242,7 +1247,7 @@ function qFlow() {
   if (questionnaire?.owner === state.me.id) return questionnaire;
   const status = state.questionnaire;
   const local = qReadLocalDraft(state.me.id, status);
-  const answers = structuredClone(local?.answers ?? status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
+  const answers = structuredClone(local?.answers ?? status.draft_answers ?? status.answers ?? {});
   if (!status.completed && !status.draft && !local && location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1') {
     answers.nutrition_flow = 'garage';
   }
@@ -1286,26 +1291,20 @@ function qSummary(answers) {
   return `<div class="q-plan">${qKeys.map((key, index) => {
     if (answers.nutrition_flow === 'garage' && (key === 'nutrition' || answers.garage_scenes === true)) {
       const choice = qGarageChoices[key].find(([id]) => id === answers[`${key}_intent`]);
-      return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]}</p><h3>${esc(choice?.[1])}</h3>
-        <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить ответ. ${qStages[index + 1]}">Изменить ответ</button></section>`;
+      return `<section class="q-plan-card"><p class="muted small">${qStages[index]}</p><h3>${esc(choice?.[1])}</h3>
+        <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить ответ. ${qStages[index]}">Изменить ответ</button></section>`;
     }
     const goal = answers.goals[key]?.[0];
-    return `<section class="q-plan-card"><p class="muted small">${qStages[index + 1]} · 21 день</p>
+    return `<section class="q-plan-card"><p class="muted small">${qStages[index]} · 21 день</p>
       <h3>${esc(questionnaireGoals[key][goal - 1])}</h3>
       <p class="muted small">Ежедневное действие</p><p>${esc(qAction(key, goal, answers.details[key] || []))}</p>
-      <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить цель. ${qStages[index + 1]}">Изменить цель</button></section>`;
+      <button class="btn-secondary" type="button" data-q-edit="${key}" aria-label="Изменить цель. ${qStages[index]}">Изменить цель</button></section>`;
   }).join('')}</div>`;
 }
 
 function qBody(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
-  if (screen.type === 'intro') {
-    return `<p class="muted">Ваши ответы помогут настроить личный трекер и подобрать команду с близкими целями. Заполнение займёт около 3–5 минут.</p>
-      <p class="muted small">Ответы можно редактировать в течение 72 часов после отправки, пока открыто анкетирование.</p>
-      <label class="field-wrap"><span class="field-label">Имя и фамилия</span><input class="field-input" name="name" maxlength="120" value="${esc(a.name)}" autocomplete="name"></label>
-      <label class="field-wrap"><span class="field-label">Офис</span><select class="field-input" name="office"><option value="">Выберите офис</option>${qOffices.map(city => `<option ${a.office === city ? 'selected' : ''}>${city}</option>`).join('')}</select></label>`;
-  }
   if (screen.type === 'review') return qSummary(a);
   if (screen.type === 'goal') return qChoices(questionnaireGoals[screen.key].map((goal, i) => [i + 1, questionnaireGoalEmoji[screen.key][i] + ' ' + goal]), value);
   if (screen.type === 'experience') {
@@ -1361,7 +1360,7 @@ function qDiagnosticsPage(flow) {
               <img src="assets/intro/garage/${esc(choice[0])}.jpg" alt="" width="512" height="512">
               <div class="q-diagnostic-copy">
                 <h2><span>0${index + 1}.</span> ${qGarageTitles[key]}</h2>
-                <p class="q-diagnostic-category">${qStages[index + 1]}</p>
+                <p class="q-diagnostic-category">${qStages[index]}</p>
                 <p class="q-diagnostic-goal">${esc(choice[1])}</p>
                 <p class="q-diagnostic-status">${needsTuning ? 'Требуется настройка' : 'Система в порядке'}</p>
               </div>
@@ -1553,14 +1552,16 @@ function bindQGarage(flow, screen) {
 
 function questionnairePage() {
   const flow = qFlow();
-  const screen = qRoute(flow.answers).find(item => item.id === flow.position);
+  const route = qRoute(flow.answers);
+  const screenIndex = route.findIndex(item => item.id === flow.position);
+  const screen = route[screenIndex];
   if (screen.type === 'garage') return qGaragePage(screen);
   if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
   return `<div class="questionnaire-shell mx-auto">${header()}<main class="main">
-    <div class="q-heading"><div class="q-top">${screen.stage ? '<button class="btn-secondary" type="button" id="q-back">← Назад</button>' : ''}
+    <div class="q-heading"><div class="q-top">${screenIndex > 0 || flow.edit ? '<button class="btn-secondary" type="button" id="q-back">← Назад</button>' : ''}
       <p class="muted">${qStages[screen.stage]} · ${progress} из ${qStages.length}</p></div>
       <div class="q-segments" role="progressbar" aria-label="Этап анкеты" aria-valuemin="0" aria-valuemax="${qStages.length}" aria-valuenow="${progress}" aria-valuetext="${qStages[screen.stage]}, этап ${progress} из ${qStages.length}">
         ${qStages.map((_, i) => `<span${i < progress ? ' class="q-segment-active"' : ''}></span>`).join('')}</div></div>
@@ -1579,10 +1580,7 @@ function qCollect(flow, screen, form) {
   const fields = new FormData(form);
   const answers = flow.answers;
   const value = String(fields.get('answer') ?? '');
-  if (screen.type === 'intro') {
-    answers.name = String(fields.get('name') ?? '').trim();
-    answers.office = String(fields.get('office') ?? '');
-  } else if (screen.type === 'goal') {
+  if (screen.type === 'goal') {
     const goal = Number(value);
     if (goal && goal !== answers.goals[screen.key]?.[0]) {
       answers.goals[screen.key] = [goal];

@@ -27,16 +27,17 @@
             "password": "$2y$12$j3nam2NMeI1gR60xlTt2auBahfwCW7AZcoTmkh2WV4am1mHma.06O",
             "name": "Катя",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
             "questionnaire_completed": true,
-            "team_assignment_status": "approved",
             "pit_stop_view": {
                 "team_id": 2,
                 "revision": "2db62fbbc9f5a25822c68003",
                 "outcome": "completed"
-            }
+            },
+            "team_photo": "89b64bc0c6ec5fd0e60bb68c479e81bd.jpg",
+            "rating_avatar": 7
         },
         {
             "id": "7b14b51831e8",
@@ -44,11 +45,10 @@
             "password": "$2y$12$CyQcWVQtTXX1WYzLHO0n9.MrZD17UTZeliw6sg9md0iVjKsQyiPX.",
             "name": "Петя",
             "role": "member",
-            "team": "Бирюзовая",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved",
+            "questionnaire_completed": false,
             "pit_stop_view": {
                 "team_id": 1,
                 "revision": "2db62fbbc9f5a25822c68003",
@@ -61,11 +61,10 @@
             "password": "$2y$12$6Jq9Cr9COLYKdneDORRtlO1IYCSZSKBg0BXLDaNGgQyxHuKx3xJu2",
             "name": "Соня",
             "role": "member",
-            "team": "Бирюзовая",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "b0b57d50c9e2",
@@ -73,11 +72,10 @@
             "password": "$2y$12$JZ5OYw2ZT1I19tCdVGQRceeGtjRP0LfLdMrwkbAhJ415qsWaaNv6a",
             "name": "Женя",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "551f0b8c81ff",
@@ -85,11 +83,10 @@
             "password": "$2y$12$t03.w0xWJU58EH32BaIQKe\/ur\/9\/cjhajfyzKHWYtyOqJ7XzDHdoC",
             "name": "Есеша",
             "role": "member",
-            "team": "Бирюзовая",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "0c88c65981bb",
@@ -97,11 +94,10 @@
             "password": "$2y$12$ubSLDAaozfm8cQ34pcTg0.iQnh36UJH3saDaFdDRTFav1\/bl9Gm7u",
             "name": "Глеб",
             "role": "member",
-            "team": "Бирюзовая",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "1b4007fa38ca",
@@ -109,11 +105,10 @@
             "password": "$2y$12$9.6BWSiFTlGE9aVotKnqZuXM0t3ag1wsUxlJdvo8Sr3Y.UTI82DiO",
             "name": "Ваня",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "fb24b1c772d3",
@@ -121,11 +116,10 @@
             "password": "$2y$12$XKlTgOHfxpQsCCtKLEUWS.UxWdn\/O09lcdzNG3GHTsVNMCatGEDju",
             "name": "Вика",
             "role": "member",
-            "team": "Бирюзовая",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "7b0a5778d15e",
@@ -133,11 +127,10 @@
             "password": "$2y$12$H1cYct9y37VW3A.Y8R87aer1u1KE63dGSh\/dwJlQtHBdkRrUMm7Su",
             "name": "Маша",
             "role": "member",
-            "team": "Синяя",
+            "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": true,
-            "team_assignment_status": "approved"
+            "questionnaire_completed": false
         },
         {
             "id": "bc4e317f84c3",
@@ -162,10 +155,7 @@
             "questionnaire_completed": false
         }
     ],
-    "teams": [
-        "Бирюзовая",
-        "Синяя"
-    ],
+    "teams": [],
     "checks": [
         {
             "user": "admin",
@@ -422,8 +412,8 @@
     },
     "questionnaires": {
         "600ff198d39a": {
-            "submitted_at": "2026-12-02T23:56:35+00:00",
-            "updated_at": "2026-12-02T23:56:35+00:00",
+            "submitted_at": "2026-12-09T12:14:40+00:00",
+            "updated_at": "2026-12-09T12:14:40+00:00",
             "answers": {
                 "name": "Катя",
                 "office": "Москва",
@@ -436,255 +426,18 @@
                 "achievement_description": "",
                 "expert_willingness": "no",
                 "nutrition_flow": "garage",
-                "nutrition_intent": "weight",
-                "garage_scenes": true,
-                "movement_intent": "movement-sport",
-                "recovery_intent": "recovery-sleep"
-            }
-        },
-        "7b14b51831e8": {
-            "submitted_at": "2026-12-03T00:01:10+00:00",
-            "updated_at": "2026-12-03T00:01:10+00:00",
-            "answers": {
-                "name": "Петя",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [
-                    "recovery"
-                ],
-                "achievement_description": "д",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "variety",
-                "garage_scenes": true,
-                "movement_intent": "movement-sport",
-                "recovery_intent": "recovery-stress"
-            }
-        },
-        "f4e887c20993": {
-            "submitted_at": "2026-12-03T07:15:32+00:00",
-            "updated_at": "2026-12-03T07:15:32+00:00",
-            "answers": {
-                "name": "Соня",
-                "office": "Санкт-Петербург",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
                 "nutrition_intent": "healthier",
                 "garage_scenes": true,
                 "movement_intent": "movement-training",
                 "recovery_intent": "recovery-stress"
-            }
-        },
-        "b0b57d50c9e2": {
-            "submitted_at": "2026-12-03T07:45:25+00:00",
-            "updated_at": "2026-12-03T07:45:25+00:00",
-            "answers": {
-                "name": "Женя",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "depends",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "healthier",
-                "garage_scenes": true,
-                "movement_intent": "movement-sport",
-                "recovery_intent": "recovery-sleep"
-            }
-        },
-        "551f0b8c81ff": {
-            "submitted_at": "2026-12-03T11:17:37+00:00",
-            "updated_at": "2026-12-03T11:17:37+00:00",
-            "answers": {
-                "name": "Есеша",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [
-                    "recovery"
-                ],
-                "achievement_description": "л",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "weight",
-                "garage_scenes": true,
-                "movement_intent": "movement-training",
-                "recovery_intent": "recovery-stress"
-            }
-        },
-        "0c88c65981bb": {
-            "submitted_at": "2026-12-03T11:50:34+00:00",
-            "updated_at": "2026-12-03T11:50:34+00:00",
-            "answers": {
-                "name": "Глеб",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "variety",
-                "garage_scenes": true,
-                "movement_intent": "movement-training",
-                "recovery_intent": "recovery-rest"
-            }
-        },
-        "1b4007fa38ca": {
-            "submitted_at": "2026-12-03T15:04:31+00:00",
-            "updated_at": "2026-12-03T15:04:31+00:00",
-            "answers": {
-                "name": "Ваня",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "weight",
-                "garage_scenes": true,
-                "movement_intent": "movement-sport",
-                "recovery_intent": "recovery-sleep"
-            }
-        },
-        "fb24b1c772d3": {
-            "submitted_at": "2026-12-03T15:07:16+00:00",
-            "updated_at": "2026-12-03T15:07:16+00:00",
-            "answers": {
-                "name": "Вика",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [
-                    "movement"
-                ],
-                "achievement_description": "111",
-                "expert_willingness": "depends",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "variety",
-                "garage_scenes": true,
-                "movement_intent": "movement-daily",
-                "recovery_intent": "recovery-sleep"
-            }
-        },
-        "7b0a5778d15e": {
-            "submitted_at": "2026-12-08T12:01:23+00:00",
-            "updated_at": "2026-12-08T12:01:23+00:00",
-            "answers": {
-                "name": "Маша",
-                "office": "Москва",
-                "goals": [],
-                "starting_levels": [],
-                "details": [],
-                "daily_actions": [],
-                "custom_goals": [],
-                "achievement_categories": [],
-                "achievement_description": "",
-                "expert_willingness": "no",
-                "nutrition_flow": "garage",
-                "nutrition_intent": "weight",
-                "garage_scenes": true,
-                "movement_intent": "movement-daily",
-                "recovery_intent": "recovery-sleep"
-            }
+            },
+            "revision": "e16e33b671a7d913120fcb15"
         }
     },
     "questionnaire_config": {
         "closes_at": null,
-        "assignment_finalized": true
+        "assignment_finalized": false,
+        "draft_generation": "1ff0c0db1e064c6ea5e3cb9e"
     },
-    "questionnaire_drafts": [],
-    "distribution": {
-        "distribution_id": 1,
-        "status": "approved",
-        "team_count": 2,
-        "algorithm_version": "1.1",
-        "created_at": "2026-12-08T12:01:56+00:00",
-        "approved_at": "2026-12-08T12:01:58+00:00",
-        "source_signature": "3d25f497d3a1191696cf5dea4633f308a1b9e30afa935f6edc0d2de30f1e9d5d",
-        "teams": [
-            {
-                "team_id": 1,
-                "member_ids": [
-                    "0c88c65981bb",
-                    "551f0b8c81ff",
-                    "7b14b51831e8",
-                    "f4e887c20993",
-                    "fb24b1c772d3"
-                ],
-                "average_goal_similarity": 0.3,
-                "popular_goals": [
-                    {
-                        "variety": 3,
-                        "weight": 1,
-                        "healthier": 1
-                    },
-                    {
-                        "recovery-stress": 3,
-                        "recovery-rest": 1,
-                        "recovery-sleep": 1
-                    },
-                    {
-                        "movement-training": 3,
-                        "movement-sport": 1,
-                        "movement-daily": 1
-                    }
-                ],
-                "achievements_count": 3
-            },
-            {
-                "team_id": 2,
-                "member_ids": [
-                    "1b4007fa38ca",
-                    "600ff198d39a",
-                    "7b0a5778d15e",
-                    "b0b57d50c9e2"
-                ],
-                "average_goal_similarity": 0.6666666666666666,
-                "popular_goals": [
-                    {
-                        "weight": 3,
-                        "healthier": 1
-                    },
-                    {
-                        "recovery-sleep": 4
-                    },
-                    {
-                        "movement-sport": 3,
-                        "movement-daily": 1
-                    }
-                ],
-                "achievements_count": 0
-            }
-        ],
-        "reveal_token": "2db62fbbc9f5a25822c68003"
-    }
+    "questionnaire_drafts": []
 }

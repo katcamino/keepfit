@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c0d0c">
+  <script>
+    (function () {
+      try {
+        if (localStorage.getItem('bgp_theme') === 'light') {
+          document.documentElement.dataset.theme = 'light';
+          document.querySelector('meta[name="theme-color"]').content = '#dedad6';
+        }
+      } catch {}
+    }());
+  </script>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <title>Будь в форме · BGP</title>
+  <script src="assets/tailwind.cdn.js"></script>
+  <script>tailwind.config = {corePlugins: {preflight: false}};</script>
+  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    input[type="file"].field-input { font-size: .8rem; margin: .35rem 0 .75rem; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script src="assets/pit-stop.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
