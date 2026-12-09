@@ -1,6 +1,7 @@
 const pulseMode = location.pathname.startsWith('/keepfit/');
 const basePath = pulseMode ? '/keepfit/' : '/';
 const questionnairePath = basePath + 'anketa';
+const questionnaireEditPath = `${questionnairePath}?edit=1`;
 const dashboardPath = pulseMode ? basePath + 'app' : basePath;
 const storyFrameUrl = file => `${basePath}assets/intro/story/${file}.jpg`;
 const courtFrameFiles = ['1-pose-1', '1-pose-2'];
@@ -439,7 +440,11 @@ function render() {
   }
   const user = state.me;
   const questionnaire = state.questionnaire;
-  if (pulseMode && location.pathname === basePath && state.distribution?.revision) {
+  const localDraft = user.role !== 'admin' && qReadLocalDraft(user.id, questionnaire);
+  const hasDraft = questionnaire.draft || localDraft;
+  if (pulseMode && location.pathname === basePath && hasDraft && !questionnaire.completed && questionnaire.can_edit) {
+    history.replaceState(null, '', questionnairePath);
+  } else if (pulseMode && location.pathname === basePath && state.distribution?.revision) {
     history.replaceState(null, '', dashboardPath);
   }
   if (pulseMode && location.pathname === basePath) {
@@ -448,8 +453,11 @@ function render() {
     return;
   }
   if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'team-chat', 'experts'].includes(tab)) tab = 'home';
-  if (user.role !== 'admin' && (!state.questionnaire.completed || location.pathname === questionnairePath) && state.questionnaire.can_edit) {
-    const started = state.questionnaire.draft || (location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1');
+  const questionnaireParams = new URLSearchParams(location.search);
+  const isQuestionnairePath = location.pathname === questionnairePath;
+  const editing = isQuestionnairePath && questionnaireParams.get('edit') === '1';
+  if (user.role !== 'admin' && (!questionnaire.completed || editing) && questionnaire.can_edit) {
+    const started = hasDraft || (isQuestionnairePath && questionnaireParams.get('start') === '1');
     if (!state.questionnaire.completed && !started) {
       if (pulseMode || location.pathname === questionnairePath) renderProductIntro();
       else renderWelcomeBanners();
@@ -459,7 +467,7 @@ function render() {
     bindQuestionnaire();
     return;
   }
-  if (location.pathname === questionnairePath && state.questionnaire.completed && !state.questionnaire.can_edit) history.replaceState(null, '', dashboardPath);
+  if (isQuestionnairePath && questionnaire.completed) history.replaceState(null, '', dashboardPath);
   if (state.distribution?.revision && (tab === 'pit-stop' || (tab === 'home' && !state.distribution.reveal_seen))) {
     renderPitStop();
     return;
@@ -1029,7 +1037,7 @@ function bindTeamChat() {
   teamCleanup = () => clearInterval(timer);
 }
 
-function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${state.questionnaire.can_edit?card('Анкета',`<a href="${questionnairePath}">Изменить ответы</a>`):''}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
+function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${state.questionnaire.can_edit?card('Анкета',`<a href="${questionnaireEditPath}">Изменить ответы</a>`):''}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
 if(tab==='chat')return botPage();
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
@@ -1113,6 +1121,32 @@ const qDiagnosticPrompts = {
   'recovery-rest': 'Какие занятия помогают вам восстановить силы?'
 };
 let questionnaire = null;
+
+function qDraftKey(owner) {
+  return `keepfit:questionnaire:${basePath}:${owner}`;
+}
+
+function qReadLocalDraft(owner, status) {
+  try {
+    const key = qDraftKey(owner);
+    const draft = JSON.parse(localStorage.getItem(key));
+    if (draft && draft.generation !== status.draft_generation) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    if (status.can_edit && draft?.answers &&
+        Number.isSafeInteger(draft.changed_at) && draft.changed_at > (status.draft_changed_at ?? 0)) return draft;
+  } catch {}
+  return null;
+}
+
+window.addEventListener('online', () => {
+  if (questionnaire?.unsynced) qSaveDraft(questionnaire);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && questionnaire?.timer) qSaveDraft(questionnaire);
+});
 
 function qDiagnosticResults(answers) {
   return qKeys.map((key, index) => {
@@ -1207,8 +1241,9 @@ function qError(flow, screen) {
 function qFlow() {
   if (questionnaire?.owner === state.me.id) return questionnaire;
   const status = state.questionnaire;
-  const answers = structuredClone(status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
-  if (!status.completed && !status.draft && location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1') {
+  const local = qReadLocalDraft(state.me.id, status);
+  const answers = structuredClone(local?.answers ?? status.draft_answers ?? status.answers ?? {name: state.me.name, office: ''});
+  if (!status.completed && !status.draft && !local && location.pathname === questionnairePath && new URLSearchParams(location.search).get('start') === '1') {
     answers.nutrition_flow = 'garage';
   }
   if (!status.completed && answers.nutrition_flow === 'garage') answers.garage_scenes = true;
@@ -1218,15 +1253,28 @@ function qFlow() {
   if (answers.details.recovery?.[2] !== qOtherMinutes && answers.goals.recovery?.[0] === 4) {
     answers.details.recovery = (answers.details.recovery || []).slice(0, 3);
   }
-  const flow = {owner: state.me.id, answers, noExperience: status.draft_no_experience ?? (Boolean(status.completed || answers.expert_willingness) && !answers.achievement_categories.length), edit: null, status: 'Черновик сохраняется автоматически'};
+  const savedNoExperience = local ? local.no_experience : status.draft_no_experience;
+  const savedSection = local ? local.edit : status.draft_edit;
+  const flow = {
+    owner: state.me.id,
+    generation: status.draft_generation,
+    changedAt: local?.changed_at ?? status.draft_changed_at ?? 0,
+    unsynced: Boolean(local),
+    savedLocally: Boolean(local),
+    answers,
+    noExperience: savedNoExperience ?? (Boolean(status.completed || answers.expert_willingness) && !answers.achievement_categories.length),
+    edit: null,
+    status: 'Черновик сохраняется автоматически'
+  };
   const route = qRoute(answers);
   const firstMissing = route.findIndex(screen => qError(flow, screen));
-  const saved = route.findIndex(screen => screen.id === status.draft_position);
+  const saved = route.findIndex(screen => screen.id === (local ? local.position : status.draft_position));
   const fallback = firstMissing < 0 ? route.length - 1 : firstMissing;
-  const savedEdit = qKeys.includes(status.draft_edit) && route[saved]?.key === status.draft_edit;
-  flow.position = route[saved < 0 ? fallback : savedEdit ? saved : Math.min(saved, fallback)].id;
-  if (savedEdit) flow.edit = status.draft_edit;
+  const savedEdit = qKeys.includes(savedSection) && route[saved]?.key === savedSection;
+  flow.position = route[saved < 0 ? fallback : saved].id;
+  if (savedEdit) flow.edit = savedSection;
   questionnaire = flow;
+  if (local) qSaveDraft(flow);
   return flow;
 }
 
@@ -1486,6 +1534,7 @@ function bindQGarage(flow, screen) {
       }
       flow.position = next;
       flow.error = '';
+      qCacheDraft(flow);
       qSaveDraft(flow);
       cards.forEach(option => { option.hidden = option !== card; });
       card.setAttribute('aria-disabled', 'true');
@@ -1568,20 +1617,46 @@ function qSaveStatus(flow, message, failed = false) {
   if (retry) retry.hidden = !failed;
 }
 
+function qCacheDraft(flow) {
+  flow.changedAt = Math.max(Date.now(), flow.changedAt + 1,
+    (qReadLocalDraft(flow.owner, state.questionnaire)?.changed_at ?? 0) + 1);
+  flow.unsynced = true;
+  const draft = qDraftPayload(flow);
+  try {
+    localStorage.setItem(qDraftKey(flow.owner), JSON.stringify(draft));
+    flow.savedLocally = true;
+  } catch {
+    flow.savedLocally = false;
+  }
+}
+
+function qDraftPayload(flow) {
+  return {
+    owner: flow.owner, generation: flow.generation, changed_at: flow.changedAt,
+    answers: flow.answers, position: flow.position, edit: flow.edit, no_experience: flow.noExperience
+  };
+}
+
 function qSaveDraft(flow) {
   clearTimeout(flow.timer);
   flow.timer = null;
-  if (flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
-  const revision = flow.revision = (flow.revision || 0) + 1;
-  const payload = {answers: structuredClone(flow.answers), position: flow.position, edit: flow.edit, no_experience: flow.noExperience};
+  if (!flow.unsynced || flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
+  const payload = structuredClone(qDraftPayload(flow));
   qSaveStatus(flow, 'Сохраняем черновик…');
   flow.pending = Promise.resolve(flow.pending).then(async () => {
-    if (revision !== flow.revision || flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
+    if (!flow.unsynced || payload.changed_at !== flow.changedAt || flow.submitting ||
+        questionnaire !== flow || state?.me.id !== flow.owner) return;
     try {
-      await api('questionnaire_draft', payload);
-      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Черновик сохранён');
+      const result = await api('questionnaire_draft', payload);
+      if (questionnaire !== flow || state?.me.id !== flow.owner) return;
+      state.questionnaire = result.questionnaire;
+      if (payload.changed_at !== flow.changedAt) return;
+      flow.unsynced = false;
+      if (!flow.submitting) qSaveStatus(flow, 'Черновик сохранён');
     } catch (error) {
-      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Не удалось сохранить черновик. ' + error.message, true);
+      if (payload.changed_at !== flow.changedAt || flow.submitting) return;
+      const message = flow.savedLocally ? 'Черновик сохранён в браузере. ' : '';
+      qSaveStatus(flow, message + 'Не удалось синхронизировать. ' + error.message, true);
     }
   });
 }
@@ -1589,6 +1664,7 @@ function qSaveDraft(flow) {
 function qNavigate(flow, position) {
   flow.position = position;
   flow.error = '';
+  qCacheDraft(flow);
   qSaveDraft(flow);
   render();
   scrollTo(0, 0);
@@ -1614,6 +1690,7 @@ function bindQuestionnaire() {
     error.hidden = !message;
   }
   function collect(event) {
+    if (flow.submitting) return;
     if (screen.id === 'experience' && event.target.checked) {
       form.querySelectorAll('input[name="answer"]').forEach(input => {
         if (input !== event.target && (input.value === 'none' || event.target.value === 'none')) input.checked = false;
@@ -1621,8 +1698,9 @@ function bindQuestionnaire() {
     }
     qCollect(flow, screen, form);
     showError('');
+    qCacheDraft(flow);
     clearTimeout(flow.timer);
-    qSaveStatus(flow, 'Изменения ещё не сохранены');
+    qSaveStatus(flow, flow.savedLocally ? 'Черновик сохранён в браузере' : 'Ожидаем сохранения черновика');
     flow.timer = setTimeout(() => {
       flow.timer = null;
       qSaveDraft(flow);
@@ -1699,7 +1777,12 @@ function bindQuestionnaire() {
     qSaveStatus(flow, 'Отправляем анкету…');
     try {
       await flow.pending;
-      state = await api('questionnaire_save', {answers: flow.answers});
+      state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation});
+      try {
+        const key = qDraftKey(flow.owner);
+        const local = JSON.parse(localStorage.getItem(key));
+        if (local?.generation === flow.generation) localStorage.removeItem(key);
+      } catch {}
       questionnaire = null;
       err = '';
       history.replaceState(null, '', dashboardPath);
@@ -1710,6 +1793,7 @@ function bindQuestionnaire() {
       flow.submitting = false;
       buttons.forEach(button => { button.disabled = false; });
       qSaveStatus(flow, '');
+      if (flow.unsynced) qSaveDraft(flow);
       showError(error.message);
     }
   };

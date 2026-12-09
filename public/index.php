@@ -132,6 +132,8 @@ function questionnaireStatus(array $d,array $u):array {
         'draft_position'=>$draft['position']??null,
         'draft_edit'=>$draft['edit']??null,
         'draft_no_experience'=>$draft['no_experience']??null,
+        'draft_changed_at'=>$draft['changed_at']??0,
+        'draft_generation'=>($cfg['draft_generation']??'initial').':'.($q['revision']??$q['updated_at']??'new'),
         'can_edit'=>!$global&&($deadline===null||$now<$deadline),
         'globally_closed'=>$global,
         'edit_deadline'=>$deadline===null ? null : date(DATE_ATOM,$deadline)
@@ -424,17 +426,30 @@ elseif ($action === 'distribution_reveal_seen') {
     unset($member);
 }
 elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=questionnaireStatus($d,$me);if($me['role']==='admin')reply(['error'=>'Анкета предназначена участникам'],403);if(!$status['can_edit'])reply(['error'=>$status['globally_closed']?'Анкетирование закрыто администратором.':'Срок редактирования анкеты истёк.'],403);$answers=$input['answers']??null;if(!is_array($answers))reply(['error'=>'Некорректные ответы'],422);
+if(array_key_exists('generation',$input) && (($input['owner']??null)!==$me['id'] || $input['generation']!==$status['draft_generation'])){
+    reply(['error'=>'Анкета изменилась. Откройте её заново.'],409);
+}
 if($action==='questionnaire_draft'){
+    $changedAt=$input['changed_at']??(int)floor(microtime(true)*1000);
+    if(!is_int($changedAt)||$changedAt<1||$changedAt>9007199254740991)reply(['error'=>'Некорректная версия черновика'],422);
+    if($changedAt<$status['draft_changed_at'])reply(['error'=>'Есть более свежий черновик. Откройте анкету заново.'],409);
     $position=$input['position']??null;
     $edit=$input['edit']??null;
     $noExperience=$input['no_experience']??null;
-    $d['questionnaire_drafts'][$me['id']]=[
+    $draft=[
         'updated_at'=>date(DATE_ATOM),
+        'changed_at'=>$changedAt,
         'answers'=>$answers,
         'position'=>is_string($position)&&preg_match('/\A[a-z0-9-]{1,32}\z/',$position) ? $position : null,
         'edit'=>in_array($edit,['nutrition','movement','recovery'],true) ? $edit : null,
         'no_experience'=>is_bool($noExperience) ? $noExperience : null
     ];
+    if($changedAt===$status['draft_changed_at']){
+        $previous=$d['questionnaire_drafts'][$me['id']];
+        $draft['updated_at']=$previous['updated_at'];
+        if($draft!==$previous)reply(['error'=>'Есть другой черновик. Откройте анкету заново.'],409);
+    }
+    $d['questionnaire_drafts'][$me['id']]=$draft;
 }
 else{
     $garage=($answers['nutrition_flow']??null)==='garage';
@@ -489,7 +504,10 @@ elseif($action==='expert_question'){$id=(string)($input['id']??'');$q=trim((stri
 elseif($action==='expert_self'){$id=(string)($input['id']??'');$found=false;foreach($d['experts'] as &$x){if($x['id']!==$id||($x['user_id']??'')!==$me['id']||($x['active']??true)===false)continue;$found=true;$help=trim((string)($input['help']??''));if(!$help||mb_strlen($help)>600)reply(['error'=>'Описание обязательно, максимум 600 символов'],422);$x['help']=$help;$x['competencies']=mb_substr(trim((string)($input['competencies']??'')),0,600);$basis=$input['basis']??'';if(!in_array($basis,['professional','personal'],true))reply(['error'=>'Выберите основание экспертности'],422);$x['basis']=$basis;}unset($x);if(!$found)reply(['error'=>'Недостаточно прав'],403);}
 elseif($action==='expert_admin'&&$me['role']==='admin'){$op=$input['operation']??'';$name=trim((string)($input['name']??''));$cat=$input['category']??'';$help=trim((string)($input['help']??''));$uid=(string)($input['user_id']??'');$basis=$input['basis']??'';if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);$record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];if($op==='create'){$record['id']='expert-'.bin2hex(random_bytes(5));$d['experts'][]=$record;}elseif($op==='update'){$found=false;foreach($d['experts'] as &$x)if($x['id']===($input['id']??'')){$x=array_merge($x,$record);$found=true;}unset($x);if(!$found)reply(['error'=>'Эксперт не найден'],404);}else reply(['error'=>'Неизвестная операция'],422);}
 elseif($action==='notice'&&$me['role']==='admin'){$text=trim($input['text']??'');if(!$text)reply(['error'=>'Введите текст'],422);array_unshift($d['notices'],['text'=>mb_substr($text,0,500),'date'=>date('d.m.Y')]);}
-else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);save($d);reply(view($d));}
+else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);
+if($action==='questionnaire_save')$d['questionnaires'][$me['id']]['revision']=bin2hex(random_bytes(12));
+if($action==='questionnaire_reset')$d['questionnaire_config']['draft_generation']=bin2hex(random_bytes(12));
+save($d);reply(view($d));}
 if (pulseMode() && !in_array($path, ['/', '/anketa', '/app'], true)) {
     http_response_code(404);
     exit;
