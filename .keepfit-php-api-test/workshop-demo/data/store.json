@@ -1,0 +1,106 @@
+{
+    "checks": [],
+    "metrics": [],
+    "experts": [],
+    "notices": [],
+    "draw": [],
+    "teams": [],
+    "questionnaires": {
+        "demo": {
+            "submitted_at": "2026-12-10T10:21:03+00:00",
+            "updated_at": "2026-12-10T10:21:03+00:00",
+            "answers": {
+                "name": "Демо KeepFit",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "no",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
+                "movement_intent": "movement-daily",
+                "recovery_intent": "recovery-sleep",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "weight",
+                        "ids": [
+                            "weight-1",
+                            "weight-3"
+                        ],
+                        "primary": "weight-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-1",
+                            "label": "Планировать питание на день."
+                        },
+                        "additional_habits": [
+                            {
+                                "id": "weight-3",
+                                "label": "Добавлять белок, овощи или фрукты в основные приемы пищи."
+                            }
+                        ],
+                        "intensity": 2,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-daily",
+                        "ids": [
+                            "movement-daily-3"
+                        ],
+                        "primary": "movement-daily-3",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-daily-3",
+                            "label": "Выполнять упражнения на рабочем месте."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-sleep",
+                        "ids": [
+                            "recovery-sleep-1",
+                            "recovery-sleep-3"
+                        ],
+                        "primary": "recovery-sleep-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-sleep-1",
+                            "label": "Спать достаточное количество часов."
+                        },
+                        "additional_habits": [
+                            {
+                                "id": "recovery-sleep-3",
+                                "label": "Откладывать гаджеты за 30–60 минут до сна."
+                            }
+                        ],
+                        "intensity": 2,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "953a0ad16e3b8d7776e8cc2e"
+        }
+    },
+    "season": "Питание",
+    "users": [
+        {
+            "id": "demo",
+            "name": "Демо KeepFit",
+            "login": "demo",
+            "role": "member",
+            "password": "$2y$12$rrmMaREq.xCoc1HvPTVnw.6OhBHtRQTo2HDmTxiABC5Foyhoh8HQe",
+            "questionnaire_completed": true
+        }
+    ],
+    "questionnaire_drafts": []
+}
