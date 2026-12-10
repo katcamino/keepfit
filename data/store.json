@@ -439,5 +439,25 @@
         "assignment_finalized": false,
         "draft_generation": "1ff0c0db1e064c6ea5e3cb9e"
     },
-    "questionnaire_drafts": []
+    "questionnaire_drafts": {
+        "f4e887c20993": {
+            "updated_at": "2026-12-10T07:45:39+00:00",
+            "changed_at": 1796888739905,
+            "answers": {
+                "nutrition_flow": "garage",
+                "garage_scenes": true,
+                "goals": [],
+                "details": [],
+                "achievement_categories": [],
+                "nutrition_intent": "healthier",
+                "movement_intent": "movement-training",
+                "recovery_intent": "recovery-stress",
+                "achievement_description": "",
+                "expert_willingness": "no"
+            },
+            "position": "review",
+            "edit": null,
+            "no_experience": true
+        }
+    }
 }

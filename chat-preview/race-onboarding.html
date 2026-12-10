@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="../public/">
+  <title>Будь в форме · Предпросмотр вступления</title>
+  <link rel="stylesheet" href="assets/brand.css">
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    .preview-summary .q-plan-edit, .preview-summary [data-q-habit-edit] { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>window.fetch = () => new Promise(() => {});</script>
+  <script src="assets/app.js"></script>
+  <script>
+    state = { me: { id: 'preview' }, questionnaire: { completed: false } };
+    const previewStart = new URLSearchParams(location.search).get('screen');
+    const previewFlow = {
+      position: qRaceIntro.some(screen => screen.id === previewStart) ? previewStart : 'diagnostics',
+      diagnosticStep: 6,
+      status: '',
+      answers: {
+        nutrition_flow: 'garage',
+        garage_scenes: true,
+        nutrition_intent: 'healthier',
+        movement_intent: 'movement-training',
+        recovery_intent: 'recovery-stress',
+        goals: {},
+        details: {},
+        achievement_categories: []
+      }
+    };
+    qFlow = () => previewFlow;
+    qCacheDraft = () => {};
+    qSaveDraft = () => {};
+    render = () => {
+      if (previewFlow.position === 'experience') {
+        $('#app').innerHTML = `<div class="q-garage-shell">${header()}
+          <main class="q-garage"><section class="q-race-scene">
+            <h1 id="q-title" tabindex="-1">Привычки выбраны</h1>
+            <div class="preview-summary">${qSummary(previewFlow.answers)}</div>
+            <p>Это предпросмотр. Ответы не отправляются.</p>
+            <button type="button" class="btn-primary q-race-next" id="preview-restart">Вернуться к диагностике</button>
+          </section></main></div>`;
+        $('#preview-restart').onclick = () => qNavigate(previewFlow, 'diagnostics');
+        return;
+      }
+      $('#app').innerHTML = questionnairePage();
+      bindQuestionnaire();
+    };
+    render();
+  </script>
+</body>
+</html>

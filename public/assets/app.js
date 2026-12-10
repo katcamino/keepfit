@@ -1111,7 +1111,7 @@ function questionnaireConfirmation() {
     <a href="${questionnaireEditPath}">Изменить ответы</a>`);
 }
 
-function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${u.role!=='admin'&&state.questionnaire.completed&&state.questionnaire.can_edit?questionnaireConfirmation():''}${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${state.checks.some(x=>x.date===d&&x.done)?'done':''}" onclick="go('chat')">${state.checks.some(x=>x.date===d&&x.done)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
+function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${u.role!=='admin'&&state.questionnaire.completed&&state.questionnaire.can_edit?questionnaireConfirmation():''}${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${hasSuccessfulCheck(d)?'done':''}" onclick="go('chat')">${hasSuccessfulCheck(d)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
 if(tab==='chat')return botPage();
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
@@ -1266,7 +1266,15 @@ function qRoute(answers) {
     });
   });
   const diagnosed = garage && answers.garage_scenes === true;
-  if (diagnosed) screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
+  if (diagnosed) {
+    screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
+    if (!state.questionnaire.completed || answers.personal_habits) {
+      qRaceIntro.forEach((screen, index) => screens.push({...screen, index, stage: 2, type: 'race-intro'}));
+      qKeys.forEach((key, index) => screens.push({
+        id: `habits-${key}`, key, stage: index, title: `Привычки · ${qStages[index].toLowerCase()}`, type: 'habits'
+      }));
+    }
+  }
   screens.push({id: 'experience', stage: 3, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
   if (answers.achievement_categories.length) {
     screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
@@ -1291,7 +1299,15 @@ function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
-  if (screen.type === 'review' || screen.type === 'diagnostics') return '';
+  if (['review', 'diagnostics', 'race-intro'].includes(screen.type)) return '';
+  if (screen.type === 'habits') {
+    const habits = a.personal_habits?.[screen.key];
+    const actions = questionnaireActions[screen.key];
+    return Array.isArray(habits) && habits.length >= 1 && habits.length <= 3 &&
+      new Set(habits).size === habits.length &&
+      habits.every(id => actions[id - 1] && actions.indexOf(actions[id - 1]) === id - 1)
+      ? '' : 'Выберите основную привычку и до двух дополнительных.';
+  }
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
   if (screen.type === 'number') {
@@ -1339,7 +1355,9 @@ function qFlow() {
   const saved = route.findIndex(screen => screen.id === (local ? local.position : status.draft_position));
   const fallback = firstMissing < 0 ? route.length - 1 : firstMissing;
   const savedEdit = qKeys.includes(savedSection) && route[saved]?.key === savedSection;
-  flow.position = route[saved < 0 ? fallback : saved].id;
+  const intro = route.findIndex(screen => screen.type === 'race-intro');
+  const resumeIntro = intro >= 0 && !answers.personal_habits && route[saved]?.stage >= 3;
+  flow.position = route[resumeIntro ? intro : saved < 0 ? fallback : saved].id;
   if (savedEdit) flow.edit = savedSection;
   questionnaire = flow;
   if (local) qSaveDraft(flow);
@@ -1359,7 +1377,10 @@ function qSummary(answers) {
       </svg></button>`;
     if (isGarageAnswer) {
       const choice = qGarageChoices[key].find(([id]) => id === answers[`${key}_intent`]);
+      const habits = answers.personal_habits?.[key] || [];
       return `<section class="q-plan-card"><p class="muted small">${qStages[index]}</p><h3>${esc(choice?.[1])}</h3>
+        ${habits.length ? `<ol>${habits.map(id => `<li>${esc(questionnaireActions[key][id - 1])}</li>`).join('')}</ol>
+          <button class="btn-secondary" type="button" data-q-habit-edit="${key}">Изменить привычки</button>` : ''}
         ${editButton}</section>`;
     }
     const goal = answers.goals[key]?.[0];
@@ -1374,6 +1395,13 @@ function qBody(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'review') return qSummary(a);
+  if (screen.type === 'habits') {
+    const selected = a.personal_habits?.[screen.key] || [];
+    const actions = questionnaireActions[screen.key];
+    const options = actions.flatMap((label, index) => actions.indexOf(label) === index ? [[index + 1, label]] : []);
+    return `<fieldset><legend>Основная привычка · идёт в зачёт</legend>${qChoices(options, selected[0])}</fieldset>
+      <fieldset><legend>Дополнительные привычки · для себя</legend>${options.map(([id, label]) => `<label class="goal-option"><input type="checkbox" name="extra" value="${id}" ${selected.slice(1).includes(id) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</fieldset>`;
+  }
   if (screen.type === 'goal') return qChoices(questionnaireGoals[screen.key].map((goal, i) => [i + 1, questionnaireGoalEmoji[screen.key][i] + ' ' + goal]), value);
   if (screen.type === 'experience') {
     const hints = screen.diagnosed ? qDiagnosticFollowups(a) : '';
@@ -1484,9 +1512,72 @@ function bindQDiagnostics(flow) {
     showStep(flow.diagnosticStep + 1);
     if (wasFocused && next.hidden) finish.focus();
   };
-  finish.onclick = () => qNavigate(flow, 'experience');
+  finish.onclick = () => qNavigate(flow, qRoute(flow.answers).find(item => item.type === 'race-intro')?.id || 'experience');
   $('#q-retry').onclick = () => qSaveDraft(flow);
   showStep(flow.diagnosticStep ?? 0);
+}
+
+const qRaceIntro = [
+  {id: 'race-finish', label: 'Подготовка к заезду', title: 'Что ждёт тебя на финише?', action: 'Посмотреть маршрут',
+    line: 'У каждого свой результат, но маршрут к нему начинается здесь. Покажу, как будем двигаться.'},
+  {id: 'race-route', label: 'Маршрут', title: 'Три сезона — один маршрут', subtitle: 'Осваивай привычки постепенно',
+    line: 'Будем настраивать системы по очереди. Так проще освоить новые привычки без перегрузки.'},
+  {id: 'race-pace', label: 'Интенсивность', title: 'У каждого свой темп', subtitle: 'В каждом сезоне можно выбрать от одной до трёх привычек.',
+    line: 'Выбирай нагрузку, с которой сможешь справляться регулярно.'},
+  {id: 'race-chances', label: 'Награды', title: 'Каждый шанс имеет значение',
+    line: 'Чем больше шансов накопишь, тем выше вероятность победы. Всё зависит от твоего участия.'},
+  {id: 'race-setup', label: 'Настройка', title: 'Пора настроить свой болид!', action: 'Настроить свои привычки',
+    line: 'Теперь подберём настройки, которые подходят именно тебе.'}
+];
+
+function qRacePhoto(name) {
+  return `<img class="q-race-photo" src="assets/intro/garage/race-${name}.jpg" width="960" height="540" alt="">`;
+}
+
+function qRaceIntroPage(flow, screen) {
+  const cards = {
+    'race-finish': () => `<div class="q-race-pair">
+      <article>${qRacePhoto('driver')}<h2>Твоя лучшая форма</h2><p>Привычки помогут достичь личных целей и сохранить результат после программы.</p></article>
+      <article>${qRacePhoto('trophy')}<h2>Главный приз</h2><p>Один победитель. До 7 шансов на победу по итогам трёх сезонов.</p></article>
+    </div>`,
+    'race-route': () => `<div class="q-race-seasons">${qKeys.map((_, season) => `<section>
+      <h2>Сезон ${season + 1}</h2><p>21 день</p>
+      ${qKeys.slice(0, season + 1).map((key, index) => `<div class="q-race-season ${key}${index === season ? ' is-new' : ''}">
+        <strong>${qStages[index]}</strong><span>${index === season ? 'Осваиваем' : 'Поддерживаем'}</span>
+      </div>`).join('')}</section>`).join('')}</div>
+      <p>В каждом новом сезоне ты осваиваешь новые привычки и поддерживаешь те, над которыми уже работал.</p>`,
+    'race-pace': () => `<div class="q-race-pair q-race-pace">
+      <details open><summary>Фокус на главном</summary><div class="q-race-gauge" aria-hidden="true"></div>
+        <h2>Одна основная привычка</h2><p>Сосредоточься на одном изменении.</p></details>
+      <details open><summary>Комплексный подход</summary><div class="q-race-gauge is-high" aria-hidden="true"></div>
+        <h2>До трёх привычек</h2><p>Добавь ещё одну или две привычки, если есть желание и ресурс.</p></details>
+      </div><div class="q-race-rule"><p><strong>Основная привычка</strong> идёт в зачёт. Дополнительные привычки — для себя.</p>
+      <p>Количество выбранных привычек не даёт преимущества в розыгрыше.</p></div>`,
+    'race-chances': () => `${qRacePhoto('trophy')}
+      <div class="q-race-tickets" aria-hidden="true">${Array.from({length: 7}, (_, index) => `<span>${index + 1}</span>`).join('')}</div>
+      <h2 class="q-race-center">До 7 шансов на главный приз</h2>
+      <div class="q-race-rule"><h2>Как увеличить свои шансы?</h2><ul>
+        <li>Регулярно выполняй основные привычки.</li><li>Делись опытом в роли эксперта программы.</li>
+        <li>Представь свои достижения по итогам трёх сезонов.</li></ul></div>`,
+    'race-setup': () => `${qRacePhoto('car')}<div class="q-race-center">
+      <h2>Твои цели. Твои привычки. Твой темп.</h2>
+      <p>Выбери конкретные действия, которые станут частью твоей повседневной жизни.</p>
+      <ul class="q-race-categories">${qStages.slice(0, 3).map((label, index) => `<li><span aria-hidden="true">${['◈', '◉', '☾'][index]}</span>${label}</li>`).join('')}</ul></div>`
+  };
+  return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-labelledby="q-title">
+    <section class="q-race-scene">
+      <div class="q-race-top"><button class="btn-secondary" type="button" id="q-race-back">← Назад</button>
+        <span>0${screen.index + 2} / 06 · ${screen.label}</span></div>
+      <h1 id="q-title" tabindex="-1">${screen.title}</h1>
+      ${screen.subtitle ? `<p class="q-race-subtitle">${screen.subtitle}</p>` : ''}
+      ${cards[screen.id]()}
+      <div class="q-race-dialog"><img src="assets/intro/garage/diagnostics-mechanic.png" width="600" height="600" alt="">
+        <div><strong>Механик</strong><p>${screen.line}</p></div></div>
+      <button class="btn-primary q-race-next" type="button" id="q-race-next">${screen.action || 'Далее'} <span aria-hidden="true">→</span></button>
+      <p class="small q-diagnostic-save" role="status" id="q-save-status" ${flow.saveFailed ? '' : 'hidden'}>${esc(flow.status)}</p>
+      <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button>
+    </section>
+  </main></div>`;
 }
 
 function qGaragePage(screen) {
@@ -1625,6 +1716,7 @@ function questionnairePage() {
   const screen = route[screenIndex];
   if (screen.type === 'garage') return qGaragePage(screen);
   if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
+  if (screen.type === 'race-intro') return qRaceIntroPage(flow, screen);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -1635,7 +1727,7 @@ function questionnairePage() {
         ${qStages.map((_, i) => `<span${i < progress ? ' class="q-segment-active"' : ''}></span>`).join('')}</div></div>
     <form id="questionnaire-form" novalidate aria-labelledby="q-title">
       <h1 id="q-title" tabindex="-1">${esc(screen.title)}</h1>
-      <div class="q-body">${qBody(flow, screen)}</div>
+      <div class="q-body${screen.type === 'habits' ? ' q-habit-fields' : ''}">${qBody(flow, screen)}</div>
       <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
       <div class="q-controls"><button class="btn-primary" type="submit">${action}</button>
         ${screen.optional ? '<button class="btn-secondary" type="button" id="q-skip">Пропустить</button>' : ''}
@@ -1647,6 +1739,13 @@ function questionnairePage() {
 function qCollect(flow, screen, form) {
   const fields = new FormData(form);
   const answers = flow.answers;
+  if (screen.type === 'habits') {
+    const main = Number(fields.get('answer'));
+    const extras = fields.getAll('extra').map(Number).filter(id => id !== main);
+    answers.personal_habits ??= {};
+    answers.personal_habits[screen.key] = [main, ...extras];
+    return;
+  }
   const value = String(fields.get('answer') ?? '');
   if (screen.type === 'goal') {
     const goal = Number(value);
@@ -1745,11 +1844,28 @@ function bindQuestionnaire() {
     bindQDiagnostics(flow);
     return;
   }
+  if (screen.type === 'race-intro') {
+    $('#q-race-back').onclick = () => {
+      if (!screen.index) flow.diagnosticStep = 6;
+      qNavigate(flow, qRaceIntro[screen.index - 1]?.id || 'diagnostics');
+    };
+    $('#q-race-next').onclick = () => qNavigate(flow, qRaceIntro[screen.index + 1]?.id || 'habits-nutrition');
+    $('#q-retry').onclick = () => qSaveDraft(flow);
+    return;
+  }
   if (!form) {
     bindQGarage(flow, screen);
     return;
   }
   const error = $('#q-error');
+  const extras = [...form.querySelectorAll('input[name="extra"]')];
+  function updateHabitOptions() {
+    const main = form.querySelector('input[name="answer"]:checked')?.value;
+    extras.forEach(input => { if (input.value === main) input.checked = false; });
+    const atLimit = extras.filter(input => input.checked).length >= 2;
+    extras.forEach(input => { input.disabled = input.value === main || (atLimit && !input.checked); });
+  }
+  if (extras.length) updateHabitOptions();
   function showError(message) {
     flow.error = message;
     error.textContent = message;
@@ -1757,6 +1873,7 @@ function bindQuestionnaire() {
   }
   function collect(event) {
     if (flow.submitting) return;
+    if (extras.length) updateHabitOptions();
     if (screen.id === 'experience' && event.target.checked) {
       form.querySelectorAll('input[name="answer"]').forEach(input => {
         if (input !== event.target && (input.value === 'none' || event.target.value === 'none')) input.checked = false;
@@ -1808,6 +1925,13 @@ function bindQuestionnaire() {
     advance();
   });
   $('#q-retry').onclick = () => qSaveDraft(flow);
+  form.querySelectorAll('[data-q-habit-edit]').forEach(button => {
+    button.onclick = () => {
+      if (flow.submitting) return;
+      flow.edit = button.dataset.qHabitEdit;
+      qNavigate(flow, `habits-${flow.edit}`);
+    };
+  });
   form.querySelectorAll('[data-q-edit]').forEach(button => {
     button.onclick = () => {
       if (flow.submitting) return;
@@ -1886,6 +2010,12 @@ async function exportAnswers(){const keys=['nutrition','movement','recovery'],na
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
 
+function hasSuccessfulCheck(day) {
+  const main = state.habits.find(habit => habit.scored === true);
+  return state.checks.some(check => check.date === day && check.done &&
+    (!main || check.habit === main.id && (!check.season ||
+      check.season === ({Питание: 'nutrition', Движение: 'movement', Восстановление: 'recovery'}[state.season] || 'nutrition'))));
+}
 function localDay(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function botPage(){const day=localDay(),h=state.habits||[],checks=state.checks.filter(x=>x.date===day&&(!x.season||x.season===({Питание:'nutrition',Движение:'movement',Восстановление:'recovery'}[state.season]||'nutrition')));const first=h.find(x=>!checks.some(c=>String(c.habit||h[0].id)===x.id));const current=first||h[0];const completed=h.filter(x=>checks.some(c=>String(c.habit||h[0].id)===x.id)).length;return `<div class="hero"><h1>Чат привычек</h1><p class="muted">${esc(state.season)} · день ${esc(day)} · ${completed} из ${h.length} отмечено</p></div>${card('Бот BGP',`<div class="bot-dialog"><p class="bot-bubble">Привет, ${esc(state.me.name)}! Сегодня отметим привычки марафона «${esc(state.season)}».</p>${h.map(x=>{const c=checks.find(c=>String(c.habit||h[0].id)===x.id);return `<div class="bot-item"><p class="bot-bubble">${esc(x.name)}?</p>${c?`<p class="bot-answer ${c.done?'act-badge-ok':'act-badge-error'}">${c.done?'✓ Выполнено':'Не получилось'}</p>`:''}<div class="bot-actions"><button class="${c?.done===true?'btn-primary':'btn-secondary'}" onclick="botMark('${x.id}',true)">Выполнено</button><button class="btn-secondary ${c?.done===false?'btn-danger':''}" onclick="botMark('${x.id}',false)">Не получилось</button></div></div>`}).join('')}<p class="muted">${first?'Следующая привычка: '+esc(current.name):'Все привычки на сегодня отмечены. Можно изменить любой ответ.'}</p><p>Мой прогресс: <b>${state.me.progress}%</b> · Успешных дней: <b>${state.successful_days}</b></p><button class="btn-secondary" onclick="go('home')">Посмотреть прогресс на главной</button></div>`)}${state.bot_reminder?card('Напоминание',`Сегодня еще есть неотмеченные привычки. Заполни ответы выше.`):''}`}
 async function botMark(habit,done){try{const old=(state.me.achievements||[]).filter(a=>a.unlocked).map(a=>a.days);state=await api('bot_check',{date:localDay(),habit,done});err='';render();const newly=(state.me.achievements||[]).find(a=>a.unlocked&&!old.includes(a.days));if(newly)showAchievement(newly)}catch(e){err=e.message;render()}}

@@ -1199,6 +1199,81 @@
   background: #141a18;
 }
 .q-garage [hidden] { display: none; }
+.q-race-scene {
+  --race-gold: #e7d686;
+  --race-panel: #202125;
+  display: grid;
+  gap: clamp(14px, 2.4vw, 24px);
+  max-width: 930px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 30px);
+  border: 1px solid #343438;
+  border-radius: 20px;
+  background: #131416;
+  animation: q-race-enter .3s ease-out both;
+}
+@keyframes q-race-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.q-race-scene h1, .q-race-scene h2, .q-race-scene p { margin: 0; }
+.q-race-scene h1 { font-size: clamp(24px, 4vw, 38px); text-align: center; }
+.q-race-scene h2 { font-size: clamp(16px, 2.6vw, 22px); }
+.q-race-scene p { color: #d3d2d0; line-height: 1.5; }
+.q-race-top { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+.q-race-top span { color: var(--race-gold); font-size: .79rem; text-transform: uppercase; text-align: right; }
+.q-race-subtitle, .q-race-center { text-align: center; }
+.q-race-pair, .q-race-seasons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.q-race-pair > *, .q-race-rule, .q-race-dialog { background: var(--race-panel); border-radius: 14px; padding: 14px; }
+.q-race-pair h2, .q-race-center p, .q-race-rule p + p { margin-top: 10px; }
+.q-race-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; max-height: 355px; object-fit: cover; border-radius: 12px; }
+.q-race-seasons { grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center; }
+.q-race-seasons::after {
+  content: '';
+  grid-column: 1 / -1;
+  border-top: 2px dashed var(--race-gold);
+  margin: 4px 5% 0;
+}
+.q-race-season { --season-color: #dfd08a; background: #343128; color: var(--season-color); margin-top: 10px; padding: 10px 4px; border-radius: 10px; overflow-wrap: anywhere; }
+.q-race-season.movement { --season-color: #afc0df; background: #303541; }
+.q-race-season.recovery { --season-color: #c1b2dd; background: #373047; }
+.q-race-season.is-new { background: var(--season-color); color: #19191d; }
+.q-race-season span { display: block; font-size: .78rem; }
+.q-race-pace summary { color: var(--race-gold); cursor: pointer; font-weight: 700; }
+.q-race-gauge {
+  --gauge-fill: 33%;
+  --gauge-angle: -48deg;
+  position: relative;
+  width: min(80%, 200px);
+  margin: 16px auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 100% 100% 0 0 / 200% 200% 0 0;
+  background: conic-gradient(from 270deg at 50% 100%, var(--race-gold) 0%, var(--race-gold) var(--gauge-fill), #3d3f43 var(--gauge-fill) 50%, transparent 50%);
+}
+.q-race-gauge.is-high { --gauge-fill: 43%; --gauge-angle: 48deg; }
+.q-race-gauge:not(.is-high) { --gauge-fill: 14%; }
+.q-race-gauge::before { content: ''; position: absolute; inset: 12% 6% 0; border-radius: inherit; background: var(--race-panel); }
+.q-race-gauge::after { content: ''; position: absolute; left: calc(50% - 3px); bottom: 0; width: 6px; height: 75%; border-radius: 4px; background: var(--race-gold); transform-origin: bottom; transform: rotate(var(--gauge-angle)); }
+.q-race-tickets, .q-race-categories { display: flex; gap: clamp(4px, 1.4vw, 13px); padding: 0; list-style: none; }
+.q-race-tickets span { flex: 1; display: grid; place-items: center; min-height: clamp(42px, 9vw, 78px); border-radius: 8px; background: var(--race-gold); color: #232117; font-weight: 700; }
+.q-race-categories { justify-content: space-around; margin: 16px 0 0; font-size: .78rem; }
+.q-race-categories span { display: block; color: var(--race-gold); font-size: 1.5rem; }
+.q-race-dialog { display: flex; align-items: center; gap: 12px; }
+.q-race-dialog strong { color: var(--race-gold); }
+.q-race-dialog img { width: clamp(54px, 12vw, 90px); height: auto; align-self: flex-end; }
+.q-race-scene .q-race-next { background: var(--race-gold); color: #191712; width: 100%; }
+.q-habit-fields fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+.q-habit-fields legend { margin-bottom: 8px; font-weight: 700; }
+.q-habit-fields input:disabled + span { opacity: .55; }
+@media (max-width: 500px) {
+  .q-race-pair:not(.q-race-pace) { grid-template-columns: 1fr; }
+  .q-race-seasons { gap: 5px; }
+  .q-race-season strong { font-size: .72rem; }
+  .q-race-season span { font-size: .63rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .q-race-scene { animation: none; }
+}
 .q-garage-welcome { --garage-photo: url('intro/garage/welcome.jpg'); }
 .q-garage-bay { --garage-photo: url('intro/garage/bay.jpg'); }
 .q-garage-welcome::before, .q-garage-bay::before {
