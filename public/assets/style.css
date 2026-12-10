@@ -1262,9 +1262,6 @@
 .q-race-dialog strong { color: var(--race-gold); }
 .q-race-dialog img { width: clamp(54px, 12vw, 90px); height: auto; align-self: flex-end; }
 .q-race-scene .q-race-next { background: var(--race-gold); color: #191712; width: 100%; }
-.q-habit-fields fieldset { border: 0; margin: 0 0 16px; padding: 0; }
-.q-habit-fields legend { margin-bottom: 8px; font-weight: 700; }
-.q-habit-fields input:disabled + span { opacity: .55; }
 @media (max-width: 500px) {
   .q-race-pair:not(.q-race-pace) { grid-template-columns: 1fr; }
   .q-race-seasons { gap: 5px; }
@@ -1276,6 +1273,132 @@
 }
 .q-garage-welcome { --garage-photo: url('intro/garage/welcome.jpg'); }
 .q-garage-bay { --garage-photo: url('intro/garage/bay.jpg'); }
+
+.q-habit-route {
+  color-scheme: dark;
+  --habit-gold: #e7c686;
+  --habit-panel: #222328;
+  --habit-muted: #c1bdb5;
+  --habit-border: #49494e;
+  color: #f7f3e9;
+  background: #16171a;
+  border-radius: 16px;
+}
+.q-habit-route .muted { color: var(--habit-muted); }
+.q-habit-route h1, .q-habit-route h2, .q-habit-route h3, .q-habit-route p { margin: 0; }
+.q-habit-kicker { color: var(--habit-gold); font-size: .75rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+.q-habit-progress {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 7px;
+}
+.q-habit-progress li { border-top: 3px solid var(--habit-border); padding-top: 6px; font-size: clamp(.72rem, 2.4vw, .9rem); }
+.q-habit-progress :is(.is-done,[aria-current]) { border-color: var(--habit-gold); color: var(--habit-gold); }
+.q-habit-progress [aria-current] { font-weight: 750; }
+.q-habit-hero {
+  min-height: 200px;
+  display: grid;
+  align-content: end;
+  gap: 8px;
+  padding: clamp(14px,4vw,32px);
+  margin-bottom: 14px;
+  border-radius: 13px;
+  background: linear-gradient(90deg,#121215ed,#12121545),linear-gradient(0deg,#121215b0,transparent),var(--habit-photo) center / cover #29272a;
+}
+.q-habit-hero h1, .q-workshop-scene h1 { font-size: clamp(1.7rem,5vw,3rem); line-height: 1.07; }
+.q-habit-goal { display: grid; gap: 4px; padding: 10px 14px; border-left: 3px solid var(--habit-gold); border-radius: 5px; background: #302a22; }
+.q-habit-coach, .q-habit-line { display: flex; align-items: center; gap: 10px; }
+.q-habit-coach { margin: 12px 0 16px; }
+.q-habit-coach img { object-fit: cover; flex: none; border-radius: 50%; background: #343239; }
+.q-habit-line { justify-content: space-between; flex-wrap: wrap; }
+.q-habit-line h2 { font-size: 1.2rem; }
+.q-habit-count, .q-habit-route .q-plan-card small { color: var(--habit-gold); }
+.q-habit-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 10px 0; }
+.q-habit-card { position: relative; border: 1px solid var(--habit-border); border-radius: 11px; background: var(--habit-panel); overflow: hidden; }
+.q-habit-card:hover, .q-habit-card.is-selected { border-color: #b59762; }
+.q-habit-card.is-primary { background: #2c2823; box-shadow: inset 0 0 24px #e7c6861b; }
+.q-habit-pick {
+  display: grid;
+  grid-template-columns: 58px minmax(0,1fr);
+  align-items: center;
+  gap: 9px;
+  min-height: 84px;
+  width: 100%;
+  padding: 7px 42px 7px 7px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+.q-habit-pick:focus-visible { outline-offset: -3px; }
+.q-habit-card-title small { display: block; color: var(--habit-gold); font-weight: 700; }
+.q-habit-card-art { align-self: stretch; min-height: 58px; border-radius: 6px; background-position: var(--habit-art-position) center; background-size: auto 120%; }
+.q-habit-art-nutrition { background-image: url('intro/garage/nutrition-cards.png'); }
+.q-habit-art-movement { background-image: url('intro/garage/movement-cards.png'); }
+.q-habit-art-recovery { background-image: url('intro/garage/recovery-cards.png'); }
+.q-habit-info { position: absolute; inset: 0 0 auto auto; width: 42px; height: 42px; background: transparent; border: 0; color: var(--habit-muted); }
+.q-habit-check { position: absolute; right: 12px; top: 45px; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid #9a9182; border-radius: 50%; line-height: 1; color: var(--habit-gold); }
+.q-habit-card.is-selected .q-habit-check { border-color: var(--habit-gold); }
+.q-habit-promote { margin: 0 7px 7px; }
+.q-habit-modal-close { position: absolute; top: 8px; right: 8px; }
+.q-habit-mode { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--habit-panel); border-radius: 10px; margin: 12px 0; }
+.q-habit-mode p { color: var(--habit-muted); }
+.q-habit-dial { flex: 0 0 90px; width: 90px; color: var(--habit-gold); }
+.q-habit-needle { transform-origin: 50px 48px; transform: rotate(var(--habit-angle)); }
+.q-habit-route .q-plan-card { background: var(--habit-panel); padding: 14px; }
+.q-habit-route .q-plan-card .btn-secondary { margin-top: 6px; }
+.q-habit-route .q-plan-card ul { margin: 8px 0; padding-left: 20px; }
+.q-habit-route .q-controls > [type=submit]:disabled { opacity: .45; cursor: default; }
+.q-workshop { animation: q-workshop-reveal .32s ease both; }
+.q-workshop.is-leaving { animation: q-workshop-reveal .32s ease reverse both; }
+.q-workshop-scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(260px,49vw,430px);
+  padding: clamp(12px,4vw,28px);
+  border-radius: 12px;
+  display: grid;
+  align-content: space-between;
+  gap: 12px;
+  background: linear-gradient(180deg,#121215de,transparent 55%,#121215a8),url('intro/garage/diagnostics-car.jpg') center / cover #17171a;
+}
+.q-workshop-scene > :not(.q-workshop-light,.q-workshop-angle) { position: relative; z-index: 1; }
+.q-workshop-angle { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .55s ease; }
+.q-workshop-mechanic { background: linear-gradient(180deg,#121215bd,transparent 58%,#121215a8),url('intro/garage/bay.jpg') center / cover; }
+.q-workshop-ready { background: linear-gradient(180deg,#121215bd,transparent 58%,#121215a8),url('intro/garage/race-car.jpg') center / cover; }
+.q-workshop-scene[data-phase="0"] .q-workshop-mechanic,
+.q-workshop-scene[data-phase="3"] .q-workshop-ready { opacity: 1; }
+.q-workshop-light { position: absolute; inset: 0; pointer-events: none; }
+.q-workshop-light::after {
+  content: "";
+  position: absolute;
+  left: var(--work-x);
+  top: var(--work-y);
+  width: 38%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle,#f9d38c7a,transparent 70%);
+  transform: translate(-50%,-50%);
+}
+.q-workshop-light.is-active::after { animation: q-workshop-inspect 1.3s ease-out both; }
+.q-workshop-status { justify-self: start; padding: 8px 11px; border-radius: 7px; background: #17171bee; }
+.q-workshop-systems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.q-workshop-systems button[aria-pressed=true] { border-color: var(--habit-gold); color: var(--habit-gold); }
+@keyframes q-workshop-inspect {
+  from { opacity: 0; transform: translate(-62%,-25%) scale(.6); }
+  52% { opacity: 1; }
+  to { opacity: .55; transform: translate(-50%,-50%); }
+}
+@keyframes q-workshop-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 500px) { .q-habit-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .q-workshop, .q-workshop.is-leaving, .q-workshop-light.is-active::after { animation: none; }
+  .q-workshop-angle { transition: none; }
+}
 .q-garage-welcome::before, .q-garage-bay::before {
   content: '';
   position: absolute;

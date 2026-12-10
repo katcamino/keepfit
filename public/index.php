@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require __DIR__ . '/../storage.php';
 require __DIR__ . '/../pulse.php';
+require __DIR__ . '/../habit-route.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (pulseMode()) {
@@ -495,19 +496,15 @@ else{
         }
     }
     if(!is_array($answers['goals']??null))reply(['error'=>'Укажите цели'],422);foreach($catalog as $key=>$max){$vals=$answers['goals'][$key]??null;if(!is_array($vals)||count($vals)!==1||!is_int($vals[0])||$vals[0]<1||$vals[0]>$max)reply(['error'=>'Выберите одну цель для каждого сезона'],422);}$office=$d['questionnaires'][$me['id']]['answers']['office']??$me['office']??'';$name=$me['name'];$expert=$answers['expert_willingness']??'';if(!in_array($expert,['yes','no','depends'],true))reply(['error'=>'Укажите готовность стать экспертом'],422);$ach=$answers['achievement_categories']??[];if(!is_array($ach)||count(array_diff($ach,['nutrition','movement','recovery']))||count($ach)!==count(array_unique($ach)))reply(['error'=>'Некорректные достижения'],422);$description=trim((string)($answers['achievement_description']??''));if(mb_strlen($description)>1000)reply(['error'=>'Описание слишком длинное'],422);if(count($ach)&&!$description)reply(['error'=>'Опишите ваш опыт'],422);$actions=['nutrition'=>['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],'movement'=>['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],'recovery'=>['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']];
-    if($garageScenes && (isset($answers['personal_habits']) || isset($d['questionnaires'][$me['id']]['answers']['personal_habits']))){
-        $personal=$answers['personal_habits']??null;
-        if(!is_array($personal) || count($personal)!==count($actions))reply(['error'=>'Выберите привычки для каждого сезона'],422);
-        foreach($actions as $key=>$labels){
-            $ids=$personal[$key]??null;
-            if(!is_array($ids) || !array_is_list($ids) || count($ids)<1 || count($ids)>3)reply(['error'=>'Выберите от одной до трёх привычек'],422);
-            $options=array_unique($labels);
-            foreach($ids as $id){
-                if(!is_int($id) || !isset($options[$id-1]))reply(['error'=>'Неизвестная привычка'],422);
-            }
-            if(count(array_unique($ids))!==count($ids))reply(['error'=>'Выберите разные привычки'],422);
-            $sceneAnswers['personal_habits'][$key]=$ids;
-            $sceneAnswers['personal_habit_labels'][$key]=array_map(fn($id)=>$options[$id-1],$ids);
+    if ($garageScenes) {
+        try {
+            $sceneAnswers['habit_route'] = validateHabitRoute($answers);
+        } catch (InvalidArgumentException $error) {
+            reply(['error' => $error->getMessage()], 422);
+        }
+        $previous = $d['questionnaires'][$me['id']]['answers'] ?? [];
+        foreach (['personal_habits', 'personal_habit_labels'] as $field) {
+            if (isset($previous[$field])) $sceneAnswers[$field] = $previous[$field];
         }
     }
     $daily=[];foreach(array_keys($catalog) as $key){$idx=$answers['goals'][$key][0]-1;$daily[$key]=$actions[$key][$idx]??'';$v=$answers['details'][$key]??[];if($key==='nutrition'&&$idx===3){$variants=['Попробовать один новый для себя ингредиент','Попробовать одно новое для себя блюдо','Чередовать привычные продукты и блюда','Использовать новое сочетание ингредиентов хотя бы в одном приеме пищи'];$choices=['Пробовать новые, непривычные для меня ингредиенты','Пробовать новые блюда','Чередовать привычные продукты и блюда','Использовать новые сочетания ингредиентов'];$pos=array_search($v[0]??'', $choices,true);if($pos!==false)$daily[$key]=$variants[$pos];}if($key==='recovery'&&$idx===3){$n=($v[2]??'')==='Другое количество минут'?($v[3]??0):(int)($v[2]??0);if(is_numeric($n)&&$n>0&&$n<=1440)$daily[$key]='Проводить '.(int)$n.' минут на воздухе и/или на природе';}if($key==='recovery'&&$idx===4&&in_array($v[2]??'',['5 минут','10 минут','15 минут','20 минут и более'],true))$daily[$key]='Уделять '.$v[2].' одному из выбранных способов расслабления';} $first=$d['questionnaires'][$me['id']]['submitted_at']??date(DATE_ATOM);$d['questionnaires'][$me['id']]=['submitted_at'=>$first,'updated_at'=>date(DATE_ATOM),'answers'=>['name'=>$name,'office'=>$office,'goals'=>$answers['goals'],'starting_levels'=>[],'details'=>$answers['details']??[],'daily_actions'=>$daily,'custom_goals'=>[],'achievement_categories'=>array_values($ach),'achievement_description'=>$description,'expert_willingness'=>$expert]];if($garage){$d['questionnaires'][$me['id']]['answers']['nutrition_flow']='garage';$d['questionnaires'][$me['id']]['answers']['nutrition_intent']=$nutritionIntent;$d['questionnaires'][$me['id']]['answers']+=$sceneAnswers;}unset($d['questionnaire_drafts'][$me['id']]);foreach($d['users'] as &$u)if($u['id']===$me['id']){$u['questionnaire_completed']=true;}unset($u);}}
@@ -524,7 +521,14 @@ elseif($action==='questionnaire_cancel'&&$me['role']==='admin'){
 }
 elseif($action==='questionnaire_move'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Нет редактируемого черновика'],403);$id=(string)($input['id']??'');$target=(int)($input['team_id']??0);if($target<1||$target>count($dist['teams']))reply(['error'=>'Неверная команда'],422);$found=false;foreach($dist['teams'] as &$t){$idx=array_search($id,$t['member_ids'],true);if($idx!==false){array_splice($t['member_ids'],$idx,1);$found=true;}}unset($t);if(!$found)reply(['error'=>'Участник не найден'],404);$dist['teams'][$target-1]['member_ids'][]=$id;sort($dist['teams'][$target-1]['member_ids']);$d['distribution']=$dist;}
 elseif($action==='questionnaire_finalize'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Сначала создайте черновик'],422);if(($dist['source_signature']??'')!==distributionSignature($d))reply(['error'=>'Анкеты изменились. Пересчитайте распределение'],409);$all=array_merge(...array_map(fn($t)=>$t['member_ids'],$dist['teams']));$eligible=distributionMembers($d);sort($all);if($all!==$eligible)reply(['error'=>'Состав не соответствует заполненным анкетам'],422);$names=array_slice(teamNames(),0,count($dist['teams']));$d['teams']=$names;foreach($d['users'] as &$u)if(in_array($u['id'],$eligible,true)){$index=array_search($u['id'],array_column($dist['teams'],'member_ids'));foreach($dist['teams'] as $t)if(in_array($u['id'],$t['member_ids'],true)){$u['team']=$names[$t['team_id']-1];$u['team_assignment_status']='approved';break;}}unset($u);$dist['status']='approved';$dist['approved_at']=date(DATE_ATOM);$dist['reveal_token']=bin2hex(random_bytes(12));$d['distribution']=$dist;$d['questionnaire_config']['assignment_finalized']=true;}
-elseif($action==='questionnaire_answers'&&$me['role']==='admin'){$id=(string)($input['id']??'');reply(['answers'=>$d['questionnaires'][$id]['answers']??null]);}
+elseif ($action === 'questionnaire_answers' && $me['role'] === 'admin') {
+    $id = (string)($input['id'] ?? '');
+    $completed = isset($d['questionnaires'][$id]);
+    reply([
+        'answers' => $d['questionnaires'][$id]['answers'] ?? $d['questionnaire_drafts'][$id]['answers'] ?? null,
+        'completed' => $completed,
+    ]);
+}
 elseif($action==='check'||$action==='bot_check'){$date=(string)($input['date']??date('Y-m-d'));$parsed=DateTimeImmutable::createFromFormat('!Y-m-d',$date);if(!$parsed||$parsed->format('Y-m-d')!==$date||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$season=seasonKey($d);$habits=habits($d,$me['id']);$habit=(string)($input['habit']??($habits[0]['id']??''));if(!in_array($habit,array_column($habits,'id'),true))reply(['error'=>'Привычка не найдена'],422);$done=$input['done']??null;if(!is_bool($done))reply(['error'=>'Выберите результат выполнения'],422);$d['checks']=array_values(array_filter($d['checks'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['season']??$season)===$season&&(string)($x['habit']??($habits[0]['id']??''))===$habit)));$d['checks'][]=['user'=>$me['id'],'date'=>$date,'season'=>$season,'habit'=>$habit,'done'=>$done,'updated_at'=>date(DATE_ATOM)];}
 elseif($action==='metric'){$type=$input['type']??'';$value=(float)($input['value']??0);if(!in_array($type,['steps','weight'],true)||($type==='steps'&&($value<0||$value>100000||floor($value)!=$value))||($type==='weight'&&($value<25||$value>350)))reply(['error'=>'Проверьте значение'],422);$date=(string)($input['date']??date('Y-m-d'));if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$image=(string)($input['image']??'');$photo='';if($image!==''){if(strlen($image)>5500000||!preg_match('~^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$~',$image,$m))reply(['error'=>'Изображение слишком большое или неверный формат'],422);$bytes=base64_decode($m[2],true);if($bytes===false||strlen($bytes)>4000000||!in_array((new finfo(FILEINFO_MIME_TYPE))->buffer($bytes),['image/jpeg','image/png','image/webp'],true))reply(['error'=>'Некорректное изображение'],422);$dir=DATA_DIR.'/uploads';if(!is_dir($dir))mkdir($dir,0700,true);$ext=['jpeg'=>'jpg','png'=>'png','webp'=>'webp'][$m[1]];$photo=bin2hex(random_bytes(16)).'.'.$ext;if(file_put_contents($dir.'/'.$photo,$bytes)===false)reply(['error'=>'Ошибка сохранения фото'],500);}$d['metrics']=array_values(array_filter($d['metrics'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['type']??'')===$type)));$d['metrics'][]=['user'=>$me['id'],'type'=>$type,'value'=>$value,'date'=>$date,'photo'=>$photo,'at'=>date(DATE_ATOM)];}
 elseif($action==='user_create'&&$me['role']==='admin'){$login=trim($input['login']??'');$pass=$input['password']??'';if(!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/',$login)||strlen($pass)<8||count(array_filter($d['users'],fn($x)=>$x['login']===$login)))reply(['error'=>'Логин должен быть уникальным (от 3 символов), пароль от 8 символов'],422);$d['users'][]=['id'=>bin2hex(random_bytes(6)),'login'=>$login,'password'=>password_hash($pass,PASSWORD_DEFAULT),'name'=>trim($input['name']??$login),'role'=>'member','team'=>'','goal'=>trim($input['goal']??'Пить 8 стаканов воды'),'chances'=>0];}
@@ -545,4 +549,6 @@ if (pulseMode() && !in_array($path, ['/', '/anketa', '/app'], true)) {
     exit;
 }
 header('Content-Type: text/html; charset=utf-8');
-readfile(__DIR__ . '/app.html');
+$shell = file_get_contents(__DIR__ . '/app.html');
+$catalog = json_encode(habitRouteCatalog(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+echo str_replace('<!-- habit-route-catalog -->', '<script id="habit-route-catalog" type="application/json">' . $catalog . '</script>', $shell);

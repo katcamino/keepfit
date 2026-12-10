@@ -3,6 +3,7 @@
 !public/**
 !storage.php
 !pulse.php
+!habit-route.php
 !Docker/
 !Docker/keepfit/
 !Docker/keepfit/Dockerfile

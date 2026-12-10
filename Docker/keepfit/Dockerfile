@@ -7,7 +7,7 @@ RUN docker-php-ext-install pdo_mysql \
 
 WORKDIR /var/www/keepfit
 COPY --chown=root:root public/ public/
-COPY storage.php pulse.php ./
+COPY storage.php pulse.php habit-route.php ./
 COPY Docker/keepfit/import.php Docker/keepfit/import.php
 COPY Docker/keepfit/apache.conf /etc/apache2/sites-available/000-default.conf
 COPY Docker/keepfit/php.ini /usr/local/etc/php/conf.d/keepfit.ini

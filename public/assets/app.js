@@ -132,6 +132,7 @@ function showModal(title, body, closeLabel = 'Закрыть', extraClass = '') 
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), {once: true});
   dialog.showModal();
+  return dialog;
 }
 
 matchMedia('(max-width: 860px)').addEventListener('change', event => {
@@ -470,7 +471,7 @@ function renderProductIntro(courtImages, entering = false) {
   scrollTo({top: 0, left: 0, behavior: 'instant'});
   return next;
 }
-function render() {
+function render({skipTeamReveal = false} = {}) {
   teamCleanup?.();
   teamCleanup = undefined;
   if (!state && pulseMode) {
@@ -531,7 +532,7 @@ function render() {
     return;
   }
   if (isQuestionnairePath && questionnaire.completed) history.replaceState(null, '', dashboardPath);
-  if (state.distribution?.revision && (tab === 'pit-stop' || (tab === 'home' && !state.distribution.reveal_seen))) {
+  if (!skipTeamReveal && state.distribution?.revision && (tab === 'pit-stop' || (tab === 'home' && !state.distribution.reveal_seen))) {
     renderPitStop();
     return;
   }
@@ -1268,20 +1269,19 @@ function qRoute(answers) {
   const diagnosed = garage && answers.garage_scenes === true;
   if (diagnosed) {
     screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
-    if (!state.questionnaire.completed || answers.personal_habits) {
-      qRaceIntro.forEach((screen, index) => screens.push({...screen, index, stage: 2, type: 'race-intro'}));
-      qKeys.forEach((key, index) => screens.push({
-        id: `habits-${key}`, key, stage: index, title: `Привычки · ${qStages[index].toLowerCase()}`, type: 'habits'
-      }));
-    }
   }
   screens.push({id: 'experience', stage: 3, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
   if (answers.achievement_categories.length) {
     screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
   }
-  screens.push(
-    {id: 'expert', stage: 3, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
-  );
+  screens.push({id: 'expert', stage: 3, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert});
+  if (diagnosed) {
+    qRaceIntro.forEach((screen, index) => screens.push({...screen, index, stage: 2, type: 'race-intro'}));
+    qKeys.forEach((key, stage) => {
+      screens.push({id: `habits-${key}`, key, stage, type: 'habits'});
+      if (key === 'nutrition') screens.push({id: 'habits-pit', stage, type: 'habit-pit'});
+    });
+  }
   screens.push({id: 'review', stage: 4, title: 'Ваши цели и ежедневные действия', type: 'review'});
   return screens;
 }
@@ -1299,15 +1299,8 @@ function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
-  if (['review', 'diagnostics', 'race-intro'].includes(screen.type)) return '';
-  if (screen.type === 'habits') {
-    const habits = a.personal_habits?.[screen.key];
-    const actions = questionnaireActions[screen.key];
-    return Array.isArray(habits) && habits.length >= 1 && habits.length <= 3 &&
-      new Set(habits).size === habits.length &&
-      habits.every(id => actions[id - 1] && actions.indexOf(actions[id - 1]) === id - 1)
-      ? '' : 'Выберите основную привычку и до двух дополнительных.';
-  }
+  if (['review', 'diagnostics', 'race-intro', 'habit-pit'].includes(screen.type)) return '';
+  if (screen.type === 'habits') return qHabitError(a, screen.key);
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
   if (screen.type === 'number') {
@@ -1355,9 +1348,8 @@ function qFlow() {
   const saved = route.findIndex(screen => screen.id === (local ? local.position : status.draft_position));
   const fallback = firstMissing < 0 ? route.length - 1 : firstMissing;
   const savedEdit = qKeys.includes(savedSection) && route[saved]?.key === savedSection;
-  const intro = route.findIndex(screen => screen.type === 'race-intro');
-  const resumeIntro = intro >= 0 && !answers.personal_habits && route[saved]?.stage >= 3;
-  flow.position = route[resumeIntro ? intro : saved < 0 ? fallback : saved].id;
+  const missingBeforeReview = route[saved]?.id === 'review' && firstMissing >= 0;
+  flow.position = route[saved < 0 || missingBeforeReview ? fallback : saved].id;
   if (savedEdit) flow.edit = savedSection;
   questionnaire = flow;
   if (local) qSaveDraft(flow);
@@ -1395,13 +1387,6 @@ function qBody(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'review') return qSummary(a);
-  if (screen.type === 'habits') {
-    const selected = a.personal_habits?.[screen.key] || [];
-    const actions = questionnaireActions[screen.key];
-    const options = actions.flatMap((label, index) => actions.indexOf(label) === index ? [[index + 1, label]] : []);
-    return `<fieldset><legend>Основная привычка · идёт в зачёт</legend>${qChoices(options, selected[0])}</fieldset>
-      <fieldset><legend>Дополнительные привычки · для себя</legend>${options.map(([id, label]) => `<label class="goal-option"><input type="checkbox" name="extra" value="${id}" ${selected.slice(1).includes(id) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</fieldset>`;
-  }
   if (screen.type === 'goal') return qChoices(questionnaireGoals[screen.key].map((goal, i) => [i + 1, questionnaireGoalEmoji[screen.key][i] + ' ' + goal]), value);
   if (screen.type === 'experience') {
     const hints = screen.diagnosed ? qDiagnosticFollowups(a) : '';
@@ -1512,7 +1497,7 @@ function bindQDiagnostics(flow) {
     showStep(flow.diagnosticStep + 1);
     if (wasFocused && next.hidden) finish.focus();
   };
-  finish.onclick = () => qNavigate(flow, qRoute(flow.answers).find(item => item.type === 'race-intro')?.id || 'experience');
+  finish.onclick = () => qNavigate(flow, 'experience');
   $('#q-retry').onclick = () => qSaveDraft(flow);
   showStep(flow.diagnosticStep ?? 0);
 }
@@ -1580,7 +1565,7 @@ function qRaceIntroPage(flow, screen) {
   </main></div>`;
 }
 
-function qGaragePage(screen) {
+function qGaragePage(screen, flow) {
   if (screen.key !== 'nutrition') {
     return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-labelledby="q-title">
       <section class="q-garage-scene q-garage-comic">
@@ -1614,12 +1599,13 @@ function qGaragePage(screen) {
       </div>
     </section>
     <section class="q-garage-scene q-garage-comic" data-garage-scene="choices" hidden>
+      ${flow.edit ? '<button class="btn-secondary q-garage-back" type="button" id="q-garage-back">← К маршруту</button>' : ''}
       <h1 tabindex="-1">Выберите наиболее близкий вам вариант</h1>
       ${qGarageCards(screen)}
       <p class="q-garage-hint" role="status">Нажмите на иллюстрацию</p>
     </section>
     <section class="q-garage-scene q-garage-bay" data-garage-scene="reaction" hidden>
-      <div class="q-garage-dialog" tabindex="-1"><b>Механик</b><p id="q-garage-reaction"></p><p>Теперь перейдём к движению.</p></div>
+      <div class="q-garage-dialog" tabindex="-1"><b>Механик</b><p id="q-garage-reaction"></p><p>${flow.edit ? 'Теперь обновим настройки питания.' : 'Теперь перейдём к движению.'}</p></div>
     </section>
   </main></div>`;
 }
@@ -1654,6 +1640,11 @@ function bindQGarage(flow, screen) {
     };
     $('#q-garage-fuel').onclick = startFuelCheck;
     $('#q-garage-choices').onclick = () => showScene('choices');
+    const back = $('#q-garage-back');
+    if (back) back.onclick = () => {
+      flow.edit = null;
+      qNavigate(flow, 'review');
+    };
     if (selected) {
       updateCards();
       showScene('choices');
@@ -1679,11 +1670,16 @@ function bindQGarage(flow, screen) {
         updateCards();
         return;
       }
+      const changed = flow.answers[answerKey] !== id;
+      if (changed && qHabitSelection(flow.answers, screen.key).ids.length &&
+          !confirm('При смене цели выбранные привычки этого сезона будут сброшены. Изменить цель?')) return;
+      if (changed && flow.answers.habit_route) delete flow.answers.habit_route[screen.key];
       confirmed = true;
       flow.answers[answerKey] = id;
       flow.diagnosticStep = 0;
-      const next = flow.edit ? 'review' : route[index + 1].id;
-      flow.edit = null;
+      const habitEdit = changed && flow.edit && flow.answers.garage_scenes === true;
+      const next = habitEdit ? `habits-${screen.key}` : flow.edit ? 'review' : route[index + 1].id;
+      if (!habitEdit) flow.edit = null;
       if (!nutrition) {
         delete flow.answers.goals[screen.key];
         delete flow.answers.details[screen.key];
@@ -1714,9 +1710,11 @@ function questionnairePage() {
   const route = qRoute(flow.answers);
   const screenIndex = route.findIndex(item => item.id === flow.position);
   const screen = route[screenIndex];
-  if (screen.type === 'garage') return qGaragePage(screen);
+  if (screen.type === 'garage') return qGaragePage(screen, flow);
   if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
   if (screen.type === 'race-intro') return qRaceIntroPage(flow, screen);
+  if (screen.type === 'habits' || screen.type === 'habit-pit' ||
+      (screen.type === 'review' && route.some(item => item.type === 'habits'))) return qHabitPage(flow, screen);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -1727,7 +1725,7 @@ function questionnairePage() {
         ${qStages.map((_, i) => `<span${i < progress ? ' class="q-segment-active"' : ''}></span>`).join('')}</div></div>
     <form id="questionnaire-form" novalidate aria-labelledby="q-title">
       <h1 id="q-title" tabindex="-1">${esc(screen.title)}</h1>
-      <div class="q-body${screen.type === 'habits' ? ' q-habit-fields' : ''}">${qBody(flow, screen)}</div>
+      <div class="q-body">${qBody(flow, screen)}</div>
       <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
       <div class="q-controls"><button class="btn-primary" type="submit">${action}</button>
         ${screen.optional ? '<button class="btn-secondary" type="button" id="q-skip">Пропустить</button>' : ''}
@@ -1737,15 +1735,9 @@ function questionnairePage() {
 }
 
 function qCollect(flow, screen, form) {
+  if (screen.type === 'habits') return;
   const fields = new FormData(form);
   const answers = flow.answers;
-  if (screen.type === 'habits') {
-    const main = Number(fields.get('answer'));
-    const extras = fields.getAll('extra').map(Number).filter(id => id !== main);
-    answers.personal_habits ??= {};
-    answers.personal_habits[screen.key] = [main, ...extras];
-    return;
-  }
   const value = String(fields.get('answer') ?? '');
   if (screen.type === 'goal') {
     const goal = Number(value);
@@ -1846,8 +1838,7 @@ function bindQuestionnaire() {
   }
   if (screen.type === 'race-intro') {
     $('#q-race-back').onclick = () => {
-      if (!screen.index) flow.diagnosticStep = 6;
-      qNavigate(flow, qRaceIntro[screen.index - 1]?.id || 'diagnostics');
+      qNavigate(flow, qRaceIntro[screen.index - 1]?.id || 'expert');
     };
     $('#q-race-next').onclick = () => qNavigate(flow, qRaceIntro[screen.index + 1]?.id || 'habits-nutrition');
     $('#q-retry').onclick = () => qSaveDraft(flow);
@@ -1858,14 +1849,6 @@ function bindQuestionnaire() {
     return;
   }
   const error = $('#q-error');
-  const extras = [...form.querySelectorAll('input[name="extra"]')];
-  function updateHabitOptions() {
-    const main = form.querySelector('input[name="answer"]:checked')?.value;
-    extras.forEach(input => { if (input.value === main) input.checked = false; });
-    const atLimit = extras.filter(input => input.checked).length >= 2;
-    extras.forEach(input => { input.disabled = input.value === main || (atLimit && !input.checked); });
-  }
-  if (extras.length) updateHabitOptions();
   function showError(message) {
     flow.error = message;
     error.textContent = message;
@@ -1873,7 +1856,6 @@ function bindQuestionnaire() {
   }
   function collect(event) {
     if (flow.submitting) return;
-    if (extras.length) updateHabitOptions();
     if (screen.id === 'experience' && event.target.checked) {
       form.querySelectorAll('input[name="answer"]').forEach(input => {
         if (input !== event.target && (input.value === 'none' || event.target.value === 'none')) input.checked = false;
@@ -1892,23 +1874,26 @@ function bindQuestionnaire() {
   function advance() {
     const route = qRoute(flow.answers);
     const next = route[route.findIndex(item => item.id === screen.id) + 1];
-    if (flow.edit && next.stage !== screen.stage) {
+    if (flow.edit && (screen.type === 'habits' || next.stage !== screen.stage)) {
       flow.edit = null;
       qNavigate(flow, 'review');
       return;
     }
     qNavigate(flow, next.id);
   }
-  form.addEventListener('change', collect);
-  form.addEventListener('input', event => {
-    if (event.target.matches('textarea, input:not([type="radio"], [type="checkbox"])')) collect(event);
-  });
+  if (screen.type === 'habits') bindQHabitChoices(flow, screen, form, showError);
+  else {
+    form.addEventListener('change', collect);
+    form.addEventListener('input', event => {
+      if (event.target.matches('textarea, input:not([type="radio"], [type="checkbox"])')) collect(event);
+    });
+  }
   $('#q-back')?.addEventListener('click', () => {
     if (flow.submitting) return;
     qCollect(flow, screen, form);
     const route = qRoute(flow.answers);
     const previous = route[route.findIndex(item => item.id === screen.id) - 1];
-    if (flow.edit && previous?.stage !== screen.stage) {
+    if (flow.edit && (screen.type === 'habits' || previous?.stage !== screen.stage)) {
       const missing = route.find(item => item.key === flow.edit && qError(flow, item));
       if (missing) {
         qNavigate(flow, missing.id);
@@ -1975,10 +1960,17 @@ function bindQuestionnaire() {
       } catch {}
       questionnaire = null;
       err = '';
-      history.replaceState(null, '', dashboardPath);
-      tab = 'home';
-      render();
-      scrollTo(0, 0);
+      const showHome = () => {
+        history.replaceState(null, '', dashboardPath);
+        tab = 'home';
+        render({skipTeamReveal: Boolean(flow.answers.habit_route)});
+        scrollTo(0, 0);
+        if (flow.answers.habit_route && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          $('#app').firstElementChild?.animate([{opacity: 0}, {opacity: 1}], {duration: 320});
+        }
+      };
+      if (flow.answers.habit_route) playHabitWorkshop(flow.answers, showHome);
+      else showHome();
     } catch (error) {
       flow.submitting = false;
       buttons.forEach(button => { button.disabled = false; });
@@ -1997,7 +1989,7 @@ function showErrorOnScreen(flow, message) {
 }
 
 
-function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${x.completed?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
+function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${(x.completed||x.draft)?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
 function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],
@@ -2005,8 +1997,74 @@ function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],us
   ['Без анкеты','○',users.length-filled],
   ['Команды','▥',d.status==='draft'||d.status==='approved'?d.teams.length:bgpTeamCount],
 ].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}<h3>Проверка качества</h3><div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
-async function showAnswers(id){try{const r=await api('questionnaire_answers',{id});if(!r.answers)return alert('Анкета отсутствует');showModal('Ответы участника', `<pre class="answers">${esc(JSON.stringify(r.answers,null,2))}</pre>`)}catch(e){alert(e.message)}}
-async function exportAnswers(){const keys=['nutrition','movement','recovery'],names=['Питание','Движение','Восстановление'],levels={never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'},expert={yes:'Да',no:'Нет',depends:'Зависит от условий'};const rows=[['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом']];for(const x of state.questionnaire_statuses.filter(x=>x.completed&&x.id!=='admin')){const r=await api('questionnaire_answers',{id:x.id}),a=r.answers||{};keys.forEach((k,i)=>{const id=a.goals?.[k]?.[0],goals=questionnaireGoals[k]||[];rows.push([x.id,a.name||'',names[i],qGarageChoices[k].find(([key])=>key===a[`${k}_intent`])?.[1]||goals[id-1]||String(id||''),levels[a.starting_levels?.[k]]||'',(a.achievement_categories||[]).map(v=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[v]||v)).join(', '),a.achievement_description||'',expert[a.expert_willingness]||''])})}const csv='\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\r\n');const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));link.download='bgp_ankety.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
+
+function qReportRows(answers) {
+  return qKeys.map((season, index) => {
+    const goalId = answers.goals?.[season]?.[0];
+    const route = answers.habit_route?.[season];
+    const legacy = answers.personal_habit_labels?.[season] || [];
+    const labels = route ? qHabitLabels(answers, season) : [];
+    const valid = route && !qHabitError(answers, season);
+    const customRole = labels.find(habit => habit.id === 'custom');
+    return {
+      season: qStages[index],
+      goal: qHabitGoal(answers, season) || questionnaireGoals[season]?.[goalId - 1] || String(goalId || ''),
+      primary: route?.primary_habit?.label || labels.find(habit => habit.main)?.label || legacy[0] || '',
+      additional: (route ? (route.additional_habits || labels.filter(habit => !habit.main && habit.id !== 'no-tracker')).map(habit => habit.label) : legacy.slice(1)).join(' · '),
+      custom: customRole ? route.custom : '',
+      customRole: customRole ? (customRole.main ? 'Основная' : 'Дополнительная') : '',
+      intensity: valid && !route.goal.endsWith('satisfied') ? qHabitModes[route.ids.length][0] : '',
+      tracker: valid ? (route.ids.includes('no-tracker') ? 'Нет' : 'Да') : '',
+      level: answers.starting_levels?.[season],
+    };
+  });
+}
+async function showAnswers(id) {
+  try {
+    const result = await api('questionnaire_answers', {id});
+    if (!result.answers) return alert('Анкета отсутствует');
+    const rows = qReportRows(result.answers);
+    const fields = [['Цель','goal'],['Основная привычка','primary'],['Дополнительные привычки','additional'],
+      ['Собственная привычка','custom'],['Роль собственной привычки','customRole'],['Интенсивность','intensity'],
+      ['Использование трекера','tracker']];
+    const sections = rows.map(row => '<section class="item"><h3>' + esc(row.season) + '</h3><dl>' +
+      fields.filter(([,key]) => row[key]).map(([label,key]) => '<dt><strong>' + label + '</strong></dt><dd>' + esc(row[key]) + '</dd>').join('') +
+      '</dl></section>').join('');
+    showModal('Ответы участника', '<p>Статус заполнения · ' + (result.completed ? 'Завершено' : 'В процессе') + '</p>' + sections +
+      '<details><summary>Все ответы анкеты</summary><pre class="answers">' + esc(JSON.stringify(result.answers,null,2)) + '</pre></details>');
+  } catch (error) {
+    alert(error.message);
+  }
+}
+async function exportAnswers() {
+  const levels = {never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'};
+  const expert = {yes:'Да',no:'Нет',depends:'Зависит от условий'};
+  const rows = [['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом',
+    'Статус заполнения','Основная привычка','Дополнительные привычки','Собственная привычка','Роль собственной привычки','Режим участия','Использование трекера']];
+  try {
+    for (const user of state.questionnaire_statuses.filter(item => item.completed && item.id !== 'admin')) {
+      const {answers = {}} = await api('questionnaire_answers',{id:user.id});
+      const achievements = (answers.achievement_categories || []).map(key => qStages[qKeys.indexOf(key)] || key).join(', ');
+      for (const row of qReportRows(answers)) {
+        rows.push([user.id,answers.name || '',row.season,row.goal,levels[row.level] || '',achievements,
+          answers.achievement_description || '',expert[answers.expert_willingness] || '','Завершено',
+          row.primary,row.additional,row.custom,row.customRole,row.intensity,row.tracker]);
+      }
+    }
+    const csv = '\ufeff' + rows.map(row => row.map(value => {
+      const cell = String(value);
+      const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(cell) ? "'" + cell : cell;
+      return '"' + safe.replace(/"/g,'""') + '"';
+    }).join(';')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.download = 'bgp_ankety.csv';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  } catch (error) {
+    alert(error.message);
+  }
+}
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
 
