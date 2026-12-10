@@ -15,7 +15,7 @@ let bgpTeamCount = 2;
 let ratingView = 'teams';
 let showParticipantQuestionnaireStatus = true;
 let participantQuestionnaireFilter = '';
-let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['chat','rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['chat','◉','Чат'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
+let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
@@ -516,7 +516,7 @@ function render({skipTeamReveal = false} = {}) {
     renderWelcomeBanners(needsQuestionnaire ? questionnairePath : dashboardPath);
     return;
   }
-  if (bgpSectionsLocked() && ['chat', 'rating', 'team', 'team-chat', 'experts'].includes(tab)) tab = 'home';
+  if (bgpSectionsLocked() && ['rating', 'team', 'team-chat', 'experts'].includes(tab)) tab = 'home';
   const questionnaireParams = new URLSearchParams(location.search);
   const isQuestionnairePath = location.pathname === questionnairePath;
   const editing = isQuestionnairePath && questionnaireParams.get('edit') === '1';
@@ -553,6 +553,7 @@ function render({skipTeamReveal = false} = {}) {
 }
 
 function openDashboard(data) {
+  habitWeek = null;
   state = data;
   ratingView = 'teams';
   tab = data.distribution?.revision && data.distribution.reveal_seen ? 'team' : 'home';
@@ -1112,8 +1113,7 @@ function questionnaireConfirmation() {
     <a href="${questionnaireEditPath}">Изменить ответы</a>`);
 }
 
-function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;let monday=new Date();monday.setDate(monday.getDate()-(monday.getDay()+6)%7);let dates=Array.from({length:7},(_,i)=>{let d=new Date(monday);d.setDate(monday.getDate()+i);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${u.role!=='admin'&&state.questionnaire.completed&&state.questionnaire.can_edit?questionnaireConfirmation():''}${card('Мой день',`<p class="muted">${state.habits.map(h=>`${esc(h.name)}: ${state.checks.find(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?.done===true?'Выполнено':state.checks.some(x=>x.date===localDay()&&String(x.habit||state.habits[0].id)===h.id)?'Не получилось':'Не отмечено'}`).join(' · ')}</p><button class="btn-secondary" onclick="go('chat')">Отметить в чате</button>`)}${card('Моя неделя',`<div class="days">${dates.map(d=>`<div style="text-align:center"><button class="day ${hasSuccessfulCheck(d)?'done':''}" onclick="go('chat')">${hasSuccessfulCheck(d)?'✓':'·'}</button><div class="small muted">${new Date(d+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</div></div>`).join('')}</div>`)}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
-if(tab==='chat')return botPage();
+function page(){let u=state.me,p=u.progress,days=state.successful_days||0;if(tab==='home'){if(u.role!=='admin'&&state.questionnaire.completed&&!u.team)return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Спасибо! Мы изучаем цели участников и скоро распределим всех по командам. Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;return `<div class="hero"><div class="muted">Привет, ${esc(u.name)}!</div><h1>Мой прогресс</h1><div class="muted">Моя цель – ${esc(u.goal)}</div></div>${u.role!=='admin'&&state.questionnaire.completed&&state.questionnaire.can_edit?questionnaireConfirmation():''}${homeWeekCard()}<div class="cards">${statCard('Личный прогресс','↗',`<div class="stat-value">${p}%</div><div class="bar"><i style="width:${p}%"></i></div><div class="muted small">${days} успешных дней из 21</div>`)}${statCard('Команда','♧',`<div class="stat-value">${state.teams.find(t=>t.name===u.team)?.progress??0}%</div><div class="muted small">${esc(state.team_display_name || u.team || 'Не назначена')}</div>`)}</div>${card('Ачивки',`<div class="ach">${u.achievements.slice(0,3).map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней</div>`).join('')}</div><p><button class="btn-secondary" onclick="go('achievements')">Все достижения</button></p>`)}${card('Мои показатели',`<div class="cards metric-grid">${metricForm('steps','Шаги','Количество шагов')}${metricForm('weight','Вес','Вес, кг')}</div><p class="muted small">Показатели сохраняются в базе. История доступна ниже.</p>${state.metrics.slice(-6).reverse().map(x=>`<div class="item">${x.type==='steps'?'Шаги':'Вес'}: <b>${x.value}</b> <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}${card('Главный приз',`<div class="stat-value">${u.chances} из 7</div><p class="muted">Мои шансы на розыгрыш</p><button class="btn-secondary" onclick="go('draw')">Посмотреть шансы</button>`)}`}
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
 if(tab==='team-chat'&&u.team)return teamChatPage();
@@ -1849,6 +1849,8 @@ function bindQuestionnaire() {
     return;
   }
   const error = $('#q-error');
+  const hasHabitFilm = screen.type === 'review' && Boolean(flow.answers.habit_route);
+  if (hasHabitFilm) preloadHabitPitStop();
   function showError(message) {
     flow.error = message;
     error.textContent = message;
@@ -1950,6 +1952,7 @@ function bindQuestionnaire() {
     const buttons = [...form.querySelectorAll('button'), $('#q-back')].filter(Boolean);
     buttons.forEach(button => { button.disabled = true; });
     qSaveStatus(flow, 'Отправляем анкету…');
+    const audioReady = hasHabitFilm ? prepareHabitPitAudio() : null;
     try {
       await flow.pending;
       state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation});
@@ -1958,26 +1961,27 @@ function bindQuestionnaire() {
         const local = JSON.parse(localStorage.getItem(key));
         if (local?.generation === flow.generation) localStorage.removeItem(key);
       } catch {}
-      questionnaire = null;
-      err = '';
-      const showHome = () => {
-        history.replaceState(null, '', dashboardPath);
-        tab = 'home';
-        render({skipTeamReveal: Boolean(flow.answers.habit_route)});
-        scrollTo(0, 0);
-        if (flow.answers.habit_route && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          $('#app').firstElementChild?.animate([{opacity: 0}, {opacity: 1}], {duration: 320});
-        }
-      };
-      if (flow.answers.habit_route) playHabitWorkshop(flow.answers, showHome);
-      else showHome();
     } catch (error) {
       flow.submitting = false;
       buttons.forEach(button => { button.disabled = false; });
       qSaveStatus(flow, '');
       if (flow.unsynced) qSaveDraft(flow);
       showError(error.message);
+      return;
     }
+    questionnaire = null;
+    err = '';
+    const showHome = () => {
+      history.replaceState(null, '', dashboardPath);
+      tab = 'home';
+      render({skipTeamReveal: hasHabitFilm});
+      scrollTo(0, 0);
+      if (hasHabitFilm && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        $('#app').firstElementChild?.animate([{opacity: 0}, {opacity: 1}], {duration: 320});
+      }
+    };
+    if (hasHabitFilm) playHabitWorkshop(audioReady, showHome);
+    else showHome();
   };
 }
 
@@ -2068,15 +2072,77 @@ async function exportAnswers() {
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
 
-function hasSuccessfulCheck(day) {
-  const main = state.habits.find(habit => habit.scored === true);
-  return state.checks.some(check => check.date === day && check.done &&
-    (!main || check.habit === main.id && (!check.season ||
-      check.season === ({Питание: 'nutrition', Движение: 'movement', Восстановление: 'recovery'}[state.season] || 'nutrition'))));
+let habitWeek = null;
+let savingHabit = false;
+
+function localDay(date = new Date()) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
-function localDay(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
-function botPage(){const day=localDay(),h=state.habits||[],checks=state.checks.filter(x=>x.date===day&&(!x.season||x.season===({Питание:'nutrition',Движение:'movement',Восстановление:'recovery'}[state.season]||'nutrition')));const first=h.find(x=>!checks.some(c=>String(c.habit||h[0].id)===x.id));const current=first||h[0];const completed=h.filter(x=>checks.some(c=>String(c.habit||h[0].id)===x.id)).length;return `<div class="hero"><h1>Чат привычек</h1><p class="muted">${esc(state.season)} · день ${esc(day)} · ${completed} из ${h.length} отмечено</p></div>${card('Бот BGP',`<div class="bot-dialog"><p class="bot-bubble">Привет, ${esc(state.me.name)}! Сегодня отметим привычки марафона «${esc(state.season)}».</p>${h.map(x=>{const c=checks.find(c=>String(c.habit||h[0].id)===x.id);return `<div class="bot-item"><p class="bot-bubble">${esc(x.name)}?</p>${c?`<p class="bot-answer ${c.done?'act-badge-ok':'act-badge-error'}">${c.done?'✓ Выполнено':'Не получилось'}</p>`:''}<div class="bot-actions"><button class="${c?.done===true?'btn-primary':'btn-secondary'}" onclick="botMark('${x.id}',true)">Выполнено</button><button class="btn-secondary ${c?.done===false?'btn-danger':''}" onclick="botMark('${x.id}',false)">Не получилось</button></div></div>`}).join('')}<p class="muted">${first?'Следующая привычка: '+esc(current.name):'Все привычки на сегодня отмечены. Можно изменить любой ответ.'}</p><p>Мой прогресс: <b>${state.me.progress}%</b> · Успешных дней: <b>${state.successful_days}</b></p><button class="btn-secondary" onclick="go('home')">Посмотреть прогресс на главной</button></div>`)}${state.bot_reminder?card('Напоминание',`Сегодня еще есть неотмеченные привычки. Заполни ответы выше.`):''}`}
-async function botMark(habit,done){try{const old=(state.me.achievements||[]).filter(a=>a.unlocked).map(a=>a.days);state=await api('bot_check',{date:localDay(),habit,done});err='';render();const newly=(state.me.achievements||[]).find(a=>a.unlocked&&!old.includes(a.days));if(newly)showAchievement(newly)}catch(e){err=e.message;render()}}
+
+function showHabitWeek(day) {
+  if (savingHabit) return;
+  habitWeek = day;
+  render();
+}
+
+function homeWeekCard() {
+  const today = localDay();
+  const monday = new Date((habitWeek || today) + "T12:00:00");
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const weekDate = offset => {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + offset);
+    return date;
+  };
+  const dateLabel = date => date.toLocaleDateString("ru", {day: "numeric", month: "short"});
+  const season = {Питание: "nutrition", Движение: "movement", Восстановление: "recovery"}[state.season] || "nutrition";
+  const checks = state.checks.filter(check => !check.season || check.season === season);
+  const habits = state.habits;
+  const rows = habits.map(habit => {
+    const days = Array.from({length: 7}, (_, index) => {
+      const date = weekDate(index);
+      const day = localDay(date);
+      const done = checks.some(check => check.date === day && check.done === true &&
+        String(check.habit || habits[0].id) === habit.id);
+      return `<div>
+        <button type="button" class="day ${done ? "done" : ""}" data-habit="${esc(habit.id)}" data-day="${day}"
+          aria-label="${esc(habit.name + " — " + dateLabel(date))}" aria-pressed="${done}"
+          onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')"
+          ${savingHabit || day < state.habit_check_start || day > today ? "disabled" : ""}>${done ? "✓" : date.getDate()}</button>
+        <div class="small muted">${date.toLocaleDateString("ru", {weekday: "short"})}</div>
+      </div>`;
+    }).join("");
+    return `<div class="item"><strong>${esc(habit.name)}</strong><div class="days habit-week-days">${days}</div></div>`;
+  }).join("");
+  const previous = localDay(weekDate(-7));
+  const next = localDay(weekDate(7));
+  return card("Моя неделя", `<div class="flex">
+    <button type="button" class="day" aria-label="Предыдущая неделя" onclick="showHabitWeek('${previous}')"
+      ${savingHabit || localDay(weekDate(-1)) < state.habit_check_start ? "disabled" : ""}>‹</button>
+    <span>${dateLabel(monday)} – ${dateLabel(weekDate(6))}</span>
+    <button type="button" class="day" aria-label="Следующая неделя" onclick="showHabitWeek('${next}')"
+      ${savingHabit || next > today ? "disabled" : ""}>›</button>
+    </div>${rows}`);
+}
+
+async function botMark(habit, day, done) {
+  if (savingHabit) return;
+  savingHabit = true;
+  const previous = (state.me.achievements || []).filter(item => item.unlocked).map(item => item.days);
+  let achievement;
+  try {
+    state = await api("bot_check", {date: day, habit, done});
+    err = "";
+    achievement = (state.me.achievements || []).find(item => item.unlocked && !previous.includes(item.days));
+  } catch (error) {
+    err = error.message;
+  } finally {
+    savingHabit = false;
+    render();
+    document.querySelector(`.habit-week-days button[data-habit="${CSS.escape(habit)}"][data-day="${day}"]`)?.focus({preventScroll:true});
+  }
+  if (achievement) showAchievement(achievement);
+}
 
 function showAchievement(a) {
   showModal('Новое достижение!', `<div class="emoji">${esc(a.emoji)}</div><p>${a.days} успешных дней</p>`, 'Отлично', 'achievement-popup');

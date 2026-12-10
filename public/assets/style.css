@@ -58,6 +58,8 @@
 }
 .day.done { background: var(--tiffany); color: var(--ink); }
 .day:hover:not(:disabled) { border-color: var(--tiffany); }
+.habit-week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 3.25rem)); text-align: center; margin-top: .5rem; }
+.habit-week-days .day { width: 100%; }
 .form { display: flex; align-items: flex-end; gap: .65rem; flex-wrap: wrap; }
 .form > :is(.field-input, label) { flex: 1 1 165px; min-width: 0; }
 .form label:not(.field-wrap) .field-input { margin-top: .35rem; }
@@ -1308,7 +1310,7 @@
   border-radius: 13px;
   background: linear-gradient(90deg,#121215ed,#12121545),linear-gradient(0deg,#121215b0,transparent),var(--habit-photo) center / cover #29272a;
 }
-.q-habit-hero h1, .q-workshop-scene h1 { font-size: clamp(1.7rem,5vw,3rem); line-height: 1.07; }
+.q-habit-hero h1 { font-size: clamp(1.7rem,5vw,3rem); line-height: 1.07; }
 .q-habit-goal { display: grid; gap: 4px; padding: 10px 14px; border-left: 3px solid var(--habit-gold); border-radius: 5px; background: #302a22; }
 .q-habit-coach, .q-habit-line { display: flex; align-items: center; gap: 10px; }
 .q-habit-coach { margin: 12px 0 16px; }
@@ -1352,53 +1354,45 @@
 .q-habit-route .q-plan-card .btn-secondary { margin-top: 6px; }
 .q-habit-route .q-plan-card ul { margin: 8px 0; padding-left: 20px; }
 .q-habit-route .q-controls > [type=submit]:disabled { opacity: .45; cursor: default; }
-.q-workshop { animation: q-workshop-reveal .32s ease both; }
-.q-workshop.is-leaving { animation: q-workshop-reveal .32s ease reverse both; }
-.q-workshop-scene {
+.q-habit-film-stage {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: clamp(260px,49vw,430px);
-  padding: clamp(12px,4vw,28px);
+  aspect-ratio: 2.1;
+  min-height: 200px;
   border-radius: 12px;
-  display: grid;
-  align-content: space-between;
-  gap: 12px;
-  background: linear-gradient(180deg,#121215de,transparent 55%,#121215a8),url('intro/garage/diagnostics-car.jpg') center / cover #17171a;
+  background: #110d09;
 }
-.q-workshop-scene > :not(.q-workshop-light,.q-workshop-angle) { position: relative; z-index: 1; }
-.q-workshop-angle { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .55s ease; }
-.q-workshop-mechanic { background: linear-gradient(180deg,#121215bd,transparent 58%,#121215a8),url('intro/garage/bay.jpg') center / cover; }
-.q-workshop-ready { background: linear-gradient(180deg,#121215bd,transparent 58%,#121215a8),url('intro/garage/race-car.jpg') center / cover; }
-.q-workshop-scene[data-phase="0"] .q-workshop-mechanic,
-.q-workshop-scene[data-phase="3"] .q-workshop-ready { opacity: 1; }
-.q-workshop-light { position: absolute; inset: 0; pointer-events: none; }
-.q-workshop-light::after {
-  content: "";
+.q-habit-film-stage::after, .q-habit-film-frames, .q-habit-film-frames img {
   position: absolute;
-  left: var(--work-x);
-  top: var(--work-y);
-  width: 38%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle,#f9d38c7a,transparent 70%);
-  transform: translate(-50%,-50%);
+  inset: 0;
 }
-.q-workshop-light.is-active::after { animation: q-workshop-inspect 1.3s ease-out both; }
-.q-workshop-status { justify-self: start; padding: 8px 11px; border-radius: 7px; background: #17171bee; }
-.q-workshop-systems { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.q-workshop-systems button[aria-pressed=true] { border-color: var(--habit-gold); color: var(--habit-gold); }
-@keyframes q-workshop-inspect {
-  from { opacity: 0; transform: translate(-62%,-25%) scale(.6); }
-  52% { opacity: 1; }
-  to { opacity: .55; transform: translate(-50%,-50%); }
+.q-habit-film-stage::after {
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(0deg,#0d0a08ed,transparent 58%),linear-gradient(90deg,#18120e66,transparent 58%);
 }
-@keyframes q-workshop-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+.q-habit-film-frames img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.q-habit-film-caption {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  padding: clamp(12px,4vw,27px);
+  text-shadow: 0 2px 12px #100906;
+}
+.q-habit-film-caption h1 { font-size: clamp(1.55rem,4vw,2.4rem); line-height: 1.08; }
+.q-habit-film-caption [role=status] { margin-top: 5px; }
+.q-habit-film-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.q-habit-film { transition: opacity .36s ease; }
+.q-habit-film.is-leaving { opacity: 0; pointer-events: none; }
 @media (max-width: 500px) { .q-habit-grid { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) {
-  .q-workshop, .q-workshop.is-leaving, .q-workshop-light.is-active::after { animation: none; }
-  .q-workshop-angle { transition: none; }
-}
+@media (prefers-reduced-motion: reduce) { .q-habit-film { transition: none; } }
 .q-garage-welcome::before, .q-garage-bay::before {
   content: '';
   position: absolute;

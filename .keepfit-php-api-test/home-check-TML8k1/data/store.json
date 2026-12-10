@@ -1,0 +1,61 @@
+{
+    "checks": [
+        {
+            "user": "demo",
+            "date": "2026-12-10",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T15:53:55+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-06",
+            "season": "nutrition",
+            "habit": "1",
+            "done": false,
+            "updated_at": "2026-12-10T16:11:06+03:00"
+        }
+    ],
+    "metrics": [],
+    "experts": [],
+    "notices": [],
+    "draw": [],
+    "teams": [
+        "Test Team"
+    ],
+    "questionnaires": {
+        "demo": {
+            "answers": {
+                "daily_actions": {
+                    "nutrition": "Выпить стакан воды"
+                }
+            },
+            "submitted_at": "2026-12-10T12:53:07.895Z"
+        }
+    },
+    "season": "Питание",
+    "users": [
+        {
+            "id": "demo",
+            "name": "Демо KeepFit",
+            "login": "demo",
+            "role": "member",
+            "password": "$2y$12$\/AHynrVcDhBROxA.1t33U.gVdsaH6ydNSqGJpbvNQ95OmT7KE7xim",
+            "team": "Test Team"
+        }
+    ],
+    "distribution": {
+        "status": "approved",
+        "teams": [
+            {
+                "member_ids": [
+                    "demo"
+                ]
+            }
+        ]
+    },
+    "questionnaire_config": {
+        "assignment_finalized": true
+    }
+}
