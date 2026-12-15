@@ -1280,24 +1280,178 @@ textarea.field-input { resize: vertical; }
   padding-bottom: 4.5rem;
 }
 
-.product-intro__join {
-  display: inline-flex;
-  min-height: 48px;
+.product-intro__scene:has([data-frame="11"]) {
+  min-width: 0;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .product-intro__scene .product-intro__art[data-frame="11"] {
+    width: 130vw;
+    left: -15vw;
+  }
+}
+
+/* Keep the controls aligned with the printed card during the camera move. */
+.product-intro__art[data-frame="11"] {
+  container-type: inline-size;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-intro__art.is-playing[data-frame="11"] .product-intro__effects {
+    animation: intro-camera 2.6s ease-out both;
+  }
+}
+
+/* Sample the empty paper below the original lettering in 10-service.jpg. */
+.service-list::before {
+  content: "";
+  position: absolute;
+  inset: -2% -3% -6% -5%;
+  background: var(--intro-backdrop) 43% 99% / 210% 535%;
+  mask-image: linear-gradient(transparent, black 5% 97%, transparent),
+              linear-gradient(90deg, transparent, black 3% 97%, transparent);
+  mask-composite: intersect;
+}
+
+.service-list {
+  position: absolute;
+  inset: 27% 27% 24% 22%;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+  color: #14110e;
+  font: 800 4cqw/1 system-ui, sans-serif;
+  letter-spacing: -.035em;
+  transform: skewX(-2deg);
+}
+
+.service-list > div {
+  position: relative;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  padding: .65rem 1.65rem;
-  border: 1px solid #ffe4a0;
-  border-radius: 999px;
-  background: #ffba37;
-  color: #241400;
-  font-weight: 700;
-  text-decoration: none;
+  gap: 2.7cqw;
+  border-bottom: .28cqw solid #b49b84;
+}
+
+.service-list svg {
+  box-sizing: border-box;
+  width: 6.4cqw;
+  height: 5.7cqw;
+  padding: .85cqw;
+  border-radius: 1.55cqw;
+  transform: skewX(-9deg);
+  color: white;
+  background: linear-gradient(160deg, #00c6b5, #00877e 48%, #004742);
+  box-shadow: inset 0 .1cqw white, 0 .1cqw #003e39;
+}
+
+.service-list svg > * {
+  transform-origin: center;
+  transform: skewX(11deg);
+}
+
+.product-intro__join {
+  position: absolute;
+  inset: 80% auto auto 19.5%;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 54%;
+  height: 14.5%;
+  overflow: hidden;
+  padding: 0 2.4cqw 0 3cqw;
+  border: .15cqw solid #91fff3;
+  border-radius: 2.6cqw;
+  transform: skewX(-6deg);
+  background: linear-gradient(170deg, #00bcab, #007670 40%, #00403e);
+  color: white;
+  box-shadow: inset 0 -.16cqw #00f1de, 0 .22cqw #00322f, 0 .8cqw 1.2cqw #003f4099, 0 0 1.2cqw #bafff7;
+  font: 750 3.22cqw/1 system-ui, sans-serif;
+  letter-spacing: -.035em;
+  white-space: nowrap;
+  cursor: pointer;
   touch-action: manipulation;
+}
+
+.product-intro__join::before {
+  content: "";
+  position: absolute;
+  inset: 0 6% 0 auto;
+  width: 10cqw;
+  transform: skewX(-31deg);
+  background: repeating-linear-gradient(90deg, #00f5df66 0 1.85cqw, transparent 1.85cqw 3cqw);
+  mask-image: linear-gradient(black 22%, transparent 22% 76%, black 76%);
+}
+
+.product-intro__join > :not(.product-intro__ignition) { transform: skewX(6deg); }
+.product-intro__join svg:first-child {
+  box-sizing: content-box;
+  width: 4.5cqw;
+  padding-right: 2cqw;
+  border-right: .15cqw solid #70fff4;
+}
+.product-intro__join svg:last-of-type { width: 3.2cqw; }
+.product-intro__join:is(:hover, :focus-visible) { filter: brightness(1.13); }
+.product-intro__join:is(:active, [aria-disabled="true"]) {
+  translate: 0 .2cqw;
+  filter: brightness(.9);
+}
+.product-intro__join[aria-disabled="true"] { cursor: progress; }
+
+.product-intro__ignition {
+  position: absolute;
+  inset: auto 0 0;
+  height: .45cqw;
+  background: #adfff7;
+  box-shadow: 0 0 9px #00f5df;
+  transform: scaleX(0);
+  transform-origin: left center;
 }
 
 .product-intro [hidden] {
   display: none;
 }
+
+.product-intro__skip {
+  --skip-size: clamp(64px, 6vw, 80px);
+  --slide-width: min(100vw, 103svh);
+  position: fixed;
+  z-index: 2;
+  right: max(1rem, env(safe-area-inset-right), 50vw - max(13rem, var(--slide-width) * .455) - var(--skip-size) / 2);
+  bottom: max(1rem, env(safe-area-inset-bottom), 8svh - var(--skip-size) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--skip-size);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid #fff3dc;
+  border-radius: 50%;
+  background: #ffda89;
+  color: #111b22;
+  box-shadow: 0 3px 14px rgb(0 0 0 / .45);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.product-intro__skip svg { width: 65%; height: auto; }
+.product-intro__next:disabled + .product-intro__skip { visibility: hidden; }
+.product-intro__skip:hover { background: #ffebbc; }
+
+@media (max-width: 540px) {
+  .product-intro__next { padding-inline: 1rem calc(76px + max(1rem, env(safe-area-inset-right))); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-intro__skip svg { animation: intro-skip 2.4s ease-in-out infinite; }
+}
+
+@keyframes intro-skip {
+  0%, 60%, 100% { transform: translateX(0); }
+  80% { transform: translateX(3px); }
+}
+
+.product-intro__skip:focus-visible { outline: 3px solid #111b22; outline-offset: -6px; }
 
 .product-intro__next:focus-visible,
 .product-intro__join:focus-visible {
@@ -1305,16 +1459,6 @@ textarea.field-input { resize: vertical; }
   outline-offset: -3px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .product-intro__join {
-    animation: product-intro-pulse 1.65s ease-in-out infinite;
-  }
-}
-
-@keyframes product-intro-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 #ffba3755; transform: scale(1); }
-  50% { box-shadow: 0 0 0 7px #ffba371f; transform: scale(1.05); }
-}
 /* Garage introduction to the questionnaire */
 .q-garage {
   width: min(100% - 24px, 1100px);
@@ -1584,7 +1728,7 @@ function renderWelcomeBanners() {
     ['Обмен опытом', 'Узнаешь вдохновляющие истории коллег, их достижения и интересы. Поделишься своей экспертизой.'],
     ['Индивидуальный набор целей', 'Проверишь, что можно изменить за 21 день.'],
     ['Привычки под свой график', 'Начнёшь с одного шага в день.'],
-    ['Шанс выиграть авиабилет', 'Главный приз программы.'],
+    ['Шанс выиграть авиабилеты', 'Главный приз программы.'],
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
     <div class="welcome-banners__artwork welcome-banners__hero">
@@ -1689,7 +1833,20 @@ function renderProductIntro() {
     '<div class="intro-health"><div class="intro-gauge"><i></i><i></i><i></i><i></i><i></i></div><span>Здоровье</span></div>',
     '<span class="intro-knocks"><span>Тук</span><span>-тук!</span></span><span class="intro-knock-impact"></span>',
     '<span class="intro-speech">Мы вам поможем</span>',
-    '',
+    `<div class="service-list">
+      <div><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M29 7 22 14Q20 16 17 13T16 8L23 1M26 4 20 10M17 14 3 28" transform="translate(0 1)"/>
+        <path fill="currentColor" stroke="none" d="M3 2Q0 5 5 12L10 16 12 14 14 16 16 14 6 3Q4 1 3 2M19 17 29 27Q31 29 28 31L16 20Z"/>
+      </svg>Питание</div>
+      <div><svg viewBox="0 0 32 32" fill="currentColor">
+        <circle cx="23" cy="5" r="3.3"/>
+        <path d="m8 12 5-4 6 1 5 6 5-4M18 11l-6 9-4 5-6 3m12-10 7 5-5 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m16 8 6 3-7 10-5-2Z"/>
+      </svg>Движение</div>
+      <div><svg viewBox="0 0 32 32" fill="currentColor">
+        <path d="M16 3Q7 16 16 22Q25 16 16 3M5 7Q5 20 14 22Q9 17 11 11Q9 8 5 7M27 7Q27 20 18 22Q23 17 21 11Q23 8 27 7M0 16Q4 25 14 23Q7 21 5 16ZM32 16Q28 25 18 23Q25 21 27 16ZM3 25Q10 30 15 24ZM29 25Q22 30 17 24ZM16 24Q12 29 16 29Q20 29 16 24"/>
+      </svg>Восстановление</div>
+    </div>`,
   ];
   $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
     <p class="product-intro__progress" aria-hidden="true"></p>
@@ -1700,14 +1857,29 @@ function renderProductIntro() {
     <button class="product-intro__next" type="button" aria-label="Следующий кадр">
       <span>Коснись экрана, чтобы продолжить</span>
     </button>
-    <a class="product-intro__join" href="/anketa?start=1" hidden>Ознакомиться</a>
+    <button class="product-intro__skip" type="button" aria-label="Пропустить заставку" title="Пропустить заставку">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m4 6 6 6-6 6m7-12 6 6-6 6M20 5v14"/>
+      </svg>
+    </button>
+    <button class="product-intro__join" type="button" hidden>
+      <svg viewBox="0 0 36 40" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M8 3H5Q2 3 3 9C5 26 21 26 23 9Q24 3 21 3H18M8 2v3M18 2v3M13 21v6a8.5 8.5 0 0 0 17 0v-3"/>
+        <circle cx="30" cy="19" r="4.3"/><circle cx="30" cy="19" r=".9" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="product-intro__join-label">Запустить диагностику</span>
+      <svg viewBox="0 0 26 20" fill="currentColor" aria-hidden="true">
+        <path d="M0 1h6l9 9-9 9H0l9-9Zm11 0h6l9 9-9 9h-6l9-9Z"/>
+      </svg>
+      <span class="product-intro__ignition" aria-hidden="true"></span>
+    </button>
   </main>`;
 
   const art = $('.product-intro__art');
   const description = $('.product-intro__description');
   const progress = $('.product-intro__progress');
   const next = $('.product-intro__next');
-  const join = $('.product-intro__join'); join.setAttribute('href', '#garage'); join.onclick = event => { event.preventDefault(); offlineStarted = true; render(); };
+  const join = $('.product-intro__join'); join.onclick = event => { event.preventDefault(); offlineStarted = true; render(); };
   const artwork = {
     1: ['1-pose-1', '1-pose-2'],
     4: ['4-pose-1', '4-pose-2', '4-annoyed', '4-eye-roll'],
@@ -1765,6 +1937,7 @@ function renderProductIntro() {
     const image = art.querySelector('img');
     image.alt = caption;
     image.src = frameUrl(files.at(-1));
+    art.style.setProperty('--intro-backdrop', `url("${image.src}")`);
 
     const poses = motion.matches ? files.slice(0, -1) : [];
     const posesReady = poses.map((file, poseIndex) => {
@@ -1786,6 +1959,8 @@ function renderProductIntro() {
 
     if (index === scenes.length - 1) {
       next.hidden = true;
+      $('.product-intro__skip').hidden = true;
+      art.append(join);
       join.hidden = false;
       join.focus({preventScroll: true});
       upcoming = [];
@@ -1799,6 +1974,10 @@ function renderProductIntro() {
     });
   }
 
+  $('.product-intro__skip').addEventListener('click', () => {
+    knock.pause();
+    join.click();
+  });
   next.addEventListener('click', () => {
     if (scenes[index][0] === 9) knock.pause();
     index++;

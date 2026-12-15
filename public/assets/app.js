@@ -4,7 +4,7 @@ const questionnairePath = basePath + 'anketa';
 const questionnaireEditPath = `${questionnairePath}?edit=1`;
 const dashboardPath = pulseMode ? basePath + 'app' : basePath;
 const storyFrameUrl = file => `${basePath}assets/intro/story/${file}.jpg`;
-const courtFrameFiles = ['1-pose-1', '1-pose-2'];
+const courtFrameFiles = ['1-pose-1-hd', '1-pose-2-hd'];
 const launchUrl = new URL(location.href);
 const pulseToken = pulseMode ? launchUrl.searchParams.get('sso') : null;
 if (pulseToken !== null) {
@@ -146,13 +146,32 @@ function renderWelcomeBanners(startPath = questionnairePath) {
     ['Обмен опытом', 'Узнаешь вдохновляющие истории коллег, их достижения и интересы. Поделишься своей экспертизой.'],
     ['Индивидуальный набор целей', 'Проверишь, что можно изменить за 21 день.'],
     ['Привычки под свой график', 'Начнёшь с одного шага в день.'],
-    ['Шанс выиграть авиабилет', 'Главный приз программы.'],
+    ['Шанс выиграть авиабилеты', 'Главный приз программы.'],
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
     <div class="welcome-banners__artwork welcome-banners__hero">
       <img src="assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+      <!-- Match the source artwork so the caption covers the baked-in pill at every size. -->
+      <svg class="welcome-banners__caption" viewBox="0 0 1789 879" role="img" aria-label="Пройти путь вместе">
+        <defs>
+          <linearGradient id="caption-backdrop" x2="0" y2="100%">
+            <stop stop-color="#0c0c0c" stop-opacity="0"/>
+            <stop offset="16%" stop-color="#0c0c0c"/>
+            <stop offset="82%" stop-color="#0b0b0b"/>
+            <stop offset="100%" stop-color="#0b0b0b" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#caption-backdrop)" d="M872 540H1236V638L1200 658H872Z"/>
+        <text x="1054" y="607" text-anchor="middle" fill="#adf8fa" font-family="Arial, sans-serif" font-size="30" font-style="italic">Пройти путь вместе</text>
+      </svg>
       <div class="welcome-banners__phone-light welcome-banners__phone-light--left" aria-hidden="true"></div>
       <div class="welcome-banners__phone-light welcome-banners__phone-light--right" aria-hidden="true"></div>
+      <button type="button" class="welcome-banners__scroll" aria-label="Перейти к описанию программы">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor"
+             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 6l12 10L28 6M4 16l12 10 12-10"/>
+        </svg>
+      </button>
     </div>
     <div class="welcome-banners__artwork welcome-banners__program">
       <img src="assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
@@ -165,8 +184,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       <span class="welcome-banners__car" aria-hidden="true"></span>
     </div>
     <div class="welcome-banners__artwork welcome-banners__experts">
-      <img src="assets/intro/4.webp" width="1576" height="782" alt="Экспертами по здоровым привычкам станут коллеги, готовые поделиться опытом.">
-      <div class="welcome-banners__expert-underline" aria-hidden="true"></div>
+      <img src="assets/intro/experts.jpg" width="2857" height="1373" alt="Эксперты среди нас. Наши коллеги поделятся личным опытом формирования здоровых привычек. А каким опытом можешь поделиться ты?">
       <div class="welcome-banners__expert-glint" aria-hidden="true"></div>
     </div>
     <section class="welcome-banners__benefits" aria-labelledby="welcome-benefits-title">
@@ -190,6 +208,12 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       </div>
     </div>
   </main>`;
+  $('.welcome-banners__scroll').addEventListener('click', () => {
+    $('.welcome-banners__program').scrollIntoView({
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
+  });
   const finish = $('.welcome-banners__finish');
   if (startPath === questionnairePath && state.me.role !== 'admin' &&
       state.questionnaire.can_edit && !state.questionnaire.completed && !state.questionnaire.draft) {
@@ -278,23 +302,20 @@ function bindStoryStart(finish) {
       blackout.remove();
       return;
     }
-    history.pushState(null, '', start.href);
+    history.pushState({fromWelcome: true}, '', start.href);
     if (!animate) {
       blackout.remove();
-      renderProductIntro(images).focus({preventScroll: true});
+      renderProductIntro(images);
       return;
     }
-    const next = renderProductIntro(images, true);
-    const art = $('.product-intro__art');
     const reveal = {delay: 250, duration: 700, easing: 'ease-out', fill: 'both'};
-    const zoom = art.animate({transform: ['scale(1)', 'scale(1.035)']}, reveal);
+    const next = renderProductIntro(images, reveal);
     await blackout.animate({opacity: [1, 0]}, reveal).finished;
     blackout.remove();
     next.disabled = false;
-    if (next.isConnected && document.activeElement === document.body) {
+    if (next.isConnected && !next.hidden && document.activeElement === document.body) {
       next.focus({preventScroll: true});
     }
-    next.addEventListener('click', () => zoom.cancel(), {once: true});
   });
 }
 
@@ -302,31 +323,46 @@ window.addEventListener('popstate', () => {
   if (state) render();
 });
 
-function renderProductIntro(courtImages, entering = false) {
+function renderProductIntro(courtImages, reveal) {
   const scenes = [
     [1, 'Юрист завершает речь за трибуной и протягивает руку к слушателям. Коллега показывает большой палец.'],
     [2, 'Вечером юрист закрывает папку с делом.'],
     [3, 'Дома он кладёт ключи на тумбочку.'],
     [4, 'Он садится в кресло. Пуговица отлетает, вырастает на переднем плане и ухмыляется. Герой смотрит на рубашку, затем закатывает глаза от досады.'],
     [6, 'Он открывает холодильник и закатывает глаза. В мыслях сменяются тарелки, но на каждой снова яичница, сосиски и хлеб.'],
-    [7, 'Герой в рубашке берёт пачку чипсов и улыбается зрителю. Он вскрывает пачку, откусывает чипс, а затем морщится и хватается за живот.'],
+    [7, 'Герой откусывает чипс, затем морщится и хватается за живот.'],
     [8, 'Он в ужасе смотрит на шкалу «Здоровье». Осталась одна красная отметка.'],
     [9, 'Механик дважды стучит в дверь: «Тук-тук!»'],
-    [10, 'Герой открывает дверь. Он выглядит болезненно и грустно, держится за живот. Механик говорит: «Мы вам поможем».'],
+    [10, 'Герой стоит у открытой двери, держась за живот. Механик говорит: «Мы вам поможем».'],
     [11, 'Сервисная карта: питание, движение, восстановление.'],
   ];
+  const mealFiles = ['6-meal-1-hd', '6-meal-2-hd', '6-meal-3-hd'];
   const details = [
     '<span class="intro-detail intro-verdict">Дело выиграно!</span>',
     '',
     '<span class="intro-detail intro-keys">дзынь!</span>',
     '<span class="intro-detail intro-pop">щёлк!</span><span class="intro-button"><i></i></span>',
-    `<div class="intro-meals">${[1, 2, 3].map(meal =>
-      `<img src="assets/intro/story/6-meal-${meal}.jpg" alt="">`).join('')}</div>`,
-    '<span class="intro-detail intro-spark">✦</span>',
+    `<div class="intro-meals">${mealFiles.map(file =>
+      `<img src="${storyFrameUrl(file)}" alt="">`).join('')}</div>`,
+    '',
     '<div class="intro-health"><div class="intro-gauge"><i></i><i></i><i></i><i></i><i></i></div><span>Здоровье</span></div>',
     '<span class="intro-knocks"><span>Тук</span><span>-тук!</span></span><span class="intro-knock-impact"></span>',
     '<span class="intro-speech">Мы вам поможем</span>',
-    '',
+    `<div class="service-title">Сервисная карта</div>
+    <div class="service-list">
+      <div><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M29 7 22 14Q20 16 17 13T16 8L23 1M26 4 20 10M17 14 3 28" transform="translate(0 1)"/>
+        <path fill="currentColor" stroke="none" d="M3 2Q0 5 5 12L10 16 12 14 14 16 16 14 6 3Q4 1 3 2M19 17 29 27Q31 29 28 31L16 20Z"/>
+      </svg>Питание</div>
+      <div><svg viewBox="0 0 32 32" fill="currentColor">
+        <circle cx="23" cy="5" r="3.3"/>
+        <path d="m8 12 5-4 6 1 5 6 5-4M18 11l-6 9-4 5-6 3m12-10 7 5-5 7" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m16 8 6 3-7 10-5-2Z"/>
+      </svg>Движение</div>
+      <div><svg viewBox="0 0 32 32" fill="currentColor">
+        <path d="M16 3Q7 16 16 22Q25 16 16 3M5 7Q5 20 14 22Q9 17 11 11Q9 8 5 7M27 7Q27 20 18 22Q23 17 21 11Q23 8 27 7M0 16Q4 25 14 23Q7 21 5 16ZM32 16Q28 25 18 23Q25 21 27 16ZM3 25Q10 30 15 24ZM29 25Q22 30 17 24ZM16 24Q12 29 16 29Q20 29 16 24"/>
+      </svg>Восстановление</div>
+    </div>`,
   ];
   $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
     <p class="product-intro__progress" aria-hidden="true"></p>
@@ -334,12 +370,32 @@ function renderProductIntro(courtImages, entering = false) {
       <div class="product-intro__art"></div>
       <p class="product-intro__description sr-only" role="status"></p>
     </div>
-    <button class="product-intro__next" type="button" aria-label="Следующий кадр" ${entering ? 'disabled' : ''}>
-      <span>Коснись экрана, чтобы продолжить</span>
+    <button class="product-intro__next" type="button" hidden ${reveal ? 'disabled' : ''}>
+      <span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 9a5 5 0 1 1 9-1M8 14V6a1.5 1.5 0 0 1 3 0v5l7 1.5a3 3 0 0 1 2 3L19 21H9l-5-7a1.6 1.6 0 0 1 2.4-2Z"/>
+        </svg>
+      </span>
+    </button>
+    <button class="product-intro__skip" type="button" aria-label="Пропустить заставку" title="Пропустить заставку">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m4 6 6 6-6 6m7-12 6 6-6 6M20 5v14"/>
+      </svg>
+    </button>
+    <button class="product-intro__back" type="button" aria-label="Вернуться к баннерам">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 12H4m7-7-7 7 7 7"/>
+      </svg>
     </button>
     <button class="product-intro__join" type="button" hidden>
-      <span class="product-intro__power" aria-hidden="true"></span>
+      <svg viewBox="0 0 36 40" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M8 3H5Q2 3 3 9C5 26 21 26 23 9Q24 3 21 3H18M8 2v3M18 2v3M13 21v6a8.5 8.5 0 0 0 17 0v-3"/>
+        <circle cx="30" cy="19" r="4.3"/><circle cx="30" cy="19" r=".9" fill="currentColor" stroke="none"/>
+      </svg>
       <span class="product-intro__join-label">Запустить диагностику</span>
+      <svg viewBox="0 0 26 20" fill="currentColor" aria-hidden="true">
+        <path d="M0 1h6l9 9-9 9H0l9-9Zm11 0h6l9 9-9 9h-6l9-9Z"/>
+      </svg>
       <span class="product-intro__ignition" aria-hidden="true"></span>
     </button>
   </main>`;
@@ -349,29 +405,57 @@ function renderProductIntro(courtImages, entering = false) {
   const description = $('.product-intro__description');
   const progress = $('.product-intro__progress');
   const next = $('.product-intro__next');
+  const back = $('.product-intro__back');
   const join = $('.product-intro__join');
   const artwork = {
     1: courtFrameFiles,
-    4: ['4-pose-1', '4-pose-2', '4-annoyed', '4-eye-roll'],
-    6: ['6-pose-1', '6-pose-2', '6-reaction'],
-    7: ['7-cupboard', '7-grab-chips', '7-smile', '7-open-bag', '7-bite', '7-stomach'],
-    8: ['8-health'],
-    9: ['9-knock-ready', '9-door-knock'],
-    10: ['10-door-ajar', '10-door-opening', '10-mechanic-door'],
-    11: ['10-service'],
+    2: ['2-hd'],
+    3: ['3-hd'],
+    4: ['4-pose-1-hd', '4-pose-2-hd', '4-annoyed-hd', '4-eye-roll-hd'],
+    6: ['6-pose-1-hd', '6-pose-2-hd', '6-reaction-hd'],
+    7: ['7-bite-hd', '7-stomach-hd'],
+    8: ['8-health-hd'],
+    9: ['9-knock-ready-hd', '9-door-knock-hd'],
+    10: ['10-mechanic-door-hd'],
+    11: ['10-service-hd'],
   };
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const frameFiles = frame => artwork[frame] ?? [String(frame)];
   const knock = new Audio(basePath+'assets/intro/story/door-knock.wav');
   // These are the two impact onsets in door-knock.wav, in seconds.
   const knockOnsets = [0.08, 0.33];
+  const autoAdvanceMsBySlide = {2: 1700, 3: 1700, 5: 2500, 6: 2500, 7: 2500, 9: 2500};
+  const prompts = {
+    1: {text: 'Коснись экрана, чтобы продолжить', delay: 1200},
+    4: {text: 'Что же дальше?', delay: 2000},
+    8: {text: 'Коснись, чтобы открыть дверь'},
+  };
+  const openingZoom = reveal && art.animate({transform: ['scale(1)', 'scale(1.035)']}, reveal);
+  let slideTimer;
   let index = 0;
   let upcoming = [];
 
+  function showPrompt() {
+    next.hidden = false;
+    if (!next.disabled && document.activeElement === document.body) {
+      next.focus({preventScroll: true});
+    }
+  }
+
   function playKnocks(image) {
+    // Keep the door interactive even if audio loading stalls.
+    let stalled = false;
+    slideTimer = setTimeout(() => {
+      if (!image.isConnected || !art.contains(image) || !next.hidden) return;
+      stalled = true;
+      knock.pause();
+      art.dataset.knockCount = String(knockOnsets.length);
+      art.style.removeProperty('--knock-contact');
+      showPrompt();
+    }, 1500);
     function syncKnocks(readTime) {
       function update() {
-        if (!art.contains(image)) return;
+        if (stalled || !image.isConnected || !art.contains(image)) return;
         const time = readTime();
         const visibleHits = knockOnsets.filter(onset => time >= onset).length;
         const contact = Math.max(...knockOnsets.map(onset => {
@@ -380,6 +464,7 @@ function renderProductIntro(courtImages, entering = false) {
           return Math.max(0, 1 - offset / 0.085);
         }));
         art.dataset.knockCount = String(visibleHits);
+        if (visibleHits === knockOnsets.length && next.hidden) showPrompt();
         art.style.setProperty('--knock-contact', String(contact));
         if (time < 0.55) requestAnimationFrame(update);
       }
@@ -395,12 +480,16 @@ function renderProductIntro(courtImages, entering = false) {
   function showFrame() {
     const [frame, caption] = scenes[index];
     const position = index + 1;
+    const autoAdvanceMs = autoAdvanceMsBySlide[position];
+    const prompt = prompts[position];
+    next.hidden = true;
+    if (prompt) next.setAttribute('aria-label', prompt.text);
     const files = frameFiles(frame);
     art.dataset.frame = String(frame);
     art.dataset.knockCount = '0';
     art.style.removeProperty('--knock-contact');
     art.classList.remove('is-playing');
-    art.classList.toggle('portrait-art', Boolean(artwork[frame]));
+    art.classList.toggle('portrait-art', frame !== 2 && frame !== 3);
     art.innerHTML = `<div class="product-intro__effects" aria-hidden="true">${details[index]}</div>`;
     const prepared = index === 0 ? courtImages : null;
     const image = prepared?.at(-1) ?? new Image();
@@ -422,31 +511,56 @@ function renderProductIntro(courtImages, entering = false) {
       return pose.decode().catch(() => pose.remove());
     });
     Promise.allSettled([image.decode(), ...posesReady]).then(() => {
-      if (!art.contains(image)) return;
+      if (!image.isConnected || !art.contains(image)) return;
       art.classList.add('is-playing');
-      if (frame === 9) playKnocks(image);
+      if (frame === 9) return playKnocks(image);
+      const delay = autoAdvanceMs ?? prompt?.delay;
+      if (delay !== undefined) {
+        slideTimer = setTimeout(() => {
+          if (!image.isConnected || !art.contains(image)) return;
+          if (prompt) showPrompt();
+          else moveFrame(1);
+        }, delay);
+      }
     });
     progress.textContent = `${position} / ${scenes.length}`;
     description.textContent = `Кадр ${position} из ${scenes.length}. ${caption}`;
 
-    if (index === scenes.length - 1) {
-      next.hidden = true;
+    back.title = index === 0 ? 'Вернуться к баннерам' : 'Предыдущий кадр';
+    back.setAttribute('aria-label', back.title);
+    const last = index === scenes.length - 1;
+    skip.hidden = last;
+    join.hidden = !last;
+    if (last) {
       art.append(join);
-      join.hidden = false;
       join.focus({preventScroll: true});
       upcoming = [];
       return;
     }
-    const nextFiles = frameFiles(scenes[position][0]);
-    upcoming = (motion.matches ? nextFiles : nextFiles.slice(-1)).map(file => {
+    const nextFrame = scenes[position][0];
+    const nextFiles = frameFiles(nextFrame);
+    const preloadFiles = motion.matches ? [...nextFiles] : nextFiles.slice(-1);
+    if (nextFrame === 6) preloadFiles.push(...mealFiles);
+    upcoming = preloadFiles.map(file => {
       const preload = new Image();
       preload.src = storyFrameUrl(file);
       return preload;
     });
   }
 
+  function launchDiagnostics() {
+    clearTimeout(slideTimer);
+    knock.pause();
+    history.pushState({launchDiagnostics: true}, '', `${questionnairePath}?start=1`);
+    render();
+  }
+
+  const skip = $('.product-intro__skip');
+  skip.addEventListener('click', launchDiagnostics);
   join.addEventListener('click', async () => {
     if (join.getAttribute('aria-disabled') === 'true') return;
+    skip.disabled = true;
+    back.disabled = true;
     join.setAttribute('aria-disabled', 'true');
     join.querySelector('.product-intro__join-label').textContent = 'Запуск диагностики…';
     description.textContent = 'Запуск диагностики. Первая система — питание.';
@@ -459,15 +573,32 @@ function renderProductIntro(courtImages, entering = false) {
     }
 
     if (!join.isConnected) return;
-    history.pushState({launchDiagnostics: true}, '', `${questionnairePath}?start=1`);
-    render();
+    launchDiagnostics();
   });
 
-  next.addEventListener('click', () => {
-    if (next.disabled || next.hidden) return;
-    if (scenes[index][0] === 9) knock.pause();
-    index++;
+  function moveFrame(direction) {
+    clearTimeout(slideTimer);
+    if (index === 0) openingZoom?.cancel();
+    if (scenes[index][0] === 9) {
+      knock.pause();
+      knock.currentTime = 0;
+    }
+    index += direction;
     showFrame();
+  }
+
+  back.addEventListener('click', () => {
+    if (next.disabled || back.disabled) return;
+    if (index > 0) return moveFrame(-1);
+    if (history.state?.fromWelcome) {
+      history.back();
+    } else {
+      history.replaceState(null, '', basePath);
+      renderWelcomeBanners();
+    }
+  });
+  next.addEventListener('click', () => {
+    if (!next.disabled && !next.hidden) moveFrame(1);
   });
   showFrame();
   scrollTo({top: 0, left: 0, behavior: 'instant'});
