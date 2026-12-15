@@ -1976,7 +1976,8 @@ function renderProductIntro() {
 
   $('.product-intro__skip').addEventListener('click', () => {
     knock.pause();
-    join.click();
+    index = scenes.length - 1;
+    showFrame();
   });
   next.addEventListener('click', () => {
     if (scenes[index][0] === 9) knock.pause();
@@ -2088,10 +2089,10 @@ const qExpert = [['yes', 'Да'], ['depends', 'Возможно, хочу узн
 const qOffices = ['Москва', 'Санкт-Петербург', 'Пермь', 'Дубай'];
 const qOtherMinutes = 'Другое количество минут';
 const qNutritionChoices = [
-  ['weight', 'Хочу изменить вес', 'Хочу комфортнее чувствовать себя в своем теле.', 'Понял. Учтём, что вы хотите изменить вес.'],
-  ['healthier', 'Хочу питаться полезнее', 'Хочу, чтобы питание помогало мне лучше себя чувствовать.', 'Понял. Учтём, что вы хотите питаться полезнее.'],
-  ['variety', 'Хочу получать больше удовольствия от еды', 'Надоело однообразное меню, хочется новых вкусов и блюд.', 'Понял. Вам хочется больше разнообразия и новых вкусов.'],
-  ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.', 'Отлично, сохраним ваш текущий подход к питанию.']
+  ['weight', 'Хочу изменить вес', 'Хочу комфортнее чувствовать себя в своем теле.'],
+  ['healthier', 'Хочу питаться полезнее', 'Хочу, чтобы питание помогало мне лучше себя чувствовать.'],
+  ['variety', 'Хочу получать больше удовольствия от еды', 'Надоело однообразное меню, хочется новых вкусов и блюд.'],
+  ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.']
 ];
 let questionnaire = null;
 
@@ -2267,9 +2268,6 @@ function qGaragePage() {
         </button>`).join('')}</div>
       <p class="q-garage-hint" role="status">Нажмите на иллюстрацию</p>
     </section>
-    <section class="q-garage-scene q-garage-bay" data-garage-scene="reaction" hidden>
-      <div class="q-garage-dialog" tabindex="-1"><b>Механик</b><p id="q-garage-reaction"></p><p>Теперь перейдём к движению.</p></div>
-    </section>
   </main></div>`;
 }
 
@@ -2312,21 +2310,9 @@ function bindQGarage(flow) {
       }
       confirmed = true;
       flow.answers.nutrition_intent = id;
-      flow.position = flow.edit === 'nutrition' ? 'review' : 'movement';
+      const next = flow.edit === 'nutrition' ? 'review' : 'movement';
       flow.edit = null;
-      flow.error = '';
-      qSaveDraft(flow);
-      cards.forEach(option => { option.hidden = option !== card; });
-      card.setAttribute('aria-disabled', 'true');
-      hint.textContent = '✓ Ответ выбран';
-      $('#q-garage-reaction').textContent = qNutritionChoices.find(([key]) => key === id)[3];
-      setTimeout(() => showScene('reaction'), reducedMotion ? 250 : 700);
-      setTimeout(() => {
-        if (!garage.isConnected || questionnaire !== flow) return;
-        render();
-        scrollTo(0, 0);
-        $('#q-title')?.focus({preventScroll: true});
-      }, reducedMotion ? 2500 : 3300);
+      qNavigate(flow, next);
     };
   });
 }

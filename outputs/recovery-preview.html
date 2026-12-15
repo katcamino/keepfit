@@ -1,0 +1,33 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><link rel=stylesheet href="../public/assets/brand.css"><link rel=stylesheet href="../public/assets/style.css"><style>*{animation:none!important}</style><div class="q-garage-shell q-garage-choice-shell"><main class="q-garage" aria-labelledby="q-title">
+      <section class="q-garage-scene q-garage-comic">
+        <button class="btn-secondary q-garage-back" type="button" id="q-garage-back">← Назад</button>
+        
+          <div class="q-garage-heading q-recovery-heading">
+            <p>Режим перезагрузки</p>
+            <h1 id="q-title" tabindex="-1">Выберите наиболее близкий вам вариант</h1>
+          </div>
+        <div class="q-garage-cards">
+    <button type="button" data-intent="recovery-sleep" aria-pressed="false">
+      <div class="q-garage-art q-recovery-art q-arch-art" aria-hidden="true"></div>
+      <strong>Хочу высыпаться и чувствовать себя бодрым</strong><span>Спать дольше или улучшить качество сна.</span>
+    </button>
+    <button type="button" data-intent="recovery-stress" aria-pressed="false">
+      <div class="q-garage-art q-recovery-art q-arch-art" aria-hidden="true"></div>
+      <strong>Хочу меньше испытывать напряжение</strong><span>Легче расслабляться и переключаться в течение рабочего дня.</span>
+    </button>
+    <button type="button" data-intent="recovery-rest" aria-pressed="false">
+      <div class="q-garage-art q-recovery-art q-arch-art" aria-hidden="true"></div>
+      <strong>Хочу получать больше от своего отдыха</strong><span>Добавлять в жизнь разнообразие и удовольствие.</span>
+    </button>
+    <button type="button" data-intent="recovery-satisfied" aria-pressed="false">
+      <div class="q-garage-art q-recovery-art q-arch-art" aria-hidden="true"></div>
+      <strong>Меня все устраивает</strong><span>Мне хватает сна, отдыха и энергии.</span>
+    </button></div>
+        <div class="q-garage-choice-footer">
+          <div>
+            <p class="muted small" role="status" id="q-save-status"></p>
+            <button class="btn-secondary" type="button" id="q-retry" hidden>Повторить сохранение черновика</button>
+          </div>
+          <button class="btn-primary q-garage-continue" type="button" id="q-garage-continue" disabled>Продолжить <span aria-hidden="true">→</span></button>
+        </div>
+      </section></main></div><script>const cards=document.querySelectorAll("[data-intent]");cards.forEach(b=>b.onclick=()=>{cards.forEach(c=>c.setAttribute("aria-pressed",b===c));document.querySelector("#q-garage-continue").disabled=false});cards[1].click()</script>

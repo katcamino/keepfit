@@ -517,5 +517,23 @@
         "assignment_finalized": false,
         "draft_generation": "2336409244ee655303c1aa13"
     },
-    "questionnaire_drafts": []
+    "questionnaire_drafts": {
+        "600ff198d39a": {
+            "updated_at": "2026-12-15T22:56:59+00:00",
+            "changed_at": 1797375419919,
+            "answers": {
+                "nutrition_flow": "garage",
+                "garage_scenes": true,
+                "goals": [],
+                "details": [],
+                "achievement_categories": [],
+                "nutrition_intent": "weight",
+                "movement_intent": "movement-training",
+                "recovery_intent": "recovery-stress"
+            },
+            "position": "diagnostics",
+            "edit": null,
+            "no_experience": false
+        }
+    }
 }

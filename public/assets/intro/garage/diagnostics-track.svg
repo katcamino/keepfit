@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="road" x2="0" y2="1">
+      <stop stop-color="#292a31"/>
+      <stop offset="1" stop-color="#17181d"/>
+    </linearGradient>
+    <linearGradient id="kerb" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#ffdc67" stop-opacity="0"/>
+      <stop offset=".34" stop-color="#ffdc67"/>
+      <stop offset="1" stop-color="#ffdc67" stop-opacity=".18"/>
+    </linearGradient>
+    <pattern id="flag" width="146" height="118" patternUnits="userSpaceOnUse" patternTransform="skewX(-24) rotate(-12)">
+      <path fill="#ddddea" d="M0 0h73v59H0zM73 59h73v59H73z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#flag)" opacity=".11" d="M0 166Q120 106 255 88L220 249Q110 250 0 309Z"/>
+  <path fill="url(#road)" d="M430 700Q858 556 1200 539V700Z"/>
+  <path fill="#494951" opacity=".6" d="M430 700Q858 556 1200 539Q855 563 476 700Z"/>
+  <path fill="#101115" d="M1020 700Q1040 596 1200 571V700Z"/>
+  <path fill="url(#kerb)" d="M840 700L924 642 1038 655 1020 700ZM960 622L1018 597 1081 605 1054 627ZM1054 586L1099 574 1135 581 1106 591ZM1135 568L1178 562 1200 568 1163 574Z"/>
+  <path fill="#55545a" opacity=".55" d="M1002 700Q1030 589 1200 568Q1048 598 1020 700Z"/>
+</svg>
