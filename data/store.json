@@ -519,19 +519,45 @@
     },
     "questionnaire_drafts": {
         "600ff198d39a": {
-            "updated_at": "2026-12-15T22:56:59+00:00",
-            "changed_at": 1797375419919,
+            "updated_at": "2026-12-15T23:11:16+00:00",
+            "changed_at": 1797376276800,
             "answers": {
                 "nutrition_flow": "garage",
                 "garage_scenes": true,
                 "goals": [],
                 "details": [],
                 "achievement_categories": [],
-                "nutrition_intent": "weight",
+                "nutrition_intent": "healthier",
                 "movement_intent": "movement-training",
-                "recovery_intent": "recovery-stress"
+                "recovery_intent": "recovery-sleep",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "healthier",
+                        "ids": [
+                            "healthier-1"
+                        ],
+                        "primary": "healthier-1",
+                        "custom": ""
+                    },
+                    "movement": {
+                        "goal": "movement-training",
+                        "ids": [
+                            "movement-training-2"
+                        ],
+                        "primary": "movement-training-2",
+                        "custom": ""
+                    },
+                    "recovery": {
+                        "goal": "recovery-sleep",
+                        "ids": [
+                            "recovery-sleep-2"
+                        ],
+                        "primary": "recovery-sleep-2",
+                        "custom": ""
+                    }
+                }
             },
-            "position": "diagnostics",
+            "position": "review",
             "edit": null,
             "no_experience": false
         }

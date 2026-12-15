@@ -13,13 +13,16 @@
 </head>
 <body>
   <div id="app"></div>
-  <script>window.fetch = () => new Promise(() => {});</script>
+  <script src="assets/habit-route.js"></script>
+  <script>
+    const previewCatalog = fetch('assets/habit-catalog.json').then(response => response.json());
+    window.fetch = () => new Promise(() => {});
+  </script>
   <script src="assets/app.js"></script>
   <script>
     state = { me: { id: 'preview' }, questionnaire: { completed: false } };
-    const previewStart = new URLSearchParams(location.search).get('screen');
     const previewFlow = {
-      position: qRaceIntro.some(screen => screen.id === previewStart) ? previewStart : 'diagnostics',
+      position: 'diagnostics',
       diagnosticStep: 6,
       status: '',
       answers: {
@@ -37,11 +40,11 @@
     qCacheDraft = () => {};
     qSaveDraft = () => {};
     render = () => {
-      if (previewFlow.position === 'experience') {
+      if (previewFlow.position === 'review') {
         $('#app').innerHTML = `<div class="q-garage-shell">${header()}
           <main class="q-garage"><section class="q-race-scene">
             <h1 id="q-title" tabindex="-1">Привычки выбраны</h1>
-            <div class="preview-summary">${qSummary(previewFlow.answers)}</div>
+            <div class="preview-summary">${qHabitSummary(previewFlow.answers)}</div>
             <p>Это предпросмотр. Ответы не отправляются.</p>
             <button type="button" class="btn-primary q-race-next" id="preview-restart">Вернуться к диагностике</button>
           </section></main></div>`;
@@ -51,7 +54,12 @@
       $('#app').innerHTML = questionnairePage();
       bindQuestionnaire();
     };
-    render();
+    previewCatalog.then(catalog => {
+      Object.assign(qHabitCatalog, catalog);
+      render();
+    }, () => {
+      $('#app').textContent = 'Не удалось загрузить каталог привычек. Откройте предпросмотр через локальный веб-сервер.';
+    });
   </script>
 </body>
 </html>

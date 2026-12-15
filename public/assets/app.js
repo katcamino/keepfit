@@ -1431,7 +1431,6 @@ function qRoute(answers) {
   const diagnosed = garage && answers.garage_scenes === true;
   if (diagnosed) {
     screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
-    qRaceIntro.forEach((screen, index) => screens.push({...screen, index, stage: 2, type: 'race-intro'}));
     qKeys.forEach((key, stage) => {
       screens.push({id: `habits-${key}`, key, stage, type: 'habits'});
       if (key === 'nutrition') screens.push({id: 'habits-pit', stage, type: 'habit-pit'});
@@ -1460,7 +1459,7 @@ function qError(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'garage') return qGarageChoices[screen.key].some(([id]) => id === a[`${screen.key}_intent`]) ? '' : 'Выберите вариант ответа.';
-  if (['review', 'diagnostics', 'race-intro', 'habit-pit'].includes(screen.type)) return '';
+  if (['review', 'diagnostics', 'habit-pit'].includes(screen.type)) return '';
   if (screen.type === 'habits') return qHabitError(a, screen.key);
   if (screen.type === 'goal') return questionnaireGoals[screen.key][value - 1] ? '' : 'Выберите одну цель.';
   if (screen.type === 'experience' || screen.type === 'multi') return value?.length ? '' : 'Выберите хотя бы один вариант.';
@@ -1662,72 +1661,9 @@ function bindQDiagnostics(flow) {
     const index = route.findIndex(item => item.id === flow.position);
     qNavigate(flow, route[index - 1].id);
   };
-  finish.onclick = () => qNavigate(flow, qRaceIntro[0].id);
+  finish.onclick = () => qNavigate(flow, 'habits-nutrition');
   $('#q-retry').onclick = () => qSaveDraft(flow);
   showStep(flow.diagnosticStep ?? 0);
-}
-
-const qRaceIntro = [
-  {id: 'race-finish', label: 'Подготовка к заезду', title: 'Что ждёт тебя на финише?', action: 'Посмотреть маршрут',
-    line: 'У каждого свой результат, но маршрут к нему начинается здесь. Покажу, как будем двигаться.'},
-  {id: 'race-route', label: 'Маршрут', title: 'Три сезона — один маршрут', subtitle: 'Осваивай привычки постепенно',
-    line: 'Будем настраивать системы по очереди. Так проще освоить новые привычки без перегрузки.'},
-  {id: 'race-pace', label: 'Интенсивность', title: 'У каждого свой темп', subtitle: 'В каждом сезоне можно выбрать от одной до трёх привычек.',
-    line: 'Выбирай нагрузку, с которой сможешь справляться регулярно.'},
-  {id: 'race-chances', label: 'Награды', title: 'Каждый шанс имеет значение',
-    line: 'Чем больше шансов накопишь, тем выше вероятность победы. Всё зависит от твоего участия.'},
-  {id: 'race-setup', label: 'Настройка', title: 'Пора настроить свой болид!', action: 'Настроить свои привычки',
-    line: 'Теперь подберём настройки, которые подходят именно тебе.'}
-];
-
-function qRacePhoto(name) {
-  return `<img class="q-race-photo" src="assets/intro/garage/race-${name}.jpg" width="960" height="540" alt="">`;
-}
-
-function qRaceIntroPage(flow, screen) {
-  const cards = {
-    'race-finish': () => `<div class="q-race-pair">
-      <article>${qRacePhoto('driver')}<h2>Твоя лучшая форма</h2><p>Привычки помогут достичь личных целей и сохранить результат после программы.</p></article>
-      <article>${qRacePhoto('trophy')}<h2>Главный приз</h2><p>Один победитель. До 7 шансов на победу по итогам трёх сезонов.</p></article>
-    </div>`,
-    'race-route': () => `<div class="q-race-seasons">${qKeys.map((_, season) => `<section>
-      <h2>Сезон ${season + 1}</h2><p>21 день</p>
-      ${qKeys.slice(0, season + 1).map((key, index) => `<div class="q-race-season ${key}${index === season ? ' is-new' : ''}">
-        <strong>${qStages[index]}</strong><span>${index === season ? 'Осваиваем' : 'Поддерживаем'}</span>
-      </div>`).join('')}</section>`).join('')}</div>
-      <p>В каждом новом сезоне ты осваиваешь новые привычки и поддерживаешь те, над которыми уже работал.</p>`,
-    'race-pace': () => `<div class="q-race-pair q-race-pace">
-      <details open><summary>Фокус на главном</summary><div class="q-race-gauge" aria-hidden="true"></div>
-        <h2>Одна основная привычка</h2><p>Сосредоточься на одном изменении.</p></details>
-      <details open><summary>Комплексный подход</summary><div class="q-race-gauge is-high" aria-hidden="true"></div>
-        <h2>До трёх привычек</h2><p>Добавь ещё одну или две привычки, если есть желание и ресурс.</p></details>
-      </div><div class="q-race-rule"><p><strong>Основная привычка</strong> идёт в зачёт. Дополнительные привычки — для себя.</p>
-      <p>Количество выбранных привычек не даёт преимущества в розыгрыше.</p></div>`,
-    'race-chances': () => `${qRacePhoto('trophy')}
-      <div class="q-race-tickets" aria-hidden="true">${Array.from({length: 7}, (_, index) => `<span>${index + 1}</span>`).join('')}</div>
-      <h2 class="q-race-center">До 7 шансов на главный приз</h2>
-      <div class="q-race-rule"><h2>Как увеличить свои шансы?</h2><ul>
-        <li>Регулярно выполняй основные привычки.</li><li>Делись опытом в роли эксперта программы.</li>
-        <li>Представь свои достижения по итогам трёх сезонов.</li></ul></div>`,
-    'race-setup': () => `${qRacePhoto('car')}<div class="q-race-center">
-      <h2>Твои цели. Твои привычки. Твой темп.</h2>
-      <p>Выбери конкретные действия, которые станут частью твоей повседневной жизни.</p>
-      <ul class="q-race-categories">${qStages.slice(0, 3).map((label, index) => `<li><span aria-hidden="true">${['◈', '◉', '☾'][index]}</span>${label}</li>`).join('')}</ul></div>`
-  };
-  return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-labelledby="q-title">
-    <section class="q-race-scene">
-      <div class="q-race-top"><button class="btn-secondary" type="button" id="q-race-back">← Назад</button>
-        <span>0${screen.index + 2} / 06 · ${screen.label}</span></div>
-      <h1 id="q-title" tabindex="-1">${screen.title}</h1>
-      ${screen.subtitle ? `<p class="q-race-subtitle">${screen.subtitle}</p>` : ''}
-      ${cards[screen.id]()}
-      <div class="q-race-dialog"><img src="assets/intro/garage/diagnostics-mechanic.png" width="600" height="600" alt="">
-        <div><strong>Механик</strong><p>${screen.line}</p></div></div>
-      <button class="btn-primary q-race-next" type="button" id="q-race-next">${screen.action || 'Далее'} <span aria-hidden="true">→</span></button>
-      <p class="small q-diagnostic-save" role="status" id="q-save-status" ${flow.saveFailed ? '' : 'hidden'}>${esc(flow.status)}</p>
-      <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button>
-    </section>
-  </main></div>`;
 }
 
 function qGaragePage(screen, flow) {
@@ -1871,7 +1807,6 @@ function questionnairePage() {
   const screen = route[screenIndex];
   if (screen.type === 'garage') return qGaragePage(screen, flow);
   if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
-  if (screen.type === 'race-intro') return qRaceIntroPage(flow, screen);
   if (screen.type === 'habits' || screen.type === 'habit-pit' ||
       (screen.type === 'review' && route.some(item => item.type === 'habits'))) return qHabitPage(flow, screen);
   const reviewing = screen.type === 'review';
@@ -1995,14 +1930,6 @@ function bindQuestionnaire() {
     bindQDiagnostics(flow);
     return;
   }
-  if (screen.type === 'race-intro') {
-    const route = qRoute(flow.answers);
-    const index = route.findIndex(item => item.id === screen.id);
-    $('#q-race-back').onclick = () => qNavigate(flow, route[index - 1].id);
-    $('#q-race-next').onclick = () => qNavigate(flow, route[index + 1].id);
-    $('#q-retry').onclick = () => qSaveDraft(flow);
-    return;
-  }
   if (!form) {
     bindQGarage(flow, screen);
     return;
@@ -2049,7 +1976,7 @@ function bindQuestionnaire() {
       if (event.target.matches('textarea, input:not([type="radio"], [type="checkbox"])')) collect(event);
     });
   }
-  $('#q-back')?.addEventListener('click', () => {
+  function goBack() {
     if (flow.submitting) return;
     qCollect(flow, screen, form);
     const route = qRoute(flow.answers);
@@ -2064,7 +1991,9 @@ function bindQuestionnaire() {
       flow.edit = null;
       qNavigate(flow, 'review');
     } else if (previous) qNavigate(flow, previous.id);
-  });
+  }
+  $('#q-back')?.addEventListener('click', goBack);
+  $('#q-back-top')?.addEventListener('click', goBack);
   $('#q-skip')?.addEventListener('click', () => {
     flow.answers.details[screen.key] ??= [];
     flow.answers.details[screen.key][screen.detail] = '';

@@ -177,6 +177,7 @@ function qHabitPage(flow, screen) {
   const label = reviewing ? 'Подтвердить мой маршрут' : !picking ? 'Продолжим настройку →'
     : flow.edit ? 'Вернуться к маршруту' : screen.key === 'recovery' ? 'Посмотреть мой маршрут' : 'Продолжить';
   return `<div class="questionnaire-shell questionnaire-shell-fluid ${picking ? 'q-habit-picker-shell' : ''} mx-auto">${header()}<main class="main q-habit-route">
+    ${picking ? '<button class="btn-secondary" type="button" id="q-back-top">← Назад</button>' : ''}
     ${progress}${heading}<form id="questionnaire-form" novalidate aria-labelledby="q-title">
     <div id="q-habit-body">${body}</div>
     <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
