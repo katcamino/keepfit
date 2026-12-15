@@ -87,7 +87,7 @@ function playHabitPitEffect(context, output, type) {
 function playHabitWorkshop(audioReady, onComplete) {
   const {frames, score} = preloadHabitPitStop();
   const app = $('#app');
-  app.innerHTML = `<div class="questionnaire-shell mx-auto"><main class="main q-habit-route q-habit-film" aria-labelledby="q-habit-film-title">
+  app.innerHTML = `<div class="q-habit-film-shell"><main class="main q-habit-route q-habit-film" aria-labelledby="q-habit-film-title">
     <div class="q-habit-film-stage">
       <div class="q-habit-film-frames" aria-hidden="true"></div>
       <div class="q-habit-film-caption">

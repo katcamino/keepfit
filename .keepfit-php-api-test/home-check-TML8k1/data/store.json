@@ -2,22 +2,87 @@
     "checks": [
         {
             "user": "demo",
-            "date": "2026-12-10",
+            "date": "2026-12-07",
             "season": "nutrition",
             "habit": "1",
             "done": true,
-            "updated_at": "2026-12-10T15:53:55+03:00"
+            "updated_at": "2026-12-10T20:40:01+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-08",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T20:40:03+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-09",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T20:40:08+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-10",
+            "season": "nutrition",
+            "habit": "1",
+            "done": false,
+            "updated_at": "2026-12-10T20:40:10+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-05",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T20:40:15+03:00"
         },
         {
             "user": "demo",
             "date": "2026-12-06",
             "season": "nutrition",
             "habit": "1",
-            "done": false,
-            "updated_at": "2026-12-10T16:11:06+03:00"
+            "done": true,
+            "updated_at": "2026-12-10T20:40:16+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-04",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T20:40:16+03:00"
+        },
+        {
+            "user": "demo",
+            "date": "2026-12-03",
+            "season": "nutrition",
+            "habit": "1",
+            "done": true,
+            "updated_at": "2026-12-10T20:40:17+03:00"
         }
     ],
-    "metrics": [],
+    "metrics": [
+        {
+            "user": "demo",
+            "type": "steps",
+            "value": 10000,
+            "date": "2026-12-10",
+            "photo": "",
+            "at": "2026-12-10T20:42:26+03:00"
+        },
+        {
+            "user": "demo",
+            "type": "weight",
+            "value": 60,
+            "date": "2026-12-10",
+            "photo": "",
+            "at": "2026-12-10T20:42:34+03:00"
+        }
+    ],
     "experts": [],
     "notices": [],
     "draw": [],
@@ -57,5 +122,6 @@
     },
     "questionnaire_config": {
         "assignment_finalized": true
-    }
+    },
+    "season_start_date": "2026-12-03"
 }

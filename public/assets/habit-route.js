@@ -10,6 +10,12 @@ const qHabitScenes = {
   movement: ['Настроим ходовую часть', 'Пора настроить ходовую часть. Выбери привычки, которые помогут тебе двигаться к своей цели.', 'diagnostics-car.jpg'],
   recovery: ['Настроим режим перезагрузки', 'Даже самому мощному болиду нужно восстановление. Выбери привычки, которые помогут тебе лучше отдыхать.', 'race-car.jpg'],
 };
+const qHabitCardCopy = {
+  'variety-1': ['Пробовать новые продукты и блюда', 'Открывать новые вкусы'],
+  'variety-2': ['Есть без спешки и отвлекающих факторов', 'Наслаждаться процессом'],
+  'variety-3': ['Разделять прием пищи с близкими или коллегами', 'Совмещать еду и общение'],
+  'variety-4': ['Создавать приятную обстановку для еды', 'Превращать прием пищи в приятный ритуал'],
+};
 
 function qHabitOptions(answers, key) {
   return qHabitCatalog[key]?.[answers[key + '_intent']] || [];
@@ -18,7 +24,7 @@ function qHabitOptions(answers, key) {
 function qHabitSelection(answers, key) {
   const goal = answers[key + '_intent'];
   const selection = answers.habit_route?.[key];
-  return selection?.goal === goal && Array.isArray(selection.ids)
+  return selection?.goal === goal && Array.isArray(selection?.ids)
     ? selection : {goal, ids: [], primary: null, custom: ''};
 }
 
@@ -62,15 +68,16 @@ function qHabitGoal(answers, key) {
   return qGarageChoices[key].find(([id]) => id === answers[key + '_intent'])?.[1] || '';
 }
 
-function qHabitHero(title, label, photo, copy = '') {
+function qHabitHero(title, label, photo, copy = '', goal = '') {
   return `<div class="q-habit-hero" style="--habit-photo:url('assets/intro/garage/${photo}')">
     <span class="q-habit-kicker">${label}</span><h1 id="q-title" tabindex="-1">${title}</h1>
-    ${copy ? `<p>${copy}</p>` : ''}</div>`;
+    ${copy ? `<p>${copy}</p>` : ''}
+    ${goal ? `<p class="q-habit-season-goal"><span class="q-habit-kicker">Твоя цель</span> ${esc(goal)}</p>` : ''}</div>`;
 }
 
 function qHabitCoach(copy) {
   return `<div class="q-habit-coach"><img src="assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="50" height="50">
-    <div><span class="q-habit-kicker">Механик</span><p>${copy}</p></div></div>`;
+    <div class="q-habit-speech"><span class="q-habit-kicker">Механик</span><p>${copy}</p></div></div>`;
 }
 
 function qHabitChoices(answers, key) {
@@ -79,26 +86,38 @@ function qHabitChoices(answers, key) {
   const satisfied = choice.goal?.endsWith('satisfied');
   const count = choice.ids.length;
   const [mode, advice] = qHabitModes[Math.min(count, 3)];
-  return `<div class="q-habit-goal"><span class="q-habit-kicker">Твоя цель</span><strong>${esc(qHabitGoal(answers, key))}</strong></div>
-    ${qHabitCoach(satisfied ? 'Если все работает отлично, менять настройки необязательно.' : qHabitScenes[key][1])}
+  const customAvailable = options.some(({id}) => id === 'custom');
+  const customSelected = choice.ids.includes('custom');
+  return `${qHabitCoach(satisfied ? 'Если все работает отлично, менять настройки необязательно.' : qHabitScenes[key][1])}
     <div class="q-habit-line"><h2>${satisfied ? 'Как будем поддерживать результат?' : 'Выбери 1–3 привычки'}</h2>
-      ${satisfied ? '' : `<span class="q-habit-count" aria-live="polite">${count}/3</span>`}</div>
-    <div class="q-habit-grid">${options.map((option, index) => {
+      ${satisfied ? '' : `<span class="q-habit-count" aria-live="polite">Выбрано ${count} из 3</span>`}</div>
+    <div class="q-habit-grid">${options.filter(({id}) => id !== 'custom').map(option => {
       const {id, label} = option;
       const selected = choice.ids.includes(id);
       const main = choice.primary === id;
       const role = selected && id !== 'no-tracker' ? (main ? 'Основная' : 'Дополнительная') : '';
+      const [title, subtitle] = qHabitCardCopy[id] || [label];
       return `<article class="q-habit-card ${selected ? 'is-selected' : ''} ${main ? 'is-primary' : ''}">
         <button type="button" class="q-habit-pick" data-habit-pick="${esc(id)}" aria-pressed="${selected}">
-          <span class="q-habit-card-art q-habit-art-${key}" style="--habit-art-position:${18 + index * 11}%" aria-hidden="true"></span>
-          <span class="q-habit-card-title">${esc(label)} ${role ? `<small>${role}</small>` : ''}</span>
-          <span class="q-habit-check" aria-hidden="true">${selected ? '✓' : ''}</span>
+          <img class="q-habit-card-art" src="assets/habit-photos/${key}/${esc(id)}.jpg" alt="" width="640" height="360" decoding="async">
+          <span class="q-habit-card-copy">
+            <span class="q-habit-card-meta">${role ? `${role} привычка` : 'Привычка'}<span class="q-habit-check" aria-hidden="true">${selected ? '✓' : ''}</span></span>
+            <strong class="q-habit-card-title">${esc(title)}</strong>
+            ${subtitle ? `<span class="q-habit-card-subtitle">${esc(subtitle)}</span>` : ''}
+          </span>
         </button>
-        <button type="button" class="q-habit-info" data-habit-info="${esc(id)}" aria-label="Почему это важно? ${esc(label)}">ⓘ</button>
-        ${role === 'Дополнительная' ? `<button class="btn-secondary q-habit-promote" type="button" data-habit-promote="${esc(id)}">Сделать основной</button>` : ''}
+        <div class="q-habit-card-actions">
+          <button type="button" class="q-habit-info" data-habit-info="${esc(id)}" aria-label="Почему это важно? ${esc(label)}"><span aria-hidden="true">ⓘ</span> Почему это важно?</button>
+          ${role === 'Дополнительная' ? `<button class="q-habit-promote" type="button" data-habit-promote="${esc(id)}">Сделать основной</button>` : ''}
+        </div>
       </article>`;
     }).join('')}</div>
-    ${choice.ids.includes('custom') ? `<label class="field-wrap q-habit-custom"><span class="field-label">Твоя привычка</span>
+    ${customAvailable ? `<div class="q-habit-custom-actions">
+      <button class="btn-secondary q-habit-add" type="button" data-habit-pick="custom" aria-pressed="${customSelected}">${customSelected ? '− Убрать свою привычку' : '+ Добавить свою привычку'}</button>
+      ${customSelected && choice.primary !== 'custom' ? '<button class="btn-secondary" type="button" data-habit-promote="custom">Сделать основной</button>' : ''}
+      ${customSelected && choice.primary === 'custom' ? '<span class="q-habit-count">Основная</span>' : ''}
+    </div>` : ''}
+    ${customSelected ? `<label class="field-wrap q-habit-custom"><span class="field-label">Твоя привычка</span>
       <input class="field-input" data-habit-custom maxlength="250" value="${esc(choice.custom)}" placeholder="Какое конкретное действие ты хочешь выполнять?">
       <span class="muted small">Сформулируй привычку так, чтобы было понятно, выполнена она или нет.</span></label>` : ''}
     <div class="q-habit-mode" aria-live="polite">${satisfied ? 'Сохраняем текущий режим.' : `
@@ -125,7 +144,14 @@ function qHabitSummary(answers) {
     const labels = qHabitLabels(answers, key);
     const optOut = ids.includes('no-tracker');
     return `<section class="q-plan-card">
-      <div class="q-habit-line"><h2>${qStages[index]}</h2><button class="btn-secondary" type="button" data-q-habit-edit="${key}">Изменить привычки</button></div>
+      <div class="q-habit-line">
+        <h2>${qStages[index]}</h2>
+        <button class="icon-btn" type="button" data-q-habit-edit="${key}" title="Изменить привычки" aria-label="Изменить привычки. ${qStages[index]}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 6l4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/>
+          </svg>
+        </button>
+      </div>
       <p class="muted">${esc(qHabitGoal(answers, key))}</p>
       ${optOut ? `<p>${esc(labels[0]?.label)}</p>` : `
         <ul>${labels.map(({label, main}) => `<li>${esc(label)} <small>${main ? 'Основная · идет в зачет' : 'Дополнительная · для себя'}</small></li>`).join('')}</ul>
@@ -143,14 +169,14 @@ function qHabitPage(flow, screen) {
     const done = !qHabitError(answers, key);
     return `<li ${picking && stage === i ? 'aria-current="step"' : ''} class="${done ? 'is-done' : ''}">${done ? '✓ ' : ''}${qStages[i]}</li>`;
   }).join('')}</ol>`;
-  const heading = picking ? qHabitHero(qHabitScenes[screen.key][0], `Сезон ${screen.stage + 1} / 3`, qHabitScenes[screen.key][2])
+  const heading = picking ? qHabitHero(qHabitScenes[screen.key][0], `Сезон ${screen.stage + 1} / 3`, qHabitScenes[screen.key][2], '', qHabitGoal(answers, screen.key))
     : reviewing ? qHabitHero('Твой болид готов к старту!', 'Твой персональный маршрут', 'race-car.jpg', 'Три сезона. Твои цели. Твой темп.')
     : qHabitHero('Еще чуть-чуть!', 'Промежуточный пит-стоп', 'bay.jpg', 'С питанием разобрались. Осталось настроить движение и восстановление.');
   const body = picking ? qHabitChoices(answers, screen.key) : reviewing ? qHabitSummary(answers)
     : qHabitCoach('«Ты пока выбираешь привычки, а я уже выбрал свою – пить кофе на каждом пит-стопе».');
   const label = reviewing ? 'Подтвердить мой маршрут' : !picking ? 'Продолжим настройку →'
     : flow.edit ? 'Вернуться к маршруту' : screen.key === 'recovery' ? 'Посмотреть мой маршрут' : 'Продолжить';
-  return `<div class="questionnaire-shell mx-auto">${header()}<main class="main q-habit-route">
+  return `<div class="questionnaire-shell questionnaire-shell-fluid ${picking ? 'q-habit-picker-shell' : ''} mx-auto">${header()}<main class="main q-habit-route">
     ${progress}${heading}<form id="questionnaire-form" novalidate aria-labelledby="q-title">
     <div id="q-habit-body">${body}</div>
     <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
@@ -196,7 +222,10 @@ function bindQHabitChoices(flow, screen, form, showError) {
     if (previousAngle && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       needle.animate([{transform: previousAngle}, {transform: getComputedStyle(needle).transform}], {duration: 260, easing:'ease-out'});
     }
-    body.querySelector(`[data-habit-pick="${id}"]`)?.focus({preventScroll: true});
+    const focusTarget = id === 'custom' && habitPick && qHabitSelection(flow.answers, key).ids.includes(id)
+      ? body.querySelector('[data-habit-custom]')
+      : body.querySelector(`[data-habit-pick="${id}"]`);
+    focusTarget?.focus({preventScroll: !focusTarget.matches('[data-habit-custom]')});
     refresh();
     qCacheDraft(flow);
     qSaveDraft(flow);

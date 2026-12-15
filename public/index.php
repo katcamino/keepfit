@@ -74,22 +74,79 @@ function habits(array $d,string $id,?string $season=null):array{$season=$season?
     return $out;
 }if(isset($answers['daily_actions'][$season]))return [['id'=>(string)($answers['goals'][$season][0]??1),'name'=>$answers['daily_actions'][$season]]];$goals=$answers['goals'][$season]??[];$out=[];foreach($goals as $i){$i=(int)$i;$name=$catalog[$season][$i-1]??null;if(!$name)continue;if(!empty($answers['daily_actions'][$season]))$name=$answers['daily_actions'][$season];if($i===count($catalog[$season]))$name=trim((string)($answers['custom_goals'][$season]??''))?:$name;$out[]=['id'=>(string)$i,'name'=>$name];}if(!$out){foreach($d['users'] as $u)if($u['id']===$id){$out[]=['id'=>'legacy','name'=>($u['goal']??'')?:'Ежедневная привычка'];break;}}return $out;}
 function seasonChecks(array $d,string $id,?string $season=null):array{$season=$season??seasonKey($d);$h=habits($d,$id,$season);$first=$h[0]['id']??'legacy';return array_values(array_filter($d['checks']??[],fn($x)=>($x['user']??'')===$id&&(($x['season']??$season)===$season)&&in_array((string)($x['habit']??$first),array_column($h,'id'),true)));}
-function scoredChecks(array $d,string $id):array{
-    $habits=habits($d,$id);
+function scoredChecks(array $d,string $id,?string $season=null):array{
+    $habits=habits($d,$id,$season);
     $first=$habits[0]['id']??'legacy';
     $scored=array_column(array_filter($habits,fn($habit)=>$habit['scored']??true),'id');
-    return array_filter(seasonChecks($d,$id),fn($check)=>in_array((string)($check['habit']??$first),$scored,true));
+    return array_filter(seasonChecks($d,$id,$season),fn($check)=>in_array((string)($check['habit']??$first),$scored,true));
+}
+function configuredSeasonStart(array $data, string $season): ?DateTimeImmutable {
+    $currentStart = $season === seasonKey($data) ? ($data['season_start_date'] ?? '') : '';
+    foreach ([$currentStart, $data['season_start_dates'][$season] ?? ''] as $value) {
+        $date = substr(trim((string)$value), 0, 10);
+        $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($parsed && $parsed->format('Y-m-d') === $date) return $parsed;
+    }
+    return null;
+}
+function teamCalendar(array $data, string $team): array {
+    if ($team === '') return [];
+
+    $current = seasonKey($data);
+    $today = new DateTimeImmutable('today');
+    $todayDate = $today->format('Y-m-d');
+    $members = array_filter($data['users'], fn($user) =>
+        ($user['team'] ?? '') === $team && $user['role'] !== 'admin');
+    $seasons = [];
+    foreach (['nutrition', 'movement', 'recovery'] as $key) {
+        $first = configuredSeasonStart($data, $key);
+        $days = [];
+        $marks = [];
+        if ($first) {
+            for ($day = 0; $day < 21; $day++) {
+                $date = $first->modify("+$day days");
+                $days[] = [
+                    'date' => $date->format('Y-m-d'),
+                    'weekday' => (int)$date->format('N'),
+                    'future' => $date > $today,
+                ];
+            }
+            $start = $days[0]['date'];
+            $last = $days[20]['date'];
+            foreach ($members as $member) {
+                $id = $member['id'];
+                $habits = habits($data, $id, $key);
+                $total = count(array_filter($habits, fn($habit) => $habit['scored'] ?? true));
+                $firstHabit = $habits[0]['id'] ?? 'legacy';
+                $byDate = [];
+                foreach (scoredChecks($data, $id, $key) as $check) {
+                    $date = $check['date'] ?? '';
+                    if (($check['season'] ?? $current) !== $key || $date < $start || $date > $last || $date > $todayDate) continue;
+                    $byDate[$date][$check['habit'] ?? $firstHabit] = !empty($check['done']);
+                }
+                foreach ($byDate as $date => $checks) {
+                    $done = count(array_filter($checks));
+                    $marks[$id][$date] = match (true) {
+                        $done === $total => 'done',
+                        $done > 0 => 'partial',
+                        count($checks) === $total => 'missed',
+                        default => 'unmarked',
+                    };
+                }
+            }
+        }
+        $seasons[] = ['key' => $key, 'days' => $days, 'marks' => (object)$marks];
+    }
+    return $seasons;
 }
 function successfulDays(array $d,string $id):int{$by=[];foreach(scoredChecks($d,$id) as $x)if(!empty($x['done']))$by[$x['date']]=true;return min(21,count($by));}
 function progress(array $d,string $id):int{$h=habits($d,$id);$count=count(array_filter($h,fn($habit)=>$habit['scored']??true));if(!$count)return 0;$done=count(array_filter(scoredChecks($d,$id),fn($x)=>!empty($x['done'])));return min(100,(int)round($done/(21*$count)*100));}
 function achievements(array $d,string $id):array{$n=successfulDays($d,$id);$out=[];foreach([1=>'🌱',7=>'⚡',10=>'🎯',14=>'📅',21=>'🏆'] as $days=>$emoji)$out[]=['days'=>$days,'emoji'=>$emoji,'unlocked'=>$n>=$days];return $out;}
 function habitCheckStart(array $data): string {
-    $start = substr(trim((string)($data['season_start_date'] ?? '')), 0, 10);
-    $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $start);
-    return $parsed && $parsed->format('Y-m-d') === $start ? $start : date('Y-m-d', strtotime('-20 days'));
+    return configuredSeasonStart($data, seasonKey($data))?->format('Y-m-d') ?? date('Y-m-d', strtotime('-20 days'));
 }
 function elapsedSeasonDays(array $d):int{
-    $start=trim((string)($d['season_start_date']??''));
+    $start=configuredSeasonStart($d,seasonKey($d))?->format('Y-m-d')??'';
     if($start===''){
         $dates=array_column(array_filter($d['checks']??[],fn($c)=>($c['season']??seasonKey($d))===seasonKey($d)),'date');
         sort($dates);$start=$dates[0]??'';
@@ -199,13 +256,10 @@ function view(array $data): array {
             $entry['team'] = $person['team'] ?? '';
         }
         if ($team !== '' && ($person['team'] ?? '') === $team && $person['role'] !== 'admin') {
-            $answers = $data['questionnaires'][$id]['answers'] ?? [];
             $entry['team_profile'] = [
                 'position' => $person['position'] ?? '',
                 'avatar' => $person['avatar'] ?? '',
                 'photo' => $person['team_photo'] ?? null,
-                'goal_ids' => array_map(fn($ids) => $ids[0] ?? null, $answers['goals'] ?? []),
-                'goal' => $person['goal'] ?? '',
             ];
         }
         if ($admin) {
@@ -239,6 +293,9 @@ function view(array $data): array {
         'users' => $people,
         'teams' => $teams,
         'team_display_name' => $data['team_display_names'][$team] ?? $team,
+        'team_calendar' => teamCalendar($data, $team),
+        'today' => date('Y-m-d'),
+        'season_key' => seasonKey($data),
         'season_day' => elapsedSeasonDays($data),
         'habit_check_start' => habitCheckStart($data),
         'checks' => $checks,
@@ -501,7 +558,16 @@ else{
             if(is_array($answers['details']??null))unset($answers['details'][$key]);
         }
     }
-    if(!is_array($answers['goals']??null))reply(['error'=>'Укажите цели'],422);foreach($catalog as $key=>$max){$vals=$answers['goals'][$key]??null;if(!is_array($vals)||count($vals)!==1||!is_int($vals[0])||$vals[0]<1||$vals[0]>$max)reply(['error'=>'Выберите одну цель для каждого сезона'],422);}$office=$d['questionnaires'][$me['id']]['answers']['office']??$me['office']??'';$name=$me['name'];$expert=$answers['expert_willingness']??'';if(!in_array($expert,['yes','no','depends'],true))reply(['error'=>'Укажите готовность стать экспертом'],422);$ach=$answers['achievement_categories']??[];if(!is_array($ach)||count(array_diff($ach,['nutrition','movement','recovery']))||count($ach)!==count(array_unique($ach)))reply(['error'=>'Некорректные достижения'],422);$description=trim((string)($answers['achievement_description']??''));if(mb_strlen($description)>1000)reply(['error'=>'Описание слишком длинное'],422);if(count($ach)&&!$description)reply(['error'=>'Опишите ваш опыт'],422);$actions=['nutrition'=>['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],'movement'=>['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],'recovery'=>['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']];
+    if(!is_array($answers['goals']??null))reply(['error'=>'Укажите цели'],422);foreach($catalog as $key=>$max){$vals=$answers['goals'][$key]??null;if(!is_array($vals)||count($vals)!==1||!is_int($vals[0])||$vals[0]<1||$vals[0]>$max)reply(['error'=>'Выберите одну цель для каждого сезона'],422);}$office=$d['questionnaires'][$me['id']]['answers']['office']??$me['office']??'';$name=$me['name'];
+    if ($garageScenes) {
+        $previousAnswers = $d['questionnaires'][$me['id']]['answers'] ?? [];
+        $expert = $previousAnswers['expert_willingness'] ?? '';
+        $ach = $previousAnswers['achievement_categories'] ?? [];
+        $description = $previousAnswers['achievement_description'] ?? '';
+    } else {
+        $expert=$answers['expert_willingness']??'';if(!in_array($expert,['yes','no','depends'],true))reply(['error'=>'Укажите готовность стать экспертом'],422);$ach=$answers['achievement_categories']??[];if(!is_array($ach)||count(array_diff($ach,['nutrition','movement','recovery']))||count($ach)!==count(array_unique($ach)))reply(['error'=>'Некорректные достижения'],422);$description=trim((string)($answers['achievement_description']??''));if(mb_strlen($description)>1000)reply(['error'=>'Описание слишком длинное'],422);if(count($ach)&&!$description)reply(['error'=>'Опишите ваш опыт'],422);
+    }
+    $actions=['nutrition'=>['Придерживаться индивидуального плана питания с умеренным дефицитом калорий','Собирать хотя бы один основной прием пищи по принципу сбалансированной тарелки','Поддерживать достаточное потребление жидкости в течение дня с учетом индивидуальных потребностей','Чередовать привычные продукты и блюда','Придерживаться индивидуального режима питания','Соблюдать выбранное ограничение на сегодня'],'movement'=>['Выполнять индивидуальную цель по количеству шагов или выбранной активности','Делать короткие двигательные перерывы в течение рабочего дня согласно индивидуальной норме','Выполнять выбранную разминку или танцевальную паузу в течение 5–10 минут','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану','Выполнять запланированную тренировку или соблюдать день восстановления согласно индивидуальному плану'],'recovery'=>['Выделять достаточно времени на ночной сон с учетом индивидуальной потребности','Придерживаться выбранного времени отхода ко сну и пробуждения','Откладывать телефон и другие экраны за выбранное время до сна','Проводить время на воздухе и/или на природе','Уделять время одному из выбранных способов расслабления','Выполнять хотя бы одно запланированное занятие для отдыха и восстановления']];
     if ($garageScenes) {
         try {
             $sceneAnswers['habit_route'] = validateHabitRoute($answers);
