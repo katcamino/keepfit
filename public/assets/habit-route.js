@@ -192,13 +192,13 @@ function qHabitSummary(answers) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 6l4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/></svg>
           </button>
           <p>Моя цель</p><strong>${esc(qHabitGoal(answers, key))}</strong>
-          ${extras.length ? `<details><summary>Для себя · ${extras.length}</summary><ul>${extras.map(item => `<li>${esc(item.label)}</li>`).join('')}</ul></details>` : ''}
+          ${extras.length ? `<details><summary>Для себя · ${extras.length}</summary><ul>${extras.map(item => `<li>${item.id === 'custom' ? readable(item.label,'Своя привычка',24) : esc(item.label)}</li>`).join('')}</ul></details>` : ''}
         </div>
         ${previous.map(source => `<div class="q-route-habit is-kept">
-          ${qRouteIcon('check')}<div><b>Поддерживаю</b>${esc(source.main.label)}</div>
+          ${qRouteIcon('check')}<div><b>Поддерживаю</b>${source.main.id === 'custom' ? readable(source.main.label,'Своя привычка',24) : esc(source.main.label)}</div>
         </div>`).join('')}
         ${main ? `<div class="q-route-habit is-main">
-          ${qRouteIcon(index ? 'add' : 'target')}<div><b>${main.id === 'keep-tracker' ? 'Сохраняю режим' : 'Новая привычка'}</b>${esc(main.label)}</div>
+          ${qRouteIcon(index ? 'add' : 'target')}<div><b>${main.id === 'keep-tracker' ? 'Сохраняю режим' : 'Новая привычка'}</b>${main.id === 'custom' ? readable(main.label,'Своя привычка',24) : esc(main.label)}</div>
         </div>` : `<div class="q-route-habit"><div>${esc(skipped?.label || '')}</div></div>`}
         ${previous.length ? '<svg class="q-map-arrow" viewBox="0 0 40 24" aria-hidden="true"><path fill="currentColor" d="M0 0h9l10 12L9 24H0l10-12zm21 0h9l10 12-10 12h-9l10-12z"/></svg>' : ''}
       </li>`;
@@ -282,6 +282,7 @@ function bindQHabitChoices(flow, screen, form, showError) {
     const oldNeedle = body.querySelector('.q-habit-needle');
     const previousAngle = oldNeedle && getComputedStyle(oldNeedle).transform;
     body.innerHTML = qHabitChoices(flow.answers, key);
+    addTextPreviews(body);
     const needle = body.querySelector('.q-habit-needle');
     if (needle && previousAngle && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       needle.animate([{transform: previousAngle}, {transform: getComputedStyle(needle).transform}], {duration: 260, easing:'ease-out'});

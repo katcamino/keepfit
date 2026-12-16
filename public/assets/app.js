@@ -44,6 +44,7 @@ function filterAdminParticipants(select) {
     if (!row.hidden) hasVisibleRows = true;
   }
   participants.querySelector('.admin-participants-empty').hidden = hasVisibleRows;
+  pageAdminTable(participants);
 }
 
 function adminParticipants() {
@@ -76,7 +77,7 @@ function adminParticipants() {
     <div class="scroll"><table class="admin-table">
       <tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th class="admin-questionnaire-status">Статус анкеты</th></tr>
       ${rows.map(({ user, status, statusKey, hidden }) => `<tr data-questionnaire-status="${statusKey}" ${hidden ? 'hidden' : ''}>
-        <td>${esc(user.name)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.progress}%</td>
+        <td>${readable(user.name,'Участник',24)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.progress}%</td>
         <td><input class="field-input" type="number" min="0" max="7" value="${user.chances}"
           data-user-id="${esc(user.id)}" onchange="act('chances',{id:this.dataset.userId,value:+this.value})"></td>
         <td class="admin-questionnaire-status">${questionnaireBadge(status)}</td>
@@ -127,8 +128,10 @@ function navigation(user) {
 function showModal(title, body, closeLabel = 'Закрыть', extraClass = '') {
   const dialog = document.createElement('dialog');
   dialog.className = `adm-card adm-card-accent modal-card modal-backdrop ${extraClass}`;
-  dialog.setAttribute('aria-labelledby', 'modal-title');
-  dialog.innerHTML = `<h2 id="modal-title">${title}</h2>${body}<form method="dialog"><button class="btn-primary">${closeLabel}</button></form>`;
+  const heading = 'modal-title-' + document.querySelectorAll('dialog').length;
+  dialog.setAttribute('aria-labelledby', heading);
+  dialog.innerHTML = `<h2 id="${heading}">${title}</h2>${body}<form method="dialog"><button class="btn-primary">${closeLabel}</button></form>`;
+  addTextPreviews(dialog);
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), {once: true});
   dialog.showModal();
@@ -138,6 +141,121 @@ function showModal(title, body, closeLabel = 'Закрыть', extraClass = '') 
 matchMedia('(max-width: 860px)').addEventListener('change', event => {
   if (!event.matches) $('#mobile-nav[open]')?.close();
 });
+
+const laptop = matchMedia('(min-width: 1000px) and (min-height: 580px)');
+
+// Keep the full value in the DOM. Only the compact layout limits the preview.
+function readable(value, title, threshold = 60) {
+  const text = String(value ?? '');
+  if (text.length <= threshold && !text.includes('\n')) return esc(text);
+  return `<button type="button" class="read-text" data-heading="${esc(title)}" title="Открыть текст целиком">
+    <span>${esc(text)}</span><i aria-hidden="true">↗</i></button>`;
+}
+
+function addTextPreviews(root) {
+  for (const field of root.querySelectorAll('textarea.field-input, input.field-input:not([type]), input.field-input[type=text]')) {
+    if (field.closest('.text-entry')) continue;
+    const wrapper = document.createElement('span');
+    wrapper.className = 'text-entry';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.title = 'Прочитать текст целиком';
+    open.setAttribute('aria-label', open.title);
+    open.textContent = '↗';
+    field.before(wrapper);
+    wrapper.append(field, open);
+    const update = () => { open.hidden = field.value.length < 12 && !field.value.includes('\n'); };
+    field.addEventListener('input', update);
+    open.onclick = () => readPages(field.labels?.[0]?.querySelector('.field-label')?.textContent ||
+      field.getAttribute('aria-label') || field.placeholder || 'Полный текст', field.value);
+    update();
+  }
+}
+
+document.addEventListener('reset', event => {
+  queueMicrotask(() => event.target.querySelectorAll('.text-entry > button').forEach(button => {
+    button.hidden = !button.previousElementSibling.value;
+  }));
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('.read-text');
+  if (button) readPages(button.dataset.heading, button.querySelector('span').textContent);
+});
+
+function readPages(title, text, source) {
+  const dialog = showModal(esc(title), `<div class="reader-page" aria-live="polite"></div>
+    <nav aria-label="Страницы текста">
+      <button type="button" class="btn-secondary">← Назад</button>
+      <span></span>
+      <button type="button" class="btn-secondary">Далее →</button>
+      ${source ? '<button type="button" class="btn-secondary">Все ответы анкеты</button>' : ''}
+    </nav>`, 'Закрыть', 'text-reader');
+  const page = dialog.querySelector('.reader-page');
+  const [back, status, next, toggle] = dialog.querySelector('nav').children;
+  const segmenter = new Intl.Segmenter('ru');
+  let raw = false, start = 0, end = 0, history = [];
+  function display() {
+    const value = raw ? source : text;
+    // Measure against the real line wraps, including explicit newlines and emoji.
+    const tail = value.slice(start);
+    const offsets = Array.from(segmenter.segment(tail), part => part.index);
+    offsets.push(tail.length);
+    let low = 0, high = offsets.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      page.textContent = tail.slice(0, offsets[middle]);
+      if (page.scrollHeight <= page.clientHeight) low = middle;
+      else high = middle - 1;
+    }
+    end = start + (offsets[low] || offsets[1] || 0);
+    page.textContent = value.slice(start, end);
+    back.disabled = !history.length;
+    next.disabled = end >= value.length;
+    status.textContent = 'Страница ' + (history.length + 1);
+  }
+  back.onclick = () => { start = history.pop(); display(); };
+  next.onclick = () => { history.push(start); start = end; display(); };
+  function reset() {
+    start = 0;
+    history = [];
+    display();
+  }
+  if (toggle) toggle.onclick = () => {
+    raw = !raw;
+    toggle.textContent = raw ? 'К сводке' : 'Все ответы анкеты';
+    reset();
+  };
+  const observer = new ResizeObserver(reset);
+  observer.observe(page);
+  dialog.addEventListener('close', () => observer.disconnect(), {once:true});
+  display();
+}
+
+// Keep the original DOM and form values when changing pages or resizing.
+function paginate(container, items, size, label, initial = 0) {
+  const rows = Array.from(items);
+  const count = Math.ceil(rows.length / size);
+  const controls = document.createElement('nav');
+  controls.className = 'page-controls';
+  controls.setAttribute('aria-label', label);
+  controls.innerHTML = '<button type="button" class="btn-secondary">← Назад</button><span aria-live="polite"></span><button type="button" class="btn-secondary">Далее →</button>';
+  const [back, status, next] = controls.children;
+  let current = initial;
+  function select(index) {
+    current = Math.max(0, Math.min(count - 1, index));
+    rows.forEach((row, i) => row.classList.toggle('off-page', Math.floor(i / size) !== current));
+    status.textContent = `${current + 1} / ${count}`;
+    back.disabled = current === 0;
+    next.disabled = current === count - 1;
+    controls.dataset.page = current;
+  }
+  back.onclick = () => select(current - 1);
+  next.onclick = () => select(current + 1);
+  if (count > 1) container.append(controls);
+  select(initial);
+  return select;
+}
 
 function renderWelcomeBanners(startPath = questionnairePath) {
   const benefits = [
@@ -208,6 +326,12 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       </div>
     </div>
   </main>`;
+  const banners = $('.welcome-banners');
+  paginate(banners, banners.children, 1, 'Знакомство с программой');
+  const controls = banners.querySelector('.page-controls');
+  controls.addEventListener('click', () => {
+    if (controls.lastElementChild.disabled) banners.querySelector('.welcome-banners__cta').focus({preventScroll: true});
+  });
   $('.welcome-banners__scroll').addEventListener('click', () => {
     $('.welcome-banners__program').scrollIntoView({
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
@@ -230,7 +354,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       observer.unobserve(target);
     }
   }, {threshold: 0.15});
-  document.querySelectorAll('.welcome-banners > :not(.welcome-banners__finish), .welcome-banners__tile')
+  document.querySelectorAll('.welcome-banners > :not(.welcome-banners__finish,.page-controls), .welcome-banners__tile')
     .forEach(element => observer.observe(element));
   observer.observe(carCover);
 
@@ -682,6 +806,15 @@ function render({skipTeamReveal = false} = {}) {
     </dialog>
   </div>`;
   bindForms();
+  addTextPreviews($('.shell .main'));
+  if (tab === 'admin') setupAdminPages();
+  if (tab === 'experts') pageExperts();
+  if (tab === 'rating') pageStandings();
+  if (tab === 'draw') {
+    const standings = $('.shell .main > .adm-card:last-child');
+    const rows = [...standings.querySelectorAll('.item')];
+    paginate(standings, rows, 8, 'Рейтинг шансов', Math.floor(rows.findIndex(row => row.matches('.my-rank')) / 8));
+  }
   if (tab === 'team') bindTeam();
   if (tab === 'team-chat' && user.team) bindTeamChat();
 }
@@ -697,6 +830,7 @@ function showRatingView(view) {
   if (ratingView === view) return;
   ratingView = view;
   $('.race-rating').outerHTML = ratingPage();
+  pageStandings();
   $('.race-switch [aria-pressed="true"]').focus({preventScroll: true});
 }
 
@@ -743,7 +877,7 @@ function teamRating() {
   };
   const teamLabel = team => {
     const name = colorName(team);
-    return esc(Object.hasOwn(liveries, name) ? `${name} команда` : team.display_name || team.name);
+    return Object.hasOwn(liveries, name) ? `${name} команда` : team.display_name || team.name;
   };
   const liveryStyle = team => {
     const name = colorName(team);
@@ -765,7 +899,7 @@ function teamRating() {
       <path d="M29 15h42v11c0 14-7 24-17 29v11l9 5 3 6H34l3-6 9-5V55c-10-5-17-15-17-29Z" fill="url(#race-gold)" stroke="#ffdc8a"/>
       <path d="M32 17h36M39 71h22" stroke="#fff1bc" stroke-width="2"/>
     </svg>
-    <div class="race-leader-name"><p>P01 <span>Лидер гонки</span></p><h2>${teamLabel(leader)}</h2></div>
+    <div class="race-leader-name"><p>P01 <span>Лидер гонки</span></p><h2>${readable(teamLabel(leader),'Лидер гонки',22)}</h2></div>
     <strong>${Number(leader.progress) || 0}<small>%</small></strong>
   </div>
   <ol class="race-positions" aria-label="Рейтинг команд" role="list">
@@ -774,7 +908,7 @@ function teamRating() {
       const progress = Math.max(0, Math.min(100, Number(team.progress) || 0));
       return `<li class="race-position ${mine ? 'race-my-team' : ''}" style="${liveryStyle(team)};--team-progress:${progress}%">
         <strong class="race-place">P${String(index + 1).padStart(2, '0')}</strong>
-        <div class="race-team-name"><span>${teamLabel(team)}</span>${mine ? '<small>Ваша команда</small>' : ''}</div>
+        <div class="race-team-name"><span>${readable(teamLabel(team),'Команда',19)}</span>${mine ? '<small>Ваша команда</small>' : ''}</div>
         <div class="race-lane" aria-hidden="true"><div class="race-trail"><span class="race-car"></span></div></div>
         <strong class="race-score">${progress}%</strong>
       </li>`;
@@ -901,6 +1035,15 @@ function participantRatings() {
   }).join('')}</div>`;
 }
 
+function pageStandings() {
+  document.querySelectorAll('.race-person-board').forEach(board => {
+    board.querySelector('.page-controls')?.remove();
+    const rows = [...board.querySelectorAll('.race-positions > li:not([hidden])')];
+    const mine = rows.findIndex(row => row.matches('.race-my-team'));
+    paginate(board, rows, 5, board.querySelector('h2').textContent, Math.floor(mine / 5));
+  });
+}
+
 function toggleRaceStandings(button) {
   const expanded = button.getAttribute('aria-expanded') === 'true';
   const list = document.getElementById(button.getAttribute('aria-controls'));
@@ -908,7 +1051,8 @@ function toggleRaceStandings(button) {
   list.querySelectorAll('.race-standings-gap').forEach(row => { row.hidden = !expanded; });
   button.setAttribute('aria-expanded', String(!expanded));
   button.textContent = expanded ? `Показать весь рейтинг (${list.querySelectorAll('.race-position').length})` : 'Свернуть рейтинг';
-  if (expanded) button.scrollIntoView({block: 'nearest'});
+  pageStandings();
+  if (expanded && !laptop.matches) button.scrollIntoView({block: 'nearest'});
 }
 
 function renderPitStop() {
@@ -992,7 +1136,7 @@ function teamCalendarTable(members, seasons) {
     </tr><tr>${groups.flatMap(group => group.columns.map(({day, number, classes}) =>
       `<th scope="col" class="${classes}" title="${esc(day?.date || '')}">${number}<small>${teamCalendarWeekdays[(day?.weekday ?? 0) - 1] || '—'}</small></th>`
     )).join('')}</tr></thead>
-    <tbody>${members.map(member => `<tr><th class="calendar-member" scope="row">${esc(member.name)}</th>
+    <tbody>${members.map(member => `<tr><th class="calendar-member" scope="row">${readable(member.name,'Участник',14)}</th>
       ${groups.flatMap(group => group.columns.map(({day, classes}) => {
         const status = !day ? 'undated' : day.future ? 'future' : group.marks[member.id]?.[day.date] || 'unmarked';
         const label = teamCalendarStatuses[status];
@@ -1006,6 +1150,7 @@ function teamCalendarSection(members) {
   if (!members.length || !seasons.length) return '';
   return `<section class="team-calendar" aria-labelledby="team-calendar-heading">
     <header><div><h2 id="team-calendar-heading">Командная телеметрия</h2><p>Привычки в командном зачёте</p></div>
+      <button type="button" class="btn-secondary calendar-back">← К команде</button>
       <label>Сезон <select class="field-input team-calendar-filter"><option value="">Все сезоны</option>
         ${seasons.map(season => `<option value="${season.key}">${teamCalendarSeasons[season.key]}</option>`).join('')}
       </select></label>
@@ -1027,7 +1172,7 @@ function teamPage() {
   const noun = new Intl.PluralRules('ru').select(members.length);
   const roster = `${members.length} ${{one:'участник', few:'участника', many:'участников', other:'участника'}[noun]}`;
   return `<section class="team-page">
-    <header class="team-heading"><h1>Твоя команда: <strong>${esc(state.team_display_name || me.team)}</strong></h1>
+    <header class="team-heading"><h1>Твоя команда: <strong>${readable(state.team_display_name || me.team,'Команда',25)}</strong></h1>
       ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="team-edit" type="button" aria-label="Изменить название команды">${teamIcon('m4 16-1 5 5-1L21 7l-4-4L4 16Zm11-11 4 4')}</button>` : ''}
       <div class="team-heading-meta"><p>${roster} · ${state.season_day ? `Полумарафон: день ${state.season_day} из 21` : 'Полумарафон ещё не начался'}</p>
         ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="btn-secondary team-photo-edit" type="button">${teamIcon('M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12H3V7a1 1 0 0 1 1-1Zm8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z')}${myPortrait ? 'Заменить своё фото' : 'Загрузить своё фото'}</button>` : ''}
@@ -1043,7 +1188,7 @@ function teamPage() {
         return `<div class="team-member">
           <span class="team-portrait" aria-hidden="true"><span>${esc(initials)}</span>${avatar ? `<img src="${esc(avatar)}" alt="" onerror="this.remove()">` : ''}</span>
           <span class="team-number">${String(index + 1).padStart(2, '0')}</span>
-          <span class="team-member-name"><strong>${esc(user.name)}</strong><small>${esc(profile.position || (expert ? 'Эксперт' : ''))}</small></span>
+          <span class="team-member-name"><strong>${readable(user.name,'Участник',20)}</strong><small>${readable(profile.position || (expert ? 'Эксперт' : ''),'Должность',25)}</small></span>
         </div>`;
       }).join('')}</div>
       <button class="team-arrow team-next" type="button" aria-label="Следующий участник" hidden>${teamIcon('m9 6 6 6-6 6')}</button>
@@ -1061,6 +1206,7 @@ function teamPage() {
       </section>
     </div>
     <button class="team-chat-btn" type="button" onclick="go('team-chat')">${teamIcon(teamChatIcon)}Чат команды</button>
+    ${members.length && state.team_calendar?.length ? '<button type="button" class="btn-secondary calendar-open">Командная телеметрия →</button>' : ''}
     ${teamCalendarSection(members)}
   </section>`;
 }
@@ -1150,7 +1296,7 @@ function bindTeam() {
     const form = $('form[data-api="team_name"]');
     form.onsubmit = async event => {
       event.preventDefault();
-      const submit = form.querySelector('button');
+      const submit = form.querySelector('.btn-primary');
       submit.disabled = true;
       try {
         state = await api('team_name', Object.fromEntries(new FormData(form)));
@@ -1171,13 +1317,30 @@ function bindTeam() {
   if (!track) return;
   const members = state.users.filter(user => user.team === state.me.team && user.role !== 'admin');
   const cards = [...track.children];
-  $('.team-calendar-filter')?.addEventListener('change', event => {
-    const key = event.currentTarget.value;
+  const seasonFilter = $('.team-calendar-filter');
+  function refreshCalendar() {
+    const key = seasonFilter.value;
     const seasons = state.team_calendar.filter(season => !key || season.key === key);
     const calendar = $('.team-calendar-scroll');
     calendar.innerHTML = teamCalendarTable(members, seasons);
     calendar.scrollLeft = 0;
-  });
+    const section = calendar.closest('.team-calendar');
+    section.querySelector('.page-controls')?.remove();
+    paginate(section, calendar.querySelectorAll('tbody tr'), 8, 'Участники команды');
+  }
+  if (seasonFilter) {
+    seasonFilter.onchange = refreshCalendar;
+    $('.calendar-open').onclick = () => {
+      $('.team-page').classList.add('calendar-visible');
+      seasonFilter.value = state.team_calendar.find(s => s.key === state.season_key)?.key || state.team_calendar[0].key;
+      refreshCalendar();
+      seasonFilter.focus();
+    };
+    $('.calendar-back').onclick = () => {
+      $('.team-page').classList.remove('calendar-visible');
+      $('.calendar-open').focus();
+    };
+  }
 
   const previous = $('.team-prev');
   const next = $('.team-next');
@@ -1226,12 +1389,18 @@ function bindTeamChat() {
   const error = $('.team-chat .error');
   let latestRequest = 0;
   let sending = false;
+  let previousMarkup;
   function showMessages(messages) {
     if (!log.isConnected) return;
-    const markup = messages.map(message => `<article><b>${esc(message.name)}</b> <time datetime="${esc(message.date)}">${esc(new Date(message.date).toLocaleString('ru', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}))}</time><p>${esc(message.text)}</p></article>`).join('') || '<p>Сообщений пока нет</p>';
-    if (markup === log.innerHTML) return;
+    const markup = messages.map(message => `<article><b>${readable(message.name,'Автор сообщения',28)}</b> <time datetime="${esc(message.date)}">${esc(new Date(message.date).toLocaleString('ru', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}))}</time><p>${readable(message.text,'Сообщение команды',80)}</p></article>`).join('') || '<p>Сообщений пока нет</p>';
+    if (markup === previousMarkup) return;
+    previousMarkup = markup;
+    const controls = form.querySelector('.page-controls');
+    const page = controls && !controls.lastElementChild.disabled ? Number(controls.dataset.page) : Infinity;
+    controls?.remove();
     const atBottom = log.scrollHeight - log.clientHeight - log.scrollTop < 24;
     log.innerHTML = markup;
+    paginate(form, log.children, 3, 'История сообщений', page);
     if (atBottom) log.scrollTop = log.scrollHeight;
   }
   async function load(data) {
@@ -1253,7 +1422,7 @@ function bindTeamChat() {
     event.preventDefault();
     if (sending) return;
     sending = true;
-    const button = form.querySelector('button');
+    const button = form.querySelector('[type=submit]');
     button.disabled = true;
     await load(Object.fromEntries(new FormData(form)));
     sending = false;
@@ -1282,15 +1451,77 @@ if(tab==='team-chat'&&u.team)return teamChatPage();
 if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${esc(x.text)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${esc(x.text)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
 
-function expertQuestion(id){const x=state.experts.find(e=>e.id===id);if(!x)return;const question=prompt('Ваш вопрос эксперту '+x.name+':');if(question&&question.trim())act('expert_question',{id,question:question.trim()})}
+function expertQuestion(id) {
+  const expert = state.experts.find(item => item.id === id);
+  if (!expert) return;
+  const dialog = showModal('Вопрос эксперту', `<p>${readable(expert.name,'Эксперт',40)}</p>
+    <form><label class="field-wrap"><span class="field-label">Ваш вопрос</span>
+      <textarea name="question" class="field-input" rows="6" minlength="2" maxlength="2000" required></textarea>
+    </label><button class="btn-primary">Отправить</button></form>`, 'Отмена', 'expert-question');
+  const form = dialog.querySelector('form');
+  form.onsubmit = event => {
+    event.preventDefault();
+    const question = form.elements.question.value.trim();
+    if (question.length < 2) {
+      form.elements.question.setCustomValidity('Введите не менее двух символов');
+      form.elements.question.reportValidity();
+      form.elements.question.oninput = () => form.elements.question.setCustomValidity('');
+      return;
+    }
+    dialog.close();
+    act('expert_question', {id, question});
+  };
+}
 function expertEdit(x){return `<form data-api="expert_self" class="form"><input type="hidden" name="id" value="${esc(x.id)}"><label class="field-wrap"><span class="field-label">Спроси меня про…</span><textarea class="field-input" name="help" required maxlength="600">${esc(x.help)}</textarea></label><label class="field-wrap"><span class="field-label">Компетенции</span><textarea class="field-input" name="competencies" maxlength="600">${esc(x.competencies||'')}</textarea></label><label class="field-wrap"><span class="field-label">Основание экспертности</span><select class="field-input" name="basis"><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select></label><button class="btn-primary">Сохранить профиль</button></form>`}
-function expertsPage(){const categories=['Питание','Движение','Восстановление'];const experts=(state.experts||[]).filter(x=>x.active!==false);if(expertSelected!==null){const x=experts.find(e=>e.id===expertSelected);if(!x){expertSelected=null;return expertsPage()}const own=x.user_id===state.me.id;return `<div class="expert-view"><button class="btn-secondary" onclick="expertSelected=null;render()">← Все эксперты</button><div class="expert-detail adm-card adm-card-accent"><div class="expert-avatar big">${esc((x.name||'?').slice(0,1))}</div><div><span class="act-badge-ok">${esc(x.category)}</span><h1>${esc(x.name)}</h1><h2>Спроси меня про…</h2><p>${esc(x.help)}</p><h2>Основание экспертности</h2><p>${x.basis==='professional'?'Профессиональные знания':x.basis==='personal'?'Личный опыт':'Не указано'}</p>${x.competencies?`<h2>Компетенции</h2><p>${esc(x.competencies)}</p>`:''}<h2>Тематические ачивки</h2><div class="ach">${(x.achievements||[]).filter(a=>a.category===x.category).map(a=>`<span class="act-badge-ok">${esc(a.emoji||'★')} ${esc(a.title)}</span>`).join('')||'<p class="muted">Пока нет тематических ачивок</p>'}</div><button class="btn-primary" onclick="expertQuestion('${x.id}')">Задать вопрос</button>${own?`<h2>Редактировать профиль</h2>${expertEdit(x)}`:''}</div></div></div>`}
+function expertsPage(){const categories=['Питание','Движение','Восстановление'];const experts=(state.experts||[]).filter(x=>x.active!==false);if(expertSelected!==null){const x=experts.find(e=>e.id===expertSelected);if(!x){expertSelected=null;return expertsPage()}const own=x.user_id===state.me.id;return `<div class="expert-view"><button class="btn-secondary" onclick="expertSelected=null;render()">← Все эксперты</button><div class="expert-detail adm-card adm-card-accent"><div class="expert-avatar big">${esc((x.name||'?').slice(0,1))}</div><div><span class="act-badge-ok">${esc(x.category)}</span><h1>${readable(x.name,'Эксперт',32)}</h1><h2>Спроси меня про…</h2><p>${readable(x.help,'Спроси меня про…',80)}</p><h2>Основание экспертности</h2><p>${x.basis==='professional'?'Профессиональные знания':x.basis==='personal'?'Личный опыт':'Не указано'}</p>${x.competencies?`<h2>Компетенции</h2><p>${readable(x.competencies,'Компетенции',80)}</p>`:''}<h2>Тематические ачивки</h2><div class="ach">${(x.achievements||[]).filter(a=>a.category===x.category).map(a=>`<span class="act-badge-ok">${esc(a.emoji||'★')} ${esc(a.title)}</span>`).join('')||'<p class="muted">Пока нет тематических ачивок</p>'}</div><button class="btn-primary" onclick="expertQuestion('${x.id}')">Задать вопрос</button></div>${own?`<div class="expert-editor"><h2>Редактировать профиль</h2>${expertEdit(x)}</div>`:''}</div></div>`}
 const visible=experts.filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));return `<div class="expert-heading"><div><h1>Эксперты BGP</h1><p class="muted">Получай поддержку и советы от экспертов по теме марафона</p></div><input id="expert-search" class="field-input expert-search" type="search" placeholder="Поиск по имени..." value="${esc(expertSearch)}" oninput="expertSearch=this.value;updateExperts()" aria-label="Поиск по имени"></div><div class="expert-tabs">${categories.map((c,i)=>`<button class="expert-tab btn-secondary ${expertCategory===c?'chosen':''}" onclick="expertCategory=expertCategory==='${c}'?'Все':'${c}';render()"><span>${['♜','⚒','☾'][i]}</span>${c}</button>`).join('')}</div><div id="expert-results">${expertResults(visible,categories)}</div>`}
-function expertResults(visible,categories){return categories.map(c=>{const items=visible.filter(x=>x.category===c);return items.length?`<section class="expert-section"><h2>${c}</h2><div class="expert-grid">${items.map(x=>`<article class="expert-tile adm-card adm-card-accent"><button class="expert-open icon-btn" onclick="expertSelected='${x.id}';render()" aria-label="Открыть профиль ${esc(x.name)}">›</button><div class="expert-avatar">${esc(x.name.slice(0,1))}</div><div class="expert-tile-body"><h3>${esc(x.name)}</h3><p class="muted small">Спроси меня про… ${esc(x.help)}</p><button class="expert-link btn-secondary" onclick="expertQuestion('${x.id}')">Задать вопрос</button></div></article>`).join('')}</div></section>`:''}).join('')||'<p class="muted">По вашему запросу эксперты не найдены.</p>'}
+function expertResults(visible,categories){return categories.map(c=>{const items=visible.filter(x=>x.category===c);return items.length?`<section class="expert-section"><h2>${c}</h2><div class="expert-grid">${items.map(x=>`<article class="expert-tile adm-card adm-card-accent"><button class="expert-open icon-btn" onclick="expertSelected='${x.id}';render()" aria-label="Открыть профиль ${esc(x.name)}">›</button><div class="expert-avatar">${esc(x.name.slice(0,1))}</div><div class="expert-tile-body"><h3>${readable(x.name,'Эксперт',24)}</h3><p class="muted small">Спроси меня про… ${readable(x.help,'Спроси меня про…',80)}</p><button class="expert-link btn-secondary" onclick="expertQuestion('${x.id}')">Задать вопрос</button></div></article>`).join('')}</div></section>`:''}).join('')||'<p class="muted">По вашему запросу эксперты не найдены.</p>'}
 function adminExperts(){return `<form data-api="expert_admin" class="form"><input type="hidden" name="operation" value="create"><input class="field-input" name="name" placeholder="Имя эксперта" required><select class="field-input" name="category"><option>Питание</option><option>Движение</option><option>Восстановление</option></select><select class="field-input" name="user_id"><option value="">Без привязки к аккаунту</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" placeholder="Спроси меня про…" required><select class="field-input" name="basis"><option value="">Основание экспертности</option><option value="professional">Профессиональные знания</option><option value="personal">Личный опыт</option></select><button class="btn-primary">Назначить эксперта</button></form>${state.experts.map(x=>`<div class="item"><b>${esc(x.name)}</b> · ${esc(x.category)} · ${x.active===false?'Отключен':'Активен'}<form class="form" data-api="expert_admin"><input type="hidden" name="operation" value="update"><input type="hidden" name="id" value="${esc(x.id)}"><input class="field-input" name="name" value="${esc(x.name)}" required><select class="field-input" name="category">${['Питание','Движение','Восстановление'].map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><select class="field-input" name="user_id"><option value="">Без привязки</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}" ${x.user_id===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" value="${esc(x.help)}" required><input class="field-input" name="competencies" value="${esc(x.competencies||'')}" placeholder="Компетенции"><select class="field-input" name="basis"><option value="">Не указано</option><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select><select class="field-input" name="active"><option value="1" ${x.active!==false?'selected':''}>Включен</option><option value="0" ${x.active===false?'selected':''}>Отключен</option></select><button class="btn-secondary">Сохранить изменения</button></form></div>`).join('')}`}
-function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats)}
+function pageExperts() {
+  const results = $('#expert-results');
+  if (!results) return;
+  const tiles = results.querySelectorAll('.expert-tile');
+  paginate(results, tiles, 3, 'Эксперты');
+}
+
+function pageAdminTable(section) {
+  const table = section.querySelector('.admin-table');
+  if (!table) return;
+  const wrapper = table.closest('.scroll');
+  wrapper.querySelector('.page-controls')?.remove();
+  paginate(wrapper, table.querySelectorAll('tr:not(:first-child):not([hidden])'), 4, 'Строки таблицы');
+}
+
+let adminSection = 0;
+function setupAdminPages() {
+  const main = $('.shell .main');
+  const sections = [...main.querySelectorAll(':scope > .adm-card')];
+  const menu = document.createElement('select');
+  menu.className = 'field-input admin-sections';
+  menu.setAttribute('aria-label', 'Раздел админ-панели');
+  sections.forEach((section, index) => {
+    menu.add(new Option(section.querySelector('h2').textContent, index));
+    pageAdminTable(section);
+    const items = section.querySelectorAll(':scope > .item');
+    if (items.length) paginate(section, items, 1, 'Записи раздела');
+    items.forEach(item => {
+      const members = item.querySelectorAll(':scope > .item');
+      if (members.length) paginate(item, members, 2, 'Состав команды');
+    });
+  });
+  menu.onchange = () => {
+    adminSection = menu.selectedIndex;
+    sections.forEach((section, index) => section.classList.toggle('off-page', index !== adminSection));
+  };
+  main.querySelector('.hero').append(menu);
+  menu.selectedIndex = adminSection;
+  menu.onchange();
+}
+
+
+function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats);pageExperts()}
 
 function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});questionnaire=null;state=null;tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
 if('serviceWorker' in navigator) navigator.serviceWorker.register(basePath+'sw.js').catch(()=>{});
@@ -1895,6 +2126,7 @@ function qNavigate(flow, position) {
 
 function bindQuestionnaire() {
   const form = $('#questionnaire-form');
+  if (form) addTextPreviews(form);
   const flow = qFlow();
   const screen = qRoute(flow.answers).find(item => item.id === flow.position);
   if (screen.type === 'diagnostics') {
@@ -2055,14 +2287,14 @@ function showErrorOnScreen(flow, message) {
 }
 
 
-function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${esc(state.users.find(u=>u.id===x.id)?.name||x.id)}</td><td>${questionnaireBadge(x)}</td><td>${(x.completed||x.draft)?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
+function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${readable(state.users.find(u=>u.id===x.id)?.name||x.id,'Участник',24)}</td><td>${questionnaireBadge(x)}</td><td>${(x.completed||x.draft)?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
 function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],
   ['Анкеты','▤',filled],
   ['Без анкеты','○',users.length-filled],
   ['Команды','▥',d.status==='draft'||d.status==='approved'?d.teams.length:bgpTeamCount],
-].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}<h3>Проверка качества</h3><div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
+].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>`)+card('Составы команд',`${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}`)+card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 
 function qReportRows(answers) {
   return qKeys.map((season, index) => {
@@ -2093,11 +2325,11 @@ async function showAnswers(id) {
     const fields = [['Цель','goal'],['Основная привычка','primary'],['Дополнительные привычки','additional'],
       ['Собственная привычка','custom'],['Роль собственной привычки','customRole'],['Интенсивность','intensity'],
       ['Использование трекера','tracker']];
-    const sections = rows.map(row => '<section class="item"><h3>' + esc(row.season) + '</h3><dl>' +
-      fields.filter(([,key]) => row[key]).map(([label,key]) => '<dt><strong>' + label + '</strong></dt><dd>' + esc(row[key]) + '</dd>').join('') +
-      '</dl></section>').join('');
-    showModal('Ответы участника', '<p>Статус заполнения · ' + (result.completed ? 'Завершено' : 'В процессе') + '</p>' + sections +
-      '<details><summary>Все ответы анкеты</summary><pre class="answers">' + esc(JSON.stringify(result.answers,null,2)) + '</pre></details>');
+    const sections = rows.map(row => [row.season, ...fields.filter(([,key]) => row[key])
+      .map(([label,key]) => label + ' — ' + row[key])].join('\n'));
+    if (result.answers.achievement_description) sections.push('Опыт и достижения\n' + result.answers.achievement_description);
+    const status = result.completed ? 'Завершено' : 'В процессе';
+    readPages('Ответы участника · ' + status, sections.join('\n\n'), JSON.stringify(result.answers,null,2));
   } catch (error) {
     alert(error.message);
   }
@@ -2232,7 +2464,7 @@ function homeWeekCard(today) {
     const role = habit.scored === false ? 'Дополнительная' : habit.scored === true || habits.length === 1 ? 'Основная' : 'Зачётная';
     return `<div class="home-habit"><div class="home-row">
       ${teamIcon('M9 11l2 2 4-4M5 5h14v14H5Z')}
-      <div class="home-habit-name"><h3>${esc(habit.name)}</h3><span>${role}</span></div>
+      <div class="home-habit-name"><h3>${readable(habit.name,'Привычка',36)}</h3><span>${role}</span></div>
       <span class="home-count" aria-label="Отмечено ${count} из ${availableCount} доступных дней">${count}/${availableCount}</span>
     </div><div class="habit-week-days">${cells}</div></div>`;
   }).join('');

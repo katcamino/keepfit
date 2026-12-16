@@ -75,7 +75,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "551f0b8c81ff",
@@ -86,7 +86,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false,
+            "questionnaire_completed": true,
             "pit_stop_view": {
                 "team_id": 1,
                 "revision": "979fa33a1c3ca7eb9468d49d",
@@ -102,7 +102,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "1b4007fa38ca",
@@ -655,6 +655,222 @@
                 }
             },
             "revision": "bde8b6d20fe7b0396cc1c779"
+        },
+        "b0b57d50c9e2": {
+            "submitted_at": "2026-12-16T19:52:46+00:00",
+            "updated_at": "2026-12-16T19:52:46+00:00",
+            "answers": {
+                "name": "Женя",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
+                "movement_intent": "movement-training",
+                "recovery_intent": "recovery-rest",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "weight",
+                        "ids": [
+                            "weight-1"
+                        ],
+                        "primary": "weight-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-1",
+                            "label": "Планировать питание на день."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-training",
+                        "ids": [
+                            "movement-training-3"
+                        ],
+                        "primary": "movement-training-3",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-training-3",
+                            "label": "Развивать выносливость."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-rest",
+                        "ids": [
+                            "recovery-rest-3"
+                        ],
+                        "primary": "recovery-rest-3",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-rest-3",
+                            "label": "Проводить больше времени с близкими и друзьями."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "c502421371c2b5fa45e08161"
+        },
+        "551f0b8c81ff": {
+            "submitted_at": "2026-12-16T20:55:27+00:00",
+            "updated_at": "2026-12-16T20:55:27+00:00",
+            "answers": {
+                "name": "Есеша",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
+                "movement_intent": "movement-sport",
+                "recovery_intent": "recovery-rest",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "weight",
+                        "ids": [
+                            "weight-1"
+                        ],
+                        "primary": "weight-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-1",
+                            "label": "Планировать питание на день."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-sport",
+                        "ids": [
+                            "movement-sport-1"
+                        ],
+                        "primary": "movement-sport-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-sport-1",
+                            "label": "Пробовать новые виды физической активности."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-rest",
+                        "ids": [
+                            "recovery-rest-1"
+                        ],
+                        "primary": "recovery-rest-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-rest-1",
+                            "label": "Пробовать новые виды досуга и получать новые впечатления."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "cf910e03dd59251c0162b110"
+        },
+        "0c88c65981bb": {
+            "submitted_at": "2026-12-16T20:57:26+00:00",
+            "updated_at": "2026-12-16T20:57:26+00:00",
+            "answers": {
+                "name": "Глеб",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
+                "movement_intent": "movement-sport",
+                "recovery_intent": "recovery-rest",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "weight",
+                        "ids": [
+                            "weight-1"
+                        ],
+                        "primary": "weight-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-1",
+                            "label": "Планировать питание на день."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-sport",
+                        "ids": [
+                            "movement-sport-2"
+                        ],
+                        "primary": "movement-sport-2",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-sport-2",
+                            "label": "Регулярно заниматься любимым видом спорта."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-rest",
+                        "ids": [
+                            "recovery-rest-3"
+                        ],
+                        "primary": "recovery-rest-3",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-rest-3",
+                            "label": "Проводить больше времени с близкими и друзьями."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "1676110beedb8e360628019f"
         }
     },
     "questionnaire_config": {
