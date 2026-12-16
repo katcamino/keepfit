@@ -7,6 +7,7 @@ const ASSETS = [
   'assets/style.css',
   'assets/app.js',
   'assets/habit-route.js',
+  'assets/route-atlas.png',
   'assets/habit-pit-stop.js',
   'assets/pit-stop.js',
   'assets/team-track.png',

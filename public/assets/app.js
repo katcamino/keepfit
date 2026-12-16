@@ -1410,14 +1410,12 @@ function qAction(key, goal, details) {
 
 function qRoute(answers) {
   const garage = answers.nutrition_flow === 'garage';
-  const screens = garage
-    ? [{id: 'garage', stage: 0, key: 'nutrition', title: 'Топливная система', type: 'garage'}]
-    : [];
-  qKeys.forEach((key, index) => {
-    if (garage && key === 'nutrition') return;
-    const stage = index;
-    if (garage && answers.garage_scenes === true) {
-      screens.push({id: key, stage, key, title: qGarageTitles[key], type: 'garage'});
+  const diagnosed = garage && answers.garage_scenes === true;
+  const screens = [];
+  qKeys.forEach((key, stage) => {
+    if (diagnosed || (garage && key === 'nutrition')) {
+      screens.push({id: key === 'nutrition' ? 'garage' : key, stage, key, title: qGarageTitles[key], type: 'garage'});
+      if (diagnosed) screens.push({id: `habits-${key}`, key, stage, type: 'habits'});
       return;
     }
     const goal = answers.goals[key]?.[0];
@@ -1428,14 +1426,7 @@ function qRoute(answers) {
       screens.push({...question, id: `${key}-${goal}-${detail}`, stage, key, detail, customMinutes, optional: question.optional && !customMinutes});
     });
   });
-  const diagnosed = garage && answers.garage_scenes === true;
-  if (diagnosed) {
-    screens.push({id: 'diagnostics', stage: 2, title: 'Результаты диагностики', type: 'diagnostics'});
-    qKeys.forEach((key, stage) => {
-      screens.push({id: `habits-${key}`, key, stage, type: 'habits'});
-      if (key === 'nutrition') screens.push({id: 'habits-pit', stage, type: 'habit-pit'});
-    });
-  } else {
+  if (!diagnosed) {
     screens.push({id: 'experience', stage: 3, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
     if (answers.achievement_categories.length) {
       screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
@@ -1508,9 +1499,10 @@ function qFlow() {
   const saved = route.findIndex(screen => screen.id === (local ? local.position : status.draft_position));
   const fallback = firstMissing < 0 ? route.length - 1 : firstMissing;
   const savedEdit = qKeys.includes(savedSection) && route[saved]?.key === savedSection;
-  const missingBeforeReview = route[saved]?.id === 'review' && firstMissing >= 0;
-  flow.position = route[saved < 0 || missingBeforeReview ? fallback : saved].id;
-  if (savedEdit) flow.edit = savedSection;
+  // Old drafts can have all three goals but no habits yet.
+  const incomplete = firstMissing >= 0 && saved > firstMissing && (answers.garage_scenes || route[saved]?.id === 'review');
+  flow.position = route[saved < 0 || incomplete ? fallback : saved].id;
+  if (savedEdit && !incomplete) flow.edit = savedSection;
   questionnaire = flow;
   if (local) qSaveDraft(flow);
   return flow;
@@ -1684,7 +1676,6 @@ function qGaragePage(screen, flow) {
             <p class="muted small" role="status" id="q-save-status"></p>
             <button class="btn-secondary" type="button" id="q-retry" hidden>Повторить сохранение черновика</button>
           </div>
-          <button class="btn-primary q-garage-continue" type="button" id="q-garage-continue" disabled>Продолжить <span aria-hidden="true">→</span></button>
         </div>
       </section></main></div>`;
   }
@@ -1700,20 +1691,10 @@ function qGaragePage(screen, flow) {
         <div><strong>ϟ Режим перезагрузки</strong><span>Восстановление</span></div>
       </div>
     </section>
-    <section class="q-garage-scene q-garage-bay q-garage-title" data-garage-scene="title" hidden>
-      <div><p>ДИАГНОСТИКА / 01</p><h1 tabindex="-1">Топливная система</h1><p>Питание</p></div>
-    </section>
-    <section class="q-garage-scene q-garage-bay" data-garage-scene="question" hidden>
-      <button type="button" class="btn-secondary q-garage-back" id="q-service-back" aria-label="Назад к сервисной карте">← Назад</button>
-      <div class="q-garage-dialog"><b>Механик</b><p tabindex="-1">Для начала расскажите, как у вас обстоят дела с питанием. Есть что-то, что хотелось бы изменить?</p>
-        <button type="button" class="btn-primary" id="q-garage-choices">Выбрать ответ</button>
-      </div>
-    </section>
-    <section class="q-garage-scene q-garage-comic" data-garage-scene="choices" hidden>
-      <button class="btn-secondary q-garage-back" type="button" id="q-garage-back">← ${flow.edit ? 'К маршруту' : 'Назад'}</button>
-      <h1 id="q-title" tabindex="-1">Выберите наиболее близкий вам вариант</h1>
+    <section class="q-garage-scene q-garage-comic" data-garage-scene="question" hidden>
+      <button class="btn-secondary q-garage-back" type="button" id="q-service-back">← ${flow.edit ? 'К маршруту' : 'Назад'}</button>
+      <h1 id="q-title" class="q-nutrition-title" tabindex="-1">Как у вас обстоят дела с питанием?</h1>
       ${qGarageCards(screen)}
-      <button class="btn-primary q-garage-continue" type="button" id="q-garage-continue" disabled>Продолжить</button>
     </section>
   </main></div>`;
 }
@@ -1723,10 +1704,9 @@ function bindQGarage(flow, screen) {
   const garage = $('.q-garage');
   const scenes = [...garage.querySelectorAll('[data-garage-scene]')];
   const cards = [...garage.querySelectorAll('[data-intent]')];
-  const continueButton = $('#q-garage-continue');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const answerKey = `${screen.key}_intent`;
-  let selected = cards.find(card => card.dataset.intent === flow.answers[answerKey])?.dataset.intent;
+  const selected = cards.find(card => card.dataset.intent === flow.answers[answerKey]);
   function showScene(id) {
     if (!garage.isConnected) return;
     scenes.forEach(scene => { scene.hidden = scene.dataset.garageScene !== id; });
@@ -1734,34 +1714,20 @@ function bindQGarage(flow, screen) {
     active.querySelector('[tabindex="-1"]')?.focus({preventScroll: true});
     scrollTo(0, 0);
   }
-  function updateCards() {
-    cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.intent === selected)));
-    continueButton.disabled = !selected;
-  }
   const route = qRoute(flow.answers);
   const index = route.findIndex(item => item.id === screen.id);
   if (nutrition) {
-    const startFuelCheck = () => {
-      showScene('title');
-      setTimeout(() => showScene('question'), reducedMotion ? 850 : 1800);
-    };
-    $('#q-garage-fuel').onclick = startFuelCheck;
+    $('#q-garage-fuel').onclick = () => showScene('question');
     $('#q-service-back').onclick = () => {
+      if (flow.edit) {
+        flow.edit = null;
+        return qNavigate(flow, 'review');
+      }
       if (history.state?.fromServiceCard) return history.back();
       history.replaceState({serviceCard: true}, '', questionnairePath);
       render();
     };
-    $('#q-garage-choices').onclick = () => showScene('choices');
-    $('#q-garage-back').onclick = () => {
-      if (!flow.edit) return showScene('question');
-      flow.edit = null;
-      qNavigate(flow, 'review');
-    };
-    if (selected) {
-      showScene('choices');
-    } else if (history.state?.launchDiagnostics) {
-      startFuelCheck();
-    }
+    if (selected || flow.edit || history.state?.launchDiagnostics) showScene('question');
   } else {
     $('#q-garage-back').onclick = () => {
       const previous = flow.edit ? 'review' : route[index - 1].id;
@@ -1772,32 +1738,33 @@ function bindQGarage(flow, screen) {
     $('#q-retry').hidden = !flow.saveFailed;
     $('#q-retry').onclick = () => qSaveDraft(flow);
   }
-  updateCards();
   cards.forEach(card => {
-    card.onclick = () => {
-      selected = card.dataset.intent;
-      updateCards();
-    };
+    const id = card.dataset.intent;
+    card.setAttribute('aria-pressed', String(card === selected));
+    card.onclick = () => selectGoal(card, id);
   });
-  continueButton.onclick = () => {
-    const id = selected;
-    if (!id || continueButton.disabled) return;
+  function selectGoal(card, id) {
+    if (garage.inert) return;
     const changed = flow.answers[answerKey] !== id;
     if (changed && qHabitSelection(flow.answers, screen.key).ids.length &&
         !confirm('При смене цели выбранные привычки этого сезона будут сброшены. Изменить цель?')) return;
     if (changed && flow.answers.habit_route) delete flow.answers.habit_route[screen.key];
-    continueButton.disabled = true;
+    garage.inert = true;
     flow.answers[answerKey] = id;
-    flow.diagnosticStep = 0;
-    const habitEdit = changed && flow.edit && flow.answers.garage_scenes === true;
-    const next = habitEdit ? `habits-${screen.key}` : flow.edit ? 'review' : route[index + 1].id;
-    if (!habitEdit) flow.edit = null;
+    const next = route[index + 1];
     if (!nutrition) {
       delete flow.answers.goals[screen.key];
       delete flow.answers.details[screen.key];
     }
-    qNavigate(flow, next);
-  };
+    if (next.type !== 'habits') {
+      const destination = flow.edit ? 'review' : next.id;
+      flow.edit = null;
+      return qNavigate(flow, destination);
+    }
+    if (reducedMotion || !document.startViewTransition) return qNavigate(flow, next.id);
+    card.style.viewTransitionName = 'chosen-goal';
+    document.startViewTransition(() => qNavigate(flow, next.id));
+  }
 }
 
 function questionnairePage() {
@@ -1913,6 +1880,10 @@ function qSaveDraft(flow) {
 }
 
 function qNavigate(flow, position) {
+  if (position === 'review' && flow.answers.garage_scenes) {
+    const missing = qRoute(flow.answers).find(item => qError(flow, item));
+    if (missing) position = missing.id;
+  }
   flow.position = position;
   flow.error = '';
   qCacheDraft(flow);
@@ -1981,7 +1952,7 @@ function bindQuestionnaire() {
     qCollect(flow, screen, form);
     const route = qRoute(flow.answers);
     const previous = route[route.findIndex(item => item.id === screen.id) - 1];
-    if (flow.edit && (screen.type === 'habits' || previous?.stage !== screen.stage)) {
+    if (flow.edit && previous?.stage !== screen.stage) {
       const missing = route.find(item => item.key === flow.edit && qError(flow, item));
       if (missing) {
         qNavigate(flow, missing.id);
@@ -1994,6 +1965,9 @@ function bindQuestionnaire() {
   }
   $('#q-back')?.addEventListener('click', goBack);
   $('#q-back-top')?.addEventListener('click', goBack);
+  $('#q-reselect')?.addEventListener('click', () => {
+    if (!flow.submitting) qNavigate(flow, 'garage');
+  });
   $('#q-skip')?.addEventListener('click', () => {
     flow.answers.details[screen.key] ??= [];
     flow.answers.details[screen.key][screen.detail] = '';

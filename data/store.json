@@ -48,10 +48,10 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false,
+            "questionnaire_completed": true,
             "pit_stop_view": {
-                "team_id": 1,
-                "revision": "2db62fbbc9f5a25822c68003",
+                "team_id": 2,
+                "revision": "44cee430414482ce6efa5d78",
                 "outcome": "completed"
             }
         },
@@ -64,7 +64,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false
+            "questionnaire_completed": true
         },
         {
             "id": "b0b57d50c9e2",
@@ -511,55 +511,156 @@
         "finalized": true,
         "date": "2026-11-17T15:46:41+00:00"
     },
-    "questionnaires": [],
-    "questionnaire_config": {
-        "closes_at": null,
-        "assignment_finalized": false,
-        "draft_generation": "2336409244ee655303c1aa13"
-    },
-    "questionnaire_drafts": {
-        "600ff198d39a": {
-            "updated_at": "2026-12-15T23:11:16+00:00",
-            "changed_at": 1797376276800,
+    "questionnaires": {
+        "7b14b51831e8": {
+            "submitted_at": "2026-12-16T19:31:50+00:00",
+            "updated_at": "2026-12-16T19:31:50+00:00",
             "answers": {
-                "nutrition_flow": "garage",
-                "garage_scenes": true,
+                "name": "Петя",
+                "office": "",
                 "goals": [],
+                "starting_levels": [],
                 "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
                 "achievement_categories": [],
-                "nutrition_intent": "healthier",
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
                 "movement_intent": "movement-training",
-                "recovery_intent": "recovery-sleep",
+                "recovery_intent": "recovery-stress",
                 "habit_route": {
                     "nutrition": {
-                        "goal": "healthier",
+                        "goal": "weight",
                         "ids": [
-                            "healthier-1"
+                            "weight-1"
                         ],
-                        "primary": "healthier-1",
-                        "custom": ""
+                        "primary": "weight-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-1",
+                            "label": "Планировать питание на день."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
                     },
                     "movement": {
                         "goal": "movement-training",
                         "ids": [
-                            "movement-training-2"
+                            "movement-training-6"
                         ],
-                        "primary": "movement-training-2",
-                        "custom": ""
+                        "primary": "movement-training-6",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-training-6",
+                            "label": "Следовать индивидуальному плану тренировок."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
                     },
                     "recovery": {
-                        "goal": "recovery-sleep",
+                        "goal": "recovery-stress",
                         "ids": [
-                            "recovery-sleep-2"
+                            "recovery-stress-2"
                         ],
-                        "primary": "recovery-sleep-2",
-                        "custom": ""
+                        "primary": "recovery-stress-2",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-stress-2",
+                            "label": "Практиковать дыхательные упражнения, медитацию или другие техники расслабления."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
                     }
                 }
             },
-            "position": "review",
-            "edit": null,
-            "no_experience": false
+            "revision": "b649d6dec25099045add55c8"
+        },
+        "f4e887c20993": {
+            "submitted_at": "2026-12-16T19:32:58+00:00",
+            "updated_at": "2026-12-16T19:32:58+00:00",
+            "answers": {
+                "name": "Соня",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "variety",
+                "garage_scenes": true,
+                "movement_intent": "movement-sport",
+                "recovery_intent": "recovery-rest",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "variety",
+                        "ids": [
+                            "variety-1"
+                        ],
+                        "primary": "variety-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "variety-1",
+                            "label": "Пробовать новые продукты и блюда."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-sport",
+                        "ids": [
+                            "movement-sport-4"
+                        ],
+                        "primary": "movement-sport-4",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-sport-4",
+                            "label": "Изучать интересующий вид спорта и осваивать новые техники."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-rest",
+                        "ids": [
+                            "recovery-rest-4"
+                        ],
+                        "primary": "recovery-rest-4",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-rest-4",
+                            "label": "Уделять время любимому хобби и развиваться в нем."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "bde8b6d20fe7b0396cc1c779"
         }
-    }
+    },
+    "questionnaire_config": {
+        "closes_at": null,
+        "assignment_finalized": false,
+        "draft_generation": "e6f5ec32dd10f77a449acf34"
+    },
+    "questionnaire_drafts": []
 }
