@@ -223,8 +223,9 @@ function qHabitPage(flow, screen) {
     return `<li ${picking && stage === i ? 'aria-current="step"' : ''} class="${done ? 'is-done' : ''}">${done ? '✓ ' : ''}${qStages[i]}</li>`;
   }).join('')}</ol>`;
   const body = picking ? qHabitChoices(answers, screen.key) : qHabitSummary(answers);
+  const previewRoute = picking && !flow.edit && screen.key === 'recovery';
   const label = reviewing ? 'Подтвердить маршрут →'
-    : flow.edit ? 'Вернуться к маршруту' : screen.key === 'recovery' ? 'Посмотреть мой маршрут →' : 'Продолжить →';
+    : flow.edit ? 'Вернуться к маршруту' : previewRoute ? 'Посмотреть мой маршрут →' : 'Продолжить →';
   return `<div class="questionnaire-shell questionnaire-shell-fluid ${picking ? 'q-habit-picker-shell' : 'q-map-shell'} mx-auto">${header()}<main class="main q-habit-route">
     ${picking ? '<button class="btn-secondary" type="button" id="q-back-top">← Назад</button>' : ''}
     ${progress}<div class="${picking ? 'q-focus-layout' : 'q-review'}"><form id="questionnaire-form" novalidate aria-labelledby="q-title">
@@ -232,7 +233,7 @@ function qHabitPage(flow, screen) {
     <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
     <div class="q-controls">
       ${reviewing ? '<button type="button" id="q-reselect">←　Вернуться к выбору целей</button>' : ''}
-      <button class="btn-primary" type="submit" ${picking && qHabitError(answers, screen.key) ? 'disabled' : ''}>${label}</button>
+      <button class="btn-primary${previewRoute ? ' q-preview-route' : ''}" type="submit" ${picking && qHabitError(answers, screen.key) ? 'disabled' : ''}>${label}</button>
       <p class="muted small ${reviewing ? 'q-diagnostic-save' : ''}" role="status" id="q-save-status" ${reviewing && !flow.saveFailed ? 'hidden' : ''}>${esc(flow.status)}</p>
       <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button></div>
     </form></div></main></div>`;

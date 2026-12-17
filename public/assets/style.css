@@ -121,7 +121,11 @@
 .expert-detail textarea { min-height: 90px; }
 .expert-contact { margin-top: 1rem; }
 .expert { display: grid; grid-template-columns: auto 1fr; gap: .8rem; }
-.questionnaire-shell { width: min(100% - 2rem, 520px); margin-block: 1.25rem 3rem; }
+.questionnaire-shell { width: min(100% - 2rem, 520px); margin-bottom: 3rem; }
+:is(.questionnaire-shell-fluid, .q-garage-shell) > .top {
+  flex-shrink: 0;
+  padding-block: .8dvh;
+}
 .questionnaire-shell-fluid {
   width: calc(100% - 2 * clamp(1rem, 2vw, 3rem));
   font-size: clamp(1rem, .875rem + .35vw, 1.25rem);
@@ -1491,7 +1495,7 @@
   display: flex;
   flex-direction: column;
   min-height: calc(100svh - 2.5rem);
-  margin: 1.25rem auto;
+  margin: 0 auto 1.25rem;
 }
 .q-garage-shell .top { margin-bottom: clamp(1rem, 2vw, 1.75rem); }
 .q-garage {
@@ -1700,11 +1704,10 @@
     display: flex;
     flex-direction: column;
     min-height: calc(100svh - 2.5rem);
-    margin-block: 1.25rem;
+    margin-bottom: 1.25rem;
     font-size: clamp(1.25rem, 1rem + .85svh, 2rem);
   }
   .questionnaire-shell-fluid .top { margin-bottom: clamp(1rem, 2svh, 2rem); }
-  .questionnaire-shell-fluid .logo { font-size: 1em; }
   .questionnaire-shell-fluid .q-habit-route,
   .questionnaire-shell-fluid #questionnaire-form {
     display: flex;
@@ -1900,14 +1903,14 @@
   overflow: visible;
 }
 .q-garage-comic #q-title { margin: 0; font-size: clamp(1.6rem, 1rem + 2.25vw, 3.25rem); }
-.q-nutrition-title { text-align: center; text-wrap: balance; }
+.q-garage-title { text-align: center; text-wrap: balance; }
 .diagnostics-curtain {
   position: fixed;
   inset: 0;
   z-index: 10000;
   background: #07090b;
 }
-.q-launch .q-nutrition-title { animation: q-garage-appear .55s ease-out both; }
+.q-launch .q-garage-title { animation: q-garage-appear .55s ease-out both; }
 .q-launch .q-garage-cards button { animation-duration: .55s; }
 .q-launch .q-garage-cards button:nth-child(1) { animation-delay: .26s; }
 .q-launch .q-garage-cards button:nth-child(2) { animation-delay: .36s; }
@@ -1918,8 +1921,6 @@
   background: #121b18f2;
   color: #fff;
 }
-.q-garage-heading p { margin: 0; color: var(--garage-accent); }
-.q-garage-comic h2 { margin: 0; font-size: 1.05em; }
 .q-garage-cards {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
@@ -1963,7 +1964,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .q-garage-art::after { transition: opacity .24s ease; }
 }
-.q-garage-cards:has(.q-nutrition-art) {
+.q-garage-cards:has(.q-arch-art) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(.75rem, 1.3vw, 1.125rem);
 }
@@ -1991,7 +1992,7 @@
 .q-goal[data-intent="healthier"] { --tile: right top; }
 .q-goal[data-intent="variety"] { --tile: left bottom; }
 .q-goal[data-intent="satisfied"] { --tile: right bottom; }
-.q-garage-cards .q-nutrition-art + strong {
+.q-garage-cards .q-arch-art + strong {
   position: relative;
   margin-top: -13%;
   padding: 0 10%;
@@ -2001,7 +2002,7 @@
   line-height: 1.08;
   letter-spacing: -.035em;
 }
-.q-garage-cards .q-nutrition-art ~ span {
+.q-garage-cards .q-arch-art ~ span {
   padding: .5em 10% 0;
   color: #d3d5d9;
   font-size: clamp(.875rem, 7.3cqi, 1.35rem);
@@ -2035,14 +2036,14 @@
   background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m5 12 5 5 9-10' fill='none' stroke='%23152622' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 65% no-repeat;
 }
 @media (max-width: 999px) {
-  .q-garage-cards:has(.q-nutrition-art) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .q-garage-cards:has(.q-arch-art) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 359px) {
-  .q-garage-cards:has(.q-nutrition-art) { grid-template-columns: minmax(0, 1fr); }
+  .q-garage-cards:has(.q-arch-art) { grid-template-columns: minmax(0, 1fr); }
 }
 .q-nutrition-art { --artwork: url('intro/garage/nutrition-arches.jpg'); }
-.q-movement-art {
-  --artwork: url('intro/garage/movement-arches.jpg');
+.q-movement-art { --artwork: url('intro/garage/movement-arches.jpg'); }
+.q-focus-card .q-movement-art {
   margin-top: -6%;
   margin-bottom: -28%;
   mask-image: linear-gradient(black 66%, transparent 94%);
@@ -2051,8 +2052,8 @@
 .q-goal[data-intent="movement-training"] { --tile: right top; }
 .q-goal[data-intent="movement-sport"] { --tile: left bottom; }
 .q-goal[data-intent="movement-satisfied"] { --tile: right bottom; }
-.q-recovery-art {
-  --artwork: url('intro/garage/recovery-arches.jpg');
+.q-recovery-art { --artwork: url('intro/garage/recovery-arches.jpg'); }
+.q-focus-card .q-recovery-art {
   margin-block: -6% -28%;
   mask-image: linear-gradient(black 63%, transparent 88%);
 }
@@ -2064,168 +2065,6 @@
 .q-garage-cards span { padding-bottom: .85rem; font-size: .86em; color: #d3ddd8; }
 .q-garage-continue { align-self: flex-end; min-width: min(100%, 12rem); }
 .q-garage-continue:disabled { opacity: .48; cursor: default; }
-.q-garage-choice-shell {
-  width: min(calc(100% - 2 * clamp(1rem, 3vw, 6.25rem)), 92rem);
-  min-height: 100svh;
-  margin-block: 0;
-  font-size: clamp(1rem, 1.3vw, 1.375rem);
-}
-html:not([data-theme="light"]):has(.q-garage-choice-shell) {
-  background: radial-gradient(ellipse at 68% 0%, #142421, transparent 62%), #0b1111;
-}
-.q-garage-choice-shell .top {
-  margin-bottom: clamp(.85rem, 2.8svh, 1.5rem);
-  padding-block: .625rem;
-}
-.q-garage-choice-shell .q-garage-comic {
-  width: 100%;
-  padding: 0 0 clamp(1.25rem, 4svh, 3.5rem);
-}
-.q-garage-choice-shell #q-title {
-  font-size: clamp(1.875rem, 3.15vw, 3.25rem);
-  font-weight: 300;
-}
-.q-garage-choice-shell h2 {
-  color: #ccd4d1;
-  font-size: 1em;
-  font-weight: 300;
-}
-.q-garage-choice-shell .q-garage-cards {
-  gap: clamp(.75rem, 1.4vw, 1.5rem);
-}
-.q-garage-choice-shell .q-garage-cards button {
-  --choice-inset: clamp(.75rem, 1.35vw, 1.4rem);
-  --choice-indicator: clamp(1.15rem, 1.8vw, 1.875rem);
-  position: relative;
-  padding: 0;
-  border-radius: clamp(.75rem, 1.1vw, 1.125rem);
-  border-color: #65756f;
-  background: #20302b;
-}
-.q-garage-choice-shell .q-garage-cards :is(strong, span) {
-  padding-inline: calc(2 * var(--choice-inset) + var(--choice-indicator)) var(--choice-inset);
-}
-.q-garage-choice-shell .q-garage-cards strong {
-  position: relative;
-  width: 100%;
-  padding-top: var(--choice-inset);
-  font: 650 clamp(1rem, 1.48vw, 1.55rem)/1.13 system-ui, sans-serif;
-}
-.q-garage-choice-shell .q-garage-cards strong::before {
-  content: '';
-  position: absolute;
-  inset: var(--choice-inset) auto auto var(--choice-inset);
-  width: var(--choice-indicator);
-  aspect-ratio: 1;
-  border: 1px solid #bdcbc6;
-  border-radius: 50%;
-}
-.q-garage-choice-shell .q-garage-cards button[aria-pressed=true] strong::before {
-  border-color: var(--garage-accent);
-  background: radial-gradient(circle, var(--garage-accent) 42%, transparent 46%);
-}
-.q-garage-choice-shell .q-garage-cards span {
-  padding-block: clamp(.5rem, .85vw, .875rem) var(--choice-inset);
-  line-height: 1.35;
-}
-.q-garage-choice-shell .q-garage-cards button:has(.q-movement-art) {
-  --base: #25282b;
-  --choice-inset: 7%;
-  --choice-indicator: 8%;
-  background: var(--base);
-  border-radius: clamp(1.25rem, 2.2vw, 2.25rem);
-}
-.q-garage-choice-shell .q-garage-cards [data-intent="movement-satisfied"] { --base: #222b38; }
-.q-garage-choice-shell .q-garage-cards button:has(.q-movement-art)[aria-pressed=true] { --base: #304337; }
-.q-garage-choice-shell .q-garage-cards [aria-pressed=true] .q-movement-art::before { top: 10%; }
-.q-garage-choice-shell .q-garage-cards .q-movement-art + strong {
-  font: 600 clamp(1rem, 7.6cqi, 1.65rem)/1.1 "Segoe UI", sans-serif;
-  letter-spacing: -.025em;
-  min-height: calc(3lh + 7cqi);
-}
-.q-garage-choice-shell .q-garage-cards .q-movement-art + strong::before { top: 7cqi; }
-.q-garage-choice-shell .q-garage-cards .q-movement-art ~ span {
-  position: relative;
-  font: 400 clamp(.875rem, 5.7cqi, 1.2rem)/1.22 "Segoe UI", sans-serif;
-  padding-block: .6em 8%;
-}
-html:not([data-theme="light"]):has(.q-recovery-heading) {
-  background: linear-gradient(#1b212c, #0b1019);
-}
-.q-recovery-heading { font-family: "Segoe UI", system-ui, sans-serif; }
-.q-recovery-heading p { color: #bfc8d7; font-size: .9em; }
-.q-garage-choice-shell .q-recovery-heading #q-title {
-  margin-top: .15em;
-  font: 600 clamp(1.45rem, 3vw, 2.75rem)/1.15 "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -.025em;
-}
-.q-garage-choice-shell .q-garage-cards button:has(.q-recovery-art) {
-  --base: #222731;
-  background: var(--base);
-  border-radius: clamp(1.25rem, 2.6vw, 2.5rem);
-}
-.q-garage-choice-shell .q-garage-cards button:has(.q-recovery-art)[aria-pressed=true] {
-  --base: #263a31;
-  --mint: #bcffcf;
-}
-.q-garage-cards [aria-pressed=true] .q-recovery-art::before { top: 11%; width: 13%; }
-.q-garage-choice-shell .q-garage-cards .q-recovery-art + strong {
-  padding: 0 12%;
-  font: 600 clamp(1rem, 8cqi, 1.75rem)/1.1 "Segoe UI", system-ui, sans-serif;
-  letter-spacing: -.025em;
-  min-height: 3lh;
-}
-.q-garage-choice-shell .q-garage-cards .q-recovery-art + strong::before { content: none; }
-.q-garage-choice-shell .q-garage-cards .q-recovery-art ~ span {
-  position: relative;
-  padding: .7em 12% 9%;
-  font: 400 clamp(.875rem, 6cqi, 1.3rem)/1.22 "Segoe UI", system-ui, sans-serif;
-  color: #cbd1da;
-}
-@media (min-width: 860px) and (max-width: 999px) {
-  .q-garage-cards:has(.q-recovery-art) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 559px) {
-  .q-garage-choice-shell .q-garage-cards .q-recovery-art + strong { min-height: 0; }
-}
-.q-garage-choice-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .75rem;
-  margin-top: clamp(.25rem, 1.6svh, 1rem);
-}
-.q-garage-choice-footer #q-save-status { margin: 0; }
-.q-garage-choice-footer #q-save-status:empty { display: none; }
-.q-garage-choice-footer .q-garage-continue {
-  align-self: auto;
-  min-width: min(100%, clamp(12rem, 16.7vw, 17.5rem));
-  min-height: clamp(2.75rem, 7svh, 3.75rem);
-  border-radius: 1rem;
-  background: linear-gradient(#80cfbe, #62b6a4);
-  color: #112a25;
-}
-.q-garage-choice-footer .q-garage-continue:disabled {
-  opacity: 1;
-  background: #355b52;
-  color: #d3e1dc;
-}
-@media (min-width: 1000px) {
-  .q-garage-choice-shell {
-    width: min(calc(100% - 2 * clamp(2rem, 6vw, 6.25rem)), 92rem);
-  }
-  .q-garage-choice-shell .q-garage-cards strong { min-height: calc(3lh + var(--choice-inset)); }
-}
-@media (min-width: 1000px) and (max-height: 740px) {
-  .q-garage-choice-shell .top { margin-bottom: .75rem; }
-  .q-garage-choice-shell .q-garage-comic { gap: .625rem; padding-bottom: .5rem; }
-  .q-garage-choice-shell #q-title { font-size: clamp(1.875rem, 3vw, 2.5rem); }
-  .q-garage-choice-shell .q-garage-cards button { --choice-inset: clamp(.625rem, 1vw, 1rem); }
-  .q-garage-choice-footer { margin-top: .25rem; }
-}
-[data-theme="light"] .q-garage-choice-shell h2 { color: var(--muted); }
-[data-theme="light"] .q-garage-choice-shell .q-garage-heading { color: var(--ink); }
-[data-theme="light"] .q-garage-choice-shell .q-garage-heading p { color: var(--accent-text); }
 @keyframes q-garage-camera { from { transform: scale(1.07) translateX(1%); } to { transform: scale(1); } }
 @keyframes q-garage-appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 999px) {
@@ -2234,8 +2073,6 @@ html:not([data-theme="light"]):has(.q-recovery-heading) {
 @media (max-width: 559px) {
   .q-garage-cards { grid-template-columns: minmax(0, 1fr); }
   .q-garage-continue { align-self: stretch; }
-  .q-garage-choice-footer { flex-direction: column; align-items: stretch; }
-  .q-garage-choice-footer .q-garage-continue { align-self: stretch; }
 }
 @media (max-width: 430px) {
   .q-garage-systems > * { padding: 8px 5px; font-size: .85rem; }
@@ -2458,7 +2295,7 @@ html:not([data-theme="light"]):has(.q-recovery-heading) {
   margin-block: 0;
   min-height: 100svh;
 }
-.q-garage-shell:has(.q-diagnostics) .top { margin-bottom: 0; padding-block: 10px; }
+.q-garage-shell:has(.q-diagnostics) .top { margin-bottom: 0; }
 .q-diagnostics { container-type: inline-size; }
 .q-diagnostic-scene[data-step="0"] {
   display: grid;
@@ -3561,9 +3398,9 @@ body:has(.q-map-shell) {
   background: radial-gradient(ellipse at 68% 32%, #123f4a, transparent 62%),
     radial-gradient(ellipse at 22% 78%, #0c4348, transparent 49%), #041720;
 }
-.q-map-shell .top { margin: 0; border: 0; padding: .7em 0; }
-.q-map-shell .logo { font-size: 1.16em; font-weight: 500; }
-.q-map-shell .icon-btn { color: inherit; border-color: #709fac; min-height: 2em; width: 2.2em; padding: .3em; }
+.q-map-shell .top { margin: 0; }
+.q-map-shell .logo { font-weight: 500; }
+.q-map-shell .icon-btn { color: inherit; border-color: #709fac; }
 .q-map-shell .q-habit-route { padding: 0; background: none; color: #f8fbff; }
 .q-map-heading { position: relative; }
 .q-map-heading::before {
@@ -3788,7 +3625,6 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
 }
 @media (max-width: 900px) {
   .q-map-shell.questionnaire-shell { max-width: 38rem; font-size: 16px; padding-inline: 4%; }
-  .q-map-shell .logo { font-size: .95em; }
   .q-map-heading #q-title { font-size: clamp(1.7rem, 8vw, 2.65rem); margin-bottom: 32%; }
   .q-map-status { position: static; display: inline-block; font-size: .8em; margin-bottom: .8em; }
   .q-map-heading::before { width: 108%; right: -4%; top: auto; bottom: 1.3em; }
@@ -3852,9 +3688,9 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .q-map .q-stop::before { max-width: 14em; }
   .q-map-heading::before { max-width: 56em; }
 
-  /* Center each page as a unit. Grid rows inside it follow their content. */
+  /* Center the questionnaire content below the shared header. */
+  .questionnaire-shell-fluid > .main { margin-block: auto; }
   .questionnaire-shell-fluid, .q-garage-shell {
-    justify-content: center;
     margin-block: 0;
     min-height: 100dvh;
   }
@@ -3867,21 +3703,18 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     font-size: clamp(1rem, 2.2dvh, 1.5rem);
   }
   .q-garage-shell { width: min(96%, 184dvh); }
-  .q-garage-shell:has(.q-garage-comic:not([hidden])) .q-garage,
+  .q-garage-shell:has(.q-garage-comic:not([hidden])) .q-garage {
+    flex: none;
+    margin-block: auto;
+  }
   .q-garage-shell .q-garage-comic { flex: none; }
-  .q-garage-choice-shell .q-garage-comic { padding-block: 0; gap: min(1.4dvh, 1rem); }
-  .q-garage-choice-footer { margin: 0; }
-  .q-garage-choice-footer:not(:has(#q-save-status:not(:empty), #q-retry:not([hidden]))) { display: none; }
   .q-garage-welcome { padding: 4dvh; }
   .q-garage-dialog { font-size: clamp(1rem, 2.45dvh, 1.65rem); }
   .q-garage-systems { gap: 1vw; }
   .q-garage-systems > * { padding: 1.6dvh 1vw; }
   .q-diagnostic-stages, #q-diagnostic-back { font-size: clamp(.9rem, 1.9dvh, 1.25rem); }
-  .q-garage-comic:has(.q-nutrition-title) { width: min(100%, 176dvh); }
+  .q-garage-comic:has(.q-garage-title) { width: min(100%, 176dvh); }
   .q-garage-comic #q-title { font-size: clamp(2rem, 5dvh, 3.25rem); }
-  .q-garage-choice-shell { max-width: 178dvh; }
-  .q-garage-choice-shell .q-garage-cards .q-movement-art ~ span { font-size: clamp(.875rem, 5.7cqi, 1.45rem); }
-  .q-garage-choice-shell .q-garage-cards .q-recovery-art ~ span { font-size: clamp(.875rem, 6cqi, 1.5rem); }
   .questionnaire-shell-fluid:not(.q-habit-picker-shell,.q-map-shell) {
     max-width: 91vw;
     font-size: clamp(1rem, 2.3dvh, 1.5rem);
@@ -3908,7 +3741,7 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    padding-block: 1dvh;
+    padding-bottom: 1dvh;
     box-sizing: border-box;
   }
   .q-habit-picker-shell .q-habit-route {
@@ -4156,9 +3989,11 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
 }
 
 @media (min-width: 1000px) and (min-height: 580px) and (min-aspect-ratio: 3/2) {
-  .q-garage-comic:has(.q-nutrition-title) .q-garage-back {
+  .q-garage-comic:has(.q-garage-title) .q-garage-back {
     margin-bottom: max(-4dvh, -2.5rem);
+    translate: 0 clamp(-5dvh, 36px - 10dvh, -4dvh);
   }
+  .q-garage-comic .q-garage-title { translate: 0 -4dvh; }
 }
 
 @media (min-width: 1000px) and (min-height: 580px) and (max-height: 900px) {
@@ -4268,8 +4103,8 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
 }
 
 @media (min-width: 1000px) and (min-height: 580px) and (max-height: 800px) {
-  .q-habit-picker-shell { padding-block: 6px 0; }
-  .q-habit-picker-shell .top { margin: 0; padding-block: 0; }
+  .q-habit-picker-shell { padding-bottom: 0; }
+  .q-habit-picker-shell .top { margin: 0; }
   .q-habit-picker-shell .q-habit-route { padding-block: .5dvh; }
   .q-focus-layout .q-controls { margin-top: .5dvh; }
   .q-focus-layout .q-habit-count { padding-block: .15em; }
@@ -4321,7 +4156,7 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     left: 0;
   }
   .q-habit-picker-shell .top { padding-left: 7rem; }
-  .q-garage-comic:has(.q-nutrition-title) { gap: .8dvh; padding-bottom: .4rem; }
+  .q-garage-comic:has(.q-garage-title) { gap: .8dvh; padding-bottom: .4rem; }
   .q-focus-layout .q-habit-card-copy { line-height: 1.15; }
   .q-focus-layout .q-habit-custom-actions .q-habit-add { min-height: 32px; }
   .shell .top { margin-bottom: .5dvh; }
@@ -4538,6 +4373,12 @@ button.read-text {
 .q-habit-list .q-habit-card-actions { padding: 0 calc(5% + 1.5rem) .25em var(--habit-art-width); }
 #q-habit-body .q-habit-custom-actions { padding: 0; background: transparent; }
 .q-focus-layout .q-habit-add { border-color: var(--habit-border); }
+.q-focus-layout .q-controls .q-preview-route {
+  white-space: nowrap;
+  border-radius: .85em;
+  padding: .55em .65em;
+  font-size: min(1em, 5vw);
+}
 @supports (top: anchor(center)) {
   @media (min-width: 1000px) and (min-height: 580px) {
     .q-focus-layout #questionnaire-form:has(.q-habit-custom-actions) {
@@ -4565,7 +4406,7 @@ button.read-text {
       position: absolute;
       position-anchor: --custom-habit;
       top: max((anchor(--habit-list bottom) + anchor(top)) / 2,
-               anchor(--last-check bottom) + 1.95em);
+               anchor(--last-check bottom) + var(--check-clearance, 1.95em));
       right: anchor(right);
       translate: 0 -50%;
       z-index: 2;
@@ -4576,6 +4417,12 @@ button.read-text {
       font-weight: 600;
       line-height: 1.1;
       box-shadow: 0 0 0 .32em #090a0b, 0 .25em .65em #0005;
+    }
+    .q-focus-layout #questionnaire-form:has(.q-habit-custom-actions) .q-controls .q-preview-route {
+      --check-clearance: 1.7em;
+      min-height: 2.6em;
+      font-size: min(1em, 1.24vw);
+      box-shadow: 0 .15em .4em #0003;
     }
     .q-focus-layout .q-controls [type=submit]:disabled {
       opacity: 1;

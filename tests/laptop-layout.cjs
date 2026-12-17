@@ -151,6 +151,15 @@ function fixture(screen, pattern) {
 
 function check() {
   const errors=[];
+  const header=document.querySelector(':is(.questionnaire-shell-fluid,.q-garage-shell) > .top');
+  if(header){
+    const bar=header.getBoundingClientRect();
+    const icon=header.querySelector('.icon-btn').getBoundingClientRect();
+    const logo=header.querySelector('.logo').getBoundingClientRect();
+    const inset=innerHeight*.008;
+    if(Math.abs(icon.top-inset)>1 || Math.abs(logo.top+logo.height/2-icon.top-icon.height/2)>1 ||
+       Math.abs(bar.bottom-icon.bottom-inset-1)>1) errors.push('Misaligned questionnaire header');
+  }
   const group=document.querySelector('.q-focus-layout');
   if(group){
     if(group.querySelector(".q-habit-coach,.q-focus h1,.q-focus p") || !group.querySelector(".q-habit-line h1#q-title"))errors.push("Unexpected habit heading");
@@ -163,6 +172,12 @@ function check() {
       const next=group.querySelector('[type=submit]');
       next.getAnimations().forEach(animation=>animation.finish());
       const rect=next.getBoundingClientRect();
+      if(next.matches('.q-preview-route')){
+        const label=document.createRange();
+        label.selectNodeContents(next);
+        if(label.getClientRects().length!==1 || next.scrollWidth>next.clientWidth)
+          errors.push('Route preview label wraps or overflows');
+      }
       const center=rect.top+rect.height/2;
       const lastCheck=cards[cards.length-1].querySelector('.q-habit-check').getBoundingClientRect();
       const gap=(grid.bottom+row.top)/2;

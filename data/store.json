@@ -880,45 +880,45 @@
     },
     "questionnaire_drafts": {
         "fb24b1c772d3": {
-            "updated_at": "2026-12-17T11:20:58+00:00",
-            "changed_at": 1797506458226,
+            "updated_at": "2026-12-17T11:47:57+00:00",
+            "changed_at": 1797508076986,
             "answers": {
                 "nutrition_flow": "garage",
                 "garage_scenes": true,
                 "goals": [],
                 "details": [],
                 "achievement_categories": [],
-                "nutrition_intent": "healthier",
+                "nutrition_intent": "variety",
                 "habit_route": {
                     "nutrition": {
-                        "goal": "healthier",
+                        "goal": "variety",
                         "ids": [
-                            "healthier-4"
+                            "variety-1"
                         ],
-                        "primary": "healthier-4",
-                        "custom": ""
-                    },
-                    "movement": {
-                        "goal": "movement-satisfied",
-                        "ids": [
-                            "no-tracker"
-                        ],
-                        "primary": null,
+                        "primary": "variety-1",
                         "custom": ""
                     },
                     "recovery": {
                         "goal": "recovery-rest",
                         "ids": [
-                            "recovery-rest-3"
+                            "recovery-rest-2"
                         ],
-                        "primary": "recovery-rest-3",
+                        "primary": "recovery-rest-2",
+                        "custom": ""
+                    },
+                    "movement": {
+                        "goal": "movement-sport",
+                        "ids": [
+                            "movement-sport-4"
+                        ],
+                        "primary": "movement-sport-4",
                         "custom": ""
                     }
                 },
-                "movement_intent": "movement-satisfied",
+                "movement_intent": "movement-sport",
                 "recovery_intent": "recovery-rest"
             },
-            "position": "habits-recovery",
+            "position": "review",
             "edit": null,
             "no_experience": false
         }
@@ -931,9 +931,10 @@
                 "movement": true,
                 "habits-movement": true,
                 "recovery": true,
-                "habits-recovery": false
+                "habits-recovery": true,
+                "review": false
             },
-            "last": "habits-recovery"
+            "last": "review"
         }
     }
 }

@@ -883,7 +883,7 @@ function renderProductIntro(courtImages, reveal) {
       }).finished;
       if (!join.isConnected) return;
       launchDiagnostics();
-      $('.q-nutrition-title')?.closest('.q-garage-scene')?.classList.add('q-launch');
+      $('.q-garage-title')?.closest('.q-garage-scene')?.classList.add('q-launch');
       await curtain.animate({opacity: [1, 0]}, {
         duration: 600, easing: 'ease-in-out', fill: 'forwards',
       }).finished;
@@ -1764,7 +1764,7 @@ const qOtherMinutes = 'Другое количество минут';
 const qNutritionChoices = [
   ['weight', 'Хочу изменить вес', 'Чувствовать себя комфортнее в своем теле.'],
   ['healthier', 'Хочу питаться полезнее', 'Улучшить самочувствие за счет питания.'],
-  ['variety', 'Хочу получать больше удовольствия от еды', 'Открывать новые вкусы и блюда.'],
+  ['variety', 'Хочу получать больше удовольствия от\u00A0еды', 'Открывать новые вкусы и блюда.'],
   ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.']
 ];
 const qGarageChoices = {
@@ -2111,27 +2111,14 @@ function bindQDiagnostics(flow) {
 }
 
 function qGaragePage(screen, flow) {
-  if (screen.key !== 'nutrition') {
-    return `<div class="q-garage-shell q-garage-choice-shell">${header()}<main class="q-garage" aria-labelledby="q-title">
-      <section class="q-garage-scene q-garage-comic">
-        <button class="btn-secondary q-garage-back" type="button" id="q-garage-back">← Назад</button>
-        ${screen.key === 'recovery' ? `
-          <div class="q-garage-heading q-recovery-heading">
-            <p>${screen.title}</p>
-            <h1 id="q-title" tabindex="-1">Выберите наиболее близкий вам вариант</h1>
-          </div>` : `
-        <div class="q-garage-heading"><p>${qStages[screen.stage]}</p><h1 id="q-title" tabindex="-1">${screen.title}</h1></div>
-        <h2>Выберите наиболее близкий вам вариант</h2>`}
-        ${qGarageCards(screen)}
-        <div class="q-garage-choice-footer">
-          <div>
-            <p class="muted small" role="status" id="q-save-status"></p>
-            <button class="btn-secondary" type="button" id="q-retry" hidden>Повторить сохранение черновика</button>
-          </div>
-        </div>
-      </section></main></div>`;
-  }
+  const nutrition = screen.key === 'nutrition';
+  const questions = {
+    nutrition: 'Как у вас обстоят дела с питанием?',
+    movement: 'Как у вас обстоят дела с движением?',
+    recovery: 'Как у вас обстоят дела с восстановлением?'
+  };
   return `<div class="q-garage-shell">${header()}<main class="q-garage" aria-label="Диагностика">
+    ${nutrition ? `
     <section class="q-garage-scene q-garage-welcome" data-garage-scene="welcome">
       <div class="q-garage-dialog"><b>Механик</b>
         <p>Добро пожаловать! Сейчас проведем небольшую диагностику. Посмотрим, как работает ваш организм и что можно улучшить.</p>
@@ -2142,11 +2129,14 @@ function qGaragePage(screen, flow) {
         <div><strong>◉ Ходовая часть</strong><span>Движение</span></div>
         <div><strong>ϟ Режим перезагрузки</strong><span>Восстановление</span></div>
       </div>
-    </section>
-    <section class="q-garage-scene q-garage-comic" data-garage-scene="question" hidden>
-      <button class="btn-secondary q-garage-back" type="button" id="q-service-back">← ${flow.edit ? 'К маршруту' : 'Назад'}</button>
-      <h1 id="q-title" class="q-nutrition-title" tabindex="-1">Как у вас обстоят дела с питанием?</h1>
+    </section>` : ''}
+    <section class="q-garage-scene q-garage-comic" ${nutrition ? 'data-garage-scene="question" hidden' : ''}>
+      <button class="btn-secondary q-garage-back" type="button" id="${nutrition ? 'q-service-back' : 'q-garage-back'}">← ${flow.edit ? 'К маршруту' : 'Назад'}</button>
+      <h1 id="q-title" class="q-garage-title" tabindex="-1">${questions[screen.key]}</h1>
       ${qGarageCards(screen)}
+      ${nutrition ? '' : `
+        <p class="muted small" role="status" id="q-save-status" ${flow.saveFailed ? '' : 'hidden'}></p>
+        <button class="btn-secondary" type="button" id="q-retry" hidden>Повторить сохранение черновика</button>`}
     </section>
   </main></div>`;
 }
@@ -2282,7 +2272,7 @@ function qSaveStatus(flow, message, failed = false) {
   const retry = $('#q-retry');
   if (status) {
     status.textContent = message;
-    if (status.classList.contains('q-diagnostic-save')) status.hidden = !failed;
+    if (status.matches('.q-diagnostic-save, .q-garage-comic #q-save-status')) status.hidden = !failed;
   }
   if (retry) retry.hidden = !failed;
 }
