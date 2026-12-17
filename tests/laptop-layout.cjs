@@ -118,6 +118,68 @@ function fixture(screen, pattern) {
     if(screen==='extras')document.querySelectorAll('details').forEach(x=>x.open=true);
     return;
   }
+  if(screen==='preparation'){
+    tab='home';
+    if(variant==='ready'){
+      state.season_day=0;
+      render();
+      if(!document.querySelector('.home-day-badge')?.textContent.includes('3 из 3'))
+        throw Error('Missing completed preparation');
+      return;
+    }
+    me.team='';
+    state.distribution={status:({closed:'draft',unassigned:'approved'})[variant] || 'not_started'};
+    if(variant==='closed'){
+      state.questionnaire.can_edit=false;
+      state.questionnaire.answers={
+        nutrition_intent:'satisfied',
+        habit_route:{nutrition:{goal:'satisfied',ids:['no-tracker'],primary:null}},
+        goals:{movement:[1],recovery:[2]},
+        personal_habit_labels:{movement:['Ходить пешком','Делать разминку']},
+        daily_actions:{recovery:'Ложиться в 23:00'}
+      };
+      render();
+      const route=document.querySelector('.prep-route').textContent;
+      if(!document.querySelector('.prep-status').textContent.includes('проверяют составы'))
+        throw Error('Missing team review status');
+      if(document.querySelector('a.prep-tile') ||
+         !['Без трекера',questionnaireGoals.movement[0],'Ходить пешком','Делать разминку','Ложиться в 23:00'].every(s=>route.includes(s)))
+        throw Error('Incorrect read-only route');
+      document.querySelector('#prep-start + .prep-grid .prep-tile').click();
+      const goals = document.querySelector('dialog[open]');
+      if (!goals?.textContent.includes(questionnaireGoals.movement[0]))
+        throw Error('Missing saved goal');
+      goals.close();
+      return;
+    }
+    state.questionnaire.answers=answers;
+    render();
+    const stops=document.querySelectorAll('.prep-route li');
+    const waiting=document.querySelector('.prep-waiting[role="status"]');
+    if(variant==='unassigned' ? waiting : waiting?.textContent.trim() !== 'Пока мы формируем твою команду, подготовься к старту полумарафона.')
+      throw Error('Incorrect team formation status');
+    if(variant==='unassigned' && !document.querySelector('.prep-status').textContent.includes('Свяжись'))
+      throw Error('Missing instructions for unassigned participant');
+    if(document.querySelectorAll('.prep-steps li').length!==3 ||
+       !document.querySelector('.prep-steps li:last-child[aria-current="step"]') ||
+       !document.querySelector('.prep-summary').textContent.includes('2 из 3'))
+      throw Error('Expected team assignment as the last preparation step');
+    if(stops.length!==3) throw Error('Expected three seasons');
+    const groups = [...document.querySelectorAll('.prep-groups section')].map(section =>
+      [...section.querySelectorAll('h2, .prep-tile strong')].map(el => el.textContent).join('|'));
+    if(groups.length!==2 || groups[0]!=='Подготовься к старту|Моя личная цель|Стать экспертом' ||
+       groups[1]!=='О полумарафоне|Правила игры|Главный приз')
+      throw Error('Incorrect preparation groups');
+    stops.forEach((stop,i)=>{
+      const key=qKeys[i];
+      if(!stop.textContent.includes(qHabitGoal(answers,key)) ||
+         !qHabitLabels(answers,key).every(h=>stop.textContent.includes(h.label)))
+        throw Error('Missing personal route for '+key);
+    });
+    if(document.querySelector('a.prep-tile')?.getAttribute('href')!==questionnaireEditPath)
+      throw Error('Missing questionnaire edit link');
+    return;
+  }
   expertSelected=screen==='expert'?'1':null;
   tab=({calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
   ratingView=screen==='people'||screen==='avatars'?'people':'teams';
@@ -312,7 +374,7 @@ async function run(){
     for(let i=0;i<4;i++)screens.push('habits-'+key+':'+i);
   }
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
-  screens.push('admin6','admin9');
+  screens.push('admin6','admin9','preparation','preparation:closed','preparation:unassigned','preparation:ready');
   const desktopScreens=[...screens,'admin0','legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
   for(const key of ['nutrition','movement','recovery']){

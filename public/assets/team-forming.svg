@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 32">
+  <defs>
+    <g id="driver" stroke="#092623" stroke-width="2" stroke-linejoin="round">
+      <circle cx="16" cy="16" r="15" fill="currentColor"/>
+      <path d="M6 17a10 10 0 0 1 20 0l-2 7-8 3-8-3Z" fill="#f2fffc"/>
+      <path d="M6 14q10-3 20 0l-2 6H8Z" fill="#092623"/>
+      <path d="m10 17 6-1" stroke="currentColor" stroke-linecap="round"/>
+      <path d="M14 23h4" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <use href="#driver" color="#75f4de"/>
+  <use href="#driver" x="23" color="#ffa475"/>
+  <g stroke="#75f4de" stroke-width="1.8" fill="#092623">
+    <circle cx="65" cy="16" r="13.5" stroke-dasharray="4.25 2.82"/>
+    <path d="M60 16h10m-5-5v10" stroke-linecap="round"/>
+  </g>
+</svg>

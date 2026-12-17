@@ -101,10 +101,7 @@ function toggleTheme(button) {
 function header(user) {
   return `<header class="top">
     ${user ? `<button class="burger-btn icon-btn" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-nav" onclick="$('#mobile-nav').showModal()">☰</button>` : ''}
-    <div>
-      <div class="logo"><span class="logo-mark">BGP</span> Будь в форме</div>
-      ${user ? `<div class="muted small nav-meta">${esc(state.season)} · ${esc(state.team_display_name || user.team || 'Команда не назначена')}</div>` : ''}
-    </div>
+    <div class="logo"><span class="logo-mark">BGP</span> Будь в форме</div>
     <button class="icon-btn" type="button" title="Светлая тема" aria-label="Светлая тема" aria-pressed="${document.documentElement.dataset.theme === 'light'}" onclick="toggleTheme(this)">☼</button>
   </header>`;
 }
@@ -1639,14 +1636,18 @@ function bindTeamChat() {
   teamCleanup = () => clearInterval(timer);
 }
 
-function questionnaireConfirmation() {
-  const {can_edit, edit_deadline} = state.questionnaire;
-  if (!can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истек.</p>');
+function editDeadline() {
+  const {edit_deadline} = state.questionnaire;
   const deadline = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
     timeZone: 'Europe/Moscow'
   }).format(new Date(edit_deadline));
-  return card('Анкета', `<p>Анкета заполнена! Вы можете изменить свои ответы до <time datetime="${esc(edit_deadline)}">${esc(deadline)}</time> (мск).</p>
+  return `<time datetime="${esc(edit_deadline)}">${esc(deadline)}</time> (мск)`;
+}
+
+function questionnaireConfirmation() {
+  if (!state.questionnaire.can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истек.</p>');
+  return card('Анкета', `<p>Анкета заполнена! Вы можете изменить свои ответы до ${editDeadline()}.</p>
     <a href="${questionnaireEditPath}">Изменить ответы</a>`);
 }
 
@@ -1951,6 +1952,11 @@ function qFlow() {
   const incomplete = firstMissing >= 0 && saved > firstMissing && (answers.garage_scenes || route[saved]?.id === 'review');
   flow.position = route[saved < 0 || incomplete ? fallback : saved].id;
   if (savedEdit && !incomplete) flow.edit = savedSection;
+  if (status.completed && new URLSearchParams(location.search).get('section') === 'experience' &&
+      route.some(screen => screen.id === 'experience')) {
+    flow.position = 'experience';
+    flow.edit = null;
+  }
   questionnaire = flow;
   if (!status.completed) {
     flow.screens[flow.position] ??= false;
@@ -2604,6 +2610,11 @@ async function showAnswers(id) {
       ['Использование трекера','tracker']];
     const sections = rows.map(row => [row.season, ...fields.filter(([,key]) => row[key])
       .map(([label,key]) => label + ' — ' + row[key])].join('\n'));
+    const willingness = qExpert.find(([id]) => id === result.answers.expert_willingness);
+    if (willingness) {
+      const topics = (result.answers.achievement_categories || []).map(key => qStages[qKeys.indexOf(key)]);
+      sections.push(['Готовность быть экспертом', willingness[1], topics.join(', ')].filter(Boolean).join('\n'));
+    }
     if (result.answers.achievement_description) sections.push('Опыт и достижения\n' + result.answers.achievement_description);
     const status = result.completed ? 'Завершено' : 'В процессе';
     readPages('Ответы участника · ' + status, sections.join('\n\n'), JSON.stringify(result.answers,null,2));
@@ -2670,18 +2681,141 @@ function showHabitWeek(day, direction) {
   button?.focus({preventScroll: true});
 }
 
+function preparationPage() {
+  const {answers = {}, can_edit: editable} = state.questionnaire;
+  const teamsApproved = state.distribution?.status === 'approved';
+  const waitingMessage = state.distribution?.status === 'draft'
+    ? '<strong>Формируем твою команду</strong> Организаторы проверяют составы команд.'
+    : 'Пока мы формируем твою команду, <strong>подготовься к старту полумарафона.</strong>';
+  const applied = answers.expert_willingness === 'yes';
+  const route = qReportRows(answers).map(({season, goal, primary, additional, tracker}, index) => {
+    const key = qKeys[index];
+    const main = tracker === 'Нет' ? '' : primary || answers.daily_actions?.[key];
+    const habit = main ? readable(main, season + ' · Основная привычка', 38)
+      : tracker === 'Нет' ? 'Без трекера' : 'Привычка не выбрана';
+    return `<li>
+      <div class="prep-season"><i aria-hidden="true">0${index + 1}</i><strong>${season}</strong><span>Дни ${index * 21 + 1}–${(index + 1) * 21}</span></div>
+      <h3>${esc(goal || 'Цель не выбрана')}</h3>
+      <p>${main ? '<b>Основная привычка</b>' : ''}${habit}</p>
+      ${additional ? `<p><b>Для себя</b>${readable(additional, season + ' · Для себя', 38)}</p>` : ''}
+    </li>`;
+  });
+  function tile(icon, title, copy, label, action, extra = '') {
+    const content = `${icon ? teamIcon(icon) : ''}<strong>${title}</strong><span>${copy}</span><b>${label} →</b>`;
+    if (action === questionnaireEditPath) return `<a class="prep-tile" href="${questionnaireEditPath}">${content}</a>`;
+    return `<button type="button" class="prep-tile ${extra}" onclick="${action}">${content}</button>`;
+  }
+  return `<section class="prep">
+    <header>
+      <div class="prep-summary"><span>Подготовка к полумарафону</span><b>2 из 3</b></div>
+      <h1>Мой маршрут</h1>
+      <ol class="prep-steps" aria-label="Этапы подготовки">
+        <li><b aria-hidden="true">✓</b>Анкета заполнена</li>
+        <li><b aria-hidden="true">✓</b>Маршрут составлен</li>
+        <li aria-current="step"><b aria-hidden="true">3</b>Назначение команды</li>
+      </ol>
+      ${teamsApproved
+        ? '<p class="prep-status">Команды уже сформированы, но тебя пока нет в составе. Свяжись с организаторами.</p>'
+        : `<p class="prep-status prep-waiting" role="status">
+            <span>${waitingMessage}</span>
+          </p>`}
+    </header>
+    <ol class="prep-grid prep-route" aria-label="Цели и привычки по сезонам">${route.join('')}</ol>
+    <div class="prep-survey">
+      <span>${editable ? 'Ответы можно изменить до ' + editDeadline() + '.' : 'Срок редактирования анкеты истёк.'}</span>
+    </div>
+    <div class="prep-groups">
+      <section aria-labelledby="prep-start">
+        <h2 id="prep-start">Подготовься к старту</h2>
+        <div class="prep-grid">
+          ${tile('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12l9-9',
+            'Моя личная цель', editable ? 'Проверь цели и привычки на каждый сезон.' : 'Твои цели на три сезона.',
+            editable ? 'Изменить анкету' : 'Посмотреть цели', editable ? questionnaireEditPath : 'showPreparationGoals()')}
+          ${tile('M12 2l3.2 6.5 7.1 1-5.2 5 1.3 7-6.4-3.4-6.4 3.4 1.3-7-5.2-5 7.1-1z',
+            'Стать экспертом', applied ? 'Твоя заявка на участие в роли эксперта сохранена.' : 'Поделись опытом в питании, движении или восстановлении.',
+            editable ? (applied ? 'Изменить заявку' : 'Заполнить анкету') : 'Подробнее', 'showPreparationExpert()')}
+        </div>
+      </section>
+      <section aria-labelledby="prep-info">
+        <h2 id="prep-info">О полумарафоне</h2>
+        <div class="prep-grid">
+          ${tile('M4 22V4c6-5 10 4 16 0v11c-6 4-10-5-16 0', 'Правила игры',
+            'Три сезона, личные привычки и командная поддержка. Узнай, как отмечать прогресс.', 'Изучить правила', 'showPreparationRules()')}
+          ${tile(null,
+            'Главный приз', 'Проверь, сколько шансов на выигрыш авиабилетов у тебя уже есть.', 'Узнать условия', 'showPreparationPrize()', 'prep-prize')}
+        </div>
+      </section>
+    </div>
+  </section>`;
+}
+
+function showPreparationGoals() {
+  showModal('Моя личная цель', qReportRows(state.questionnaire.answers).map(({season, goal}) =>
+    `<p><b>${season}</b><br>${esc(goal || 'Цель не выбрана')}</p>`).join(''));
+}
+
+function showPreparationRules() {
+  showModal('Правила игры', `<p>В программе три сезона по 21 дню. Сначала работаем над питанием, затем над движением и восстановлением.</p>
+    <p><b>Каждый день</b> отмечай на главной, какие привычки удалось выполнить. Вчерашние отметки тоже можно изменить.</p>
+    <p><b>После распределения</b> загляни в раздел «Команда», чтобы познакомиться с участниками и поддерживать друг друга в чате. В разделе «Рейтинг» можно следить за результатами.</p>`);
+}
+
+function showPreparationPrize() {
+  showModal('Главный приз', `<p>В розыгрыше авиабилетов у каждого участника может быть до 7 шансов.</p>
+    <p><b>Твои шансы — ${state.me.chances} из 7</b></p>
+    <p>${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' :
+      'Пока это предварительное число. Правила дополнительных начислений утверждают организаторы.'}</p>`);
+}
+
+function showPreparationExpert() {
+  const {answers, can_edit, draft_generation} = state.questionnaire;
+  const intro = '<p>Эксперты отвечают на вопросы коллег. Организаторы выбирают экспертов по анкетам.</p>';
+  if (!can_edit) return showModal('Стать экспертом', intro + '<p>Срок редактирования анкеты истёк.</p>');
+  if (!answers.garage_scenes) {
+    location.href = questionnaireEditPath + '&section=experience';
+    return;
+  }
+  const dialog = showModal('Стать экспертом', intro + `
+    <form class="form prep-expert">
+      <fieldset><legend>В чём ты можешь помочь?</legend>
+        ${qKeys.map((key, i) => `<label><input type="checkbox" name="topics" value="${key}" ${answers.achievement_categories?.includes(key) ? 'checked' : ''}> ${qStages[i]}</label>`).join('')}
+      </fieldset>
+      <label>Твой опыт и достижения<textarea class="field-input" name="experience" maxlength="1000">${esc(answers.achievement_description)}</textarea></label>
+      <label>Хочешь стать экспертом?<select class="field-input" name="willingness">
+        ${qExpert.map(([id, label]) => `<option value="${id}" ${answers.expert_willingness === id ? 'selected' : ''}>${label}</option>`).join('')}
+      </select></label>
+      <span role="alert"></span><button class="btn-primary">Сохранить ответ</button>
+    </form>`, 'Отмена');
+  const form = dialog.querySelector('.prep-expert');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const data = new FormData(form);
+    const submit = form.querySelector('button.btn-primary');
+    submit.disabled = true;
+    try {
+      state = await api('questionnaire_expert', {owner: state.me.id, generation: draft_generation, topics: data.getAll('topics'),
+        experience: data.get('experience'), willingness: data.get('willingness')});
+      dialog.close();
+      render();
+    } catch (error) {
+      form.querySelector('[role=alert]').textContent = error.message;
+      submit.disabled = false;
+    }
+  };
+}
+
 function homePage() {
   const {me, questionnaire, today, season, season_key, season_day, successful_days, teams, habits} = state;
-  if (bgpSectionsLocked()) {
-    return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;
-  }
+  if (bgpSectionsLocked()) return preparationPage();
   const rank = me.team ? teams.findIndex(team => team.name === me.team) : -1;
   const teamName = state.team_display_name || teams[rank]?.display_name || me.team;
   const scored = habits.filter(habit => habit.scored !== false).length;
   return `<div class="home-dashboard">
     <header class="home-heading">
       <div><p>Сезон ${homeSeasonKeys[season_key] || ''} · ${esc(season)}</p><h1>Мои привычки</h1></div>
-      <span class="home-day-badge">${season_day ? `День ${season_day} / 21` : 'Сезон еще не начался'}</span>
+      <span class="home-day-badge">${season_day ? `День ${season_day} / 21` :
+        season_key === 'nutrition' && me.role !== 'admin' && questionnaire.completed
+          ? 'К старту всё готово · 3 из 3' : 'Сезон еще не начался'}</span>
     </header>
     ${homeWeekCard(today)}
     <section class="home-panel home-result" aria-labelledby="home-result-title">

@@ -519,6 +519,35 @@ if ($action === 'rating_avatar') {
     }
     unset($person);
 }
+elseif ($action === 'questionnaire_expert') {
+    $status = questionnaireStatus($d, $me);
+    if ($me['role'] === 'admin' || !$status['completed'] || !$status['can_edit'] ||
+        empty($status['answers']['garage_scenes']) ||
+        (($d['distribution']['status'] ?? '') === 'approved' && !empty($me['team']))) {
+        reply(['error' => 'Приём заявок закрыт.'], 403);
+    }
+    if (($input['owner'] ?? null) !== $me['id'] || ($input['generation'] ?? null) !== $status['draft_generation']) {
+        reply(['error' => 'Анкета изменилась. Обнови страницу.'], 409);
+    }
+    $topics = $input['topics'] ?? null;
+    $experience = is_string($input['experience'] ?? null) ? trim($input['experience']) : '';
+    $willingness = $input['willingness'] ?? null;
+    if (!is_array($topics) || count($topics) > 3 ||
+        array_filter($topics, fn($key) => !in_array($key, ['nutrition','movement','recovery'], true)) ||
+        count(array_unique($topics)) !== count($topics) || !in_array($willingness, ['yes','no','depends'], true)) {
+        reply(['error' => 'Проверь ответы.'], 422);
+    }
+    if ($willingness === 'yes' && !$topics) reply(['error' => 'Выбери хотя бы одно направление.'], 422);
+    if (($topics && $experience === '') || mb_strlen($experience) > 1000) {
+        reply(['error' => 'Опиши свой опыт в пределах 1000 символов.'], 422);
+    }
+    // Keep the goal draft and distribution revision intact, as with the main garage form.
+    $d['questionnaires'][$me['id']]['answers'] = array_replace($status['answers'], [
+        'achievement_categories' => array_values($topics),
+        'achievement_description' => $experience,
+        'expert_willingness' => $willingness,
+    ]);
+}
 elseif ($action === 'distribution_reveal_seen') {
     $assignment = $me['role'] === 'admin' ? null : pitStopAssignment($d, $me);
     if (!$assignment) reply(['error' => 'Команда еще не назначена'], 422);
