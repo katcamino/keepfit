@@ -153,16 +153,52 @@ function check() {
   const errors=[];
   const group=document.querySelector('.q-focus-layout');
   if(group){
-    const coach=group.querySelector('.q-habit-coach').getBoundingClientRect();
+    if(group.querySelector(".q-habit-coach,.q-focus h1,.q-focus p") || !group.querySelector(".q-habit-line h1#q-title"))errors.push("Unexpected habit heading");
     const line=group.querySelector('.q-habit-line').getBoundingClientRect();
     const grid=group.querySelector('.q-habit-grid').getBoundingClientRect();
+    const cards=group.querySelectorAll('.q-habit-card');
+    const custom=group.querySelector('.q-habit-custom-actions');
+    if(custom && CSS.supports('top: anchor(center)') && innerWidth>=1000 && innerHeight>=580){
+      const row=custom.getBoundingClientRect();
+      const next=group.querySelector('[type=submit]');
+      next.getAnimations().forEach(animation=>animation.finish());
+      const rect=next.getBoundingClientRect();
+      const center=rect.top+rect.height/2;
+      const lastCheck=cards[cards.length-1].querySelector('.q-habit-check').getBoundingClientRect();
+      const gap=(grid.bottom+row.top)/2;
+      const clearance=lastCheck.bottom+rect.height/2;
+      if(center<gap-2 || center>Math.max(gap,clearance+rect.height*.2)+2 || next.offsetWidth<row.width*.27)
+        errors.push('Misaligned habit continue button');
+      if(rect.top<lastCheck.bottom)
+        errors.push('Covered last checkbox');
+      const add=custom.querySelector('.q-habit-add').getBoundingClientRect();
+      if(add.right>row.right-next.offsetWidth+1)errors.push('Covered custom habit button');
+    }
+    for(const card of cards){
+      const box=card.getBoundingClientRect();
+      const tick=card.querySelector('.q-habit-check').getBoundingClientRect();
+      if(Math.abs(box.width-grid.width)>1)errors.push('Expected full-width habit row');
+      if(Math.abs(tick.y+tick.height/2-box.y-box.height/2)>1)errors.push('Uncentered habit checkbox');
+      if(tick.left<box.left+box.width*.75)errors.push('Habit checkbox not on right');
+      const pick=card.querySelector('.q-habit-pick');
+      for(const [x,y] of [[box.left+10,box.top+box.height/2],[box.right-12,box.bottom-12],[tick.x+tick.width/2,tick.y+tick.height/2]]){
+        const hit=document.elementFromPoint(x,y)?.closest('button');
+        if(y===box.bottom-12 && card===cards[cards.length-1] && hit?.matches('.q-controls [type=submit]'))continue;
+        if(hit!==pick)errors.push('Inactive habit card area');
+      }
+      for(const action of card.querySelectorAll('.q-habit-card-actions button')){
+        const r=action.getBoundingClientRect();
+        if(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')!==action)errors.push('Blocked habit action');
+      }
+    }
     if(innerWidth>=1000 && innerHeight>=580 && innerWidth/innerHeight>.8){
       const goal=group.querySelector('.q-focus-card').getBoundingClientRect();
-      const controls=group.querySelector('.q-controls').getBoundingClientRect();
-      if(Math.abs(goal.bottom-controls.bottom)>2)errors.push('Misaligned habit controls');
+      if(goal.width>group.clientWidth*.25)errors.push('Oversized habit goal');
+      if(Math.abs(goal.top-cards[0].getBoundingClientRect().top)>1 ||
+         Math.abs(goal.bottom-cards[cards.length-1].getBoundingClientRect().bottom)>1)errors.push('Misaligned habit goal');
       if(document.querySelector('.q-habit-picker-shell .top').getBoundingClientRect().top>innerHeight*.03)errors.push('Excess habit header space');
     }
-    if(Math.max(line.top-coach.bottom,grid.top-line.bottom)>Math.max(20,innerHeight*.015))errors.push('Detached habit heading');
+    if(grid.top-line.bottom>Math.max(20,innerHeight*.015))errors.push('Detached habit heading');
   }
   for(const tile of document.querySelectorAll('.q-diagnostic-tile')){
     if(!tile.offsetHeight)continue;

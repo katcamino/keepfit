@@ -1579,11 +1579,8 @@
   background: linear-gradient(90deg,#121215ed,#12121545),linear-gradient(0deg,#121215b0,transparent),var(--habit-photo) center / cover #29272a;
 }
 .q-habit-hero h1 { font-size: clamp(1.7rem,5vw,3rem); line-height: 1.07; }
-.q-habit-coach, .q-habit-line { display: flex; align-items: center; gap: 10px; }
-.q-habit-coach { margin: 12px 0 16px; }
-.q-habit-coach img { object-fit: cover; flex: none; border-radius: 50%; background: #343239; }
-.q-habit-line { justify-content: space-between; flex-wrap: wrap; }
-.q-habit-line h2 { font-size: 1.2rem; }
+.q-habit-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.q-habit-line h1 { font-size: 1.2rem; }
 .q-habit-count, .q-habit-route .q-plan-card small { color: var(--habit-gold); }
 .q-habit-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 10px 0; }
 .q-habit-card { position: relative; border: 1px solid var(--habit-border); border-radius: 11px; background: var(--habit-panel); overflow: hidden; }
@@ -1609,6 +1606,7 @@
 .q-habit-card.is-selected .q-habit-check { border-color: var(--habit-gold); }
 .q-habit-promote { margin: 0 7px 7px; }
 .q-habit-modal-close { position: absolute; top: 8px; right: 8px; }
+.q-habit-benefit { font-size: 1.25em; line-height: 1.45; text-align: center; text-wrap: balance; }
 .q-habit-mode { display: flex; gap: 12px; align-items: center; padding: 12px; background: var(--habit-panel); border-radius: 10px; margin: 12px 0; }
 .q-habit-mode p { color: var(--habit-muted); }
 .q-habit-dial { flex: 0 0 90px; width: 90px; color: var(--habit-gold); }
@@ -1722,7 +1720,7 @@
     align-content: center;
   }
   .questionnaire-shell-fluid #q-title { font-size: clamp(2rem, 1.4rem + 2.25svh, 4rem); }
-  .questionnaire-shell-fluid .q-habit-line h2 { font-size: 1.1em; }
+  .questionnaire-shell-fluid .q-habit-line h1 { font-size: 1.1em; }
   .questionnaire-shell-fluid :is(.q-habit-goal, .q-habit-mode) { padding: .65em .8em; }
   .questionnaire-shell-fluid .q-habit-pick {
     grid-template-columns: clamp(4.5rem, 8svh, 7rem) minmax(0, 1fr);
@@ -1746,30 +1744,7 @@
 }
 .q-habit-season-goal { color: #e4dccf; font-size: .9em; }
 .q-habit-season-goal .q-habit-kicker { margin-inline-end: .45em; }
-.q-habit-picker-shell .q-habit-coach { gap: 1rem; margin-block: 1rem 1.25rem; }
-.q-habit-picker-shell .q-habit-coach img {
-  width: clamp(3.75rem, 6vw, 5.25rem);
-  height: auto;
-  aspect-ratio: 1;
-}
-.q-habit-speech { position: relative; }
-.q-habit-picker-shell .q-habit-speech {
-  max-width: 68ch;
-  background: var(--habit-panel);
-  border-radius: .75rem;
-  padding: .55rem .9rem;
-  font-size: .9em;
-}
-.q-habit-picker-shell .q-habit-speech::before {
-  content: '';
-  position: absolute;
-  inset: calc(50% - .45rem) auto auto -.4rem;
-  width: .9rem;
-  height: .9rem;
-  background: inherit;
-  transform: rotate(45deg);
-}
-.q-habit-picker-shell .q-habit-line h2 { font-size: 1.2em; }
+.q-habit-picker-shell .q-habit-line h1 { font-size: 1.2em; }
 .q-habit-picker-shell .q-habit-count { font-size: .85em; }
 .q-habit-picker-shell .q-habit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.75rem, 1.5vw, 1.25rem); }
 .q-habit-picker-shell .q-habit-card { display: flex; flex-direction: column; border-radius: 1.125rem; }
@@ -3453,23 +3428,16 @@ button.home-quick:hover { border-color: var(--home-accent); }
 .q-habit-picker-shell #q-back-top { float: left; }
 .q-focus-layout {
   clear: both;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.95fr);
-  gap: clamp(1rem, 3vw, 3rem);
-  align-items: start;
 }
 .q-focus-layout #questionnaire-form { min-width: 0; overflow-wrap: anywhere; }
-.q-focus-layout #q-title { font-size: clamp(1.45rem, 2vw, 2.1rem); line-height: 1.15; }
-.q-focus p { margin: .65rem 0 1.3rem; }
-.q-focus b { color: var(--habit-gold); margin-right: .4em; }
 .q-focus-card {
   view-transition-name: chosen-goal;
   container-type: inline-size;
   overflow: hidden;
   border-radius: 12% / 10%;
   background: linear-gradient(145deg,#34473e,#19201f);
-  border: 2px solid #dafbe3;
-  box-shadow: 0 0 38px #adffd635;
+  border: 1px solid #a4c7b1;
+  box-shadow: 0 0 18px #adffd61a;
   position: relative;
   padding-bottom: 10%;
 }
@@ -3478,16 +3446,20 @@ button.home-quick:hover { border-color: var(--home-accent); }
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 26px #ceffde80;
+  box-shadow: inset 0 0 16px #ceffde35;
 }
+.q-focus-card[data-intent="weight"] {
+  border-color: #70877a;
+  box-shadow: 0 0 12px #adffd609;
+}
+.q-focus-card[data-intent="weight"]::after { box-shadow: inset 0 0 12px #ceffde14; }
+.q-focus-card[data-intent="weight"] .q-arch-art { filter: brightness(.64); }
 .q-focus-card :is(strong,span) { position: relative; display: block; padding-inline: 10%; }
 .q-focus-card strong { font-size: clamp(1.3rem, 8cqi, 2.3rem); line-height: 1.12; text-wrap: balance; }
 .q-focus-card span { margin-top: .9em; color: #d3ded8; font-size: clamp(.95rem, 5cqi, 1.3rem); }
 .q-focus-card .q-nutrition-art { margin-bottom: -20%; }
-.q-focus-layout .q-habit-coach { margin: 0 0 1rem; }
-.q-focus-layout .q-habit-speech { border: 1px solid var(--habit-border); max-width: 46ch; }
 .q-focus-layout .q-habit-count { background: #bef5d51c; padding: .35em .8em; border-radius: 2em; white-space: nowrap; }
-.q-focus-layout .q-habit-grid { gap: .65rem; }
+.q-focus-layout .q-habit-grid { --habit-art-width: 39%; gap: .65rem; }
 .q-focus-layout .q-habit-card { background: linear-gradient(120deg,#292c2d,#1e2022); }
 .q-focus-layout .q-habit-card:is(:hover,.is-selected) { border-color: var(--habit-gold); }
 .q-focus-layout .q-habit-card.is-selected { background: #233832; }
@@ -3495,22 +3467,35 @@ button.home-quick:hover { border-color: var(--home-accent); }
 .q-focus-layout .q-habit-card-art {
   position: absolute;
   inset: 0 auto 0 0;
-  width: 32%;
+  width: var(--habit-art-width);
   height: 100%;
+  grid-template-rows: 100%;
+  overflow: clip;
 }
-.q-focus-layout .q-habit-card-copy { display: block; width: 100%; min-width: 0; padding: .75rem 2.6rem .25rem 32%; }
-.q-focus-layout .q-habit-card-title { display: block; font-size: .95em; font-weight: 500; line-height: 1.2; }
+.q-focus-layout .q-habit-card-art img {
+  width: min(100cqw, 125cqh);
+  max-height: none;
+  filter: brightness(1.16) saturate(1.12);
+}
+.q-focus-layout .q-habit-card-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse closest-side, #d6ffb900 30%, #d6ffb928 66%, transparent);
+  pointer-events: none;
+}
+.q-focus-layout .q-habit-card-copy { display: block; width: 100%; min-width: 0; padding: .75rem 2.6rem .25rem var(--habit-art-width); }
+.q-focus-layout .q-habit-card-title { display: block; font-size: 1.04em; font-weight: 600; line-height: 1.2; }
 .q-focus-layout .q-habit-card-meta { display: block; margin: 0; font-size: .68em; }
 .q-focus-layout .q-habit-card-subtitle { display: block; font-size: .8em; }
 .q-focus-layout .q-habit-check {
   position: absolute;
-  top: 50%;
+  top: .65rem;
   right: .75rem;
-  transform: translateY(-50%);
   border-radius: .35rem;
   border-color: #b6d6c6;
 }
-.q-focus-layout .q-habit-card-actions { padding: 0 .65rem .3rem 32%; gap: 0 .7rem; }
+.q-focus-layout .q-habit-card-actions { padding: 0 .65rem .3rem var(--habit-art-width); gap: 0 .7rem; }
 .q-focus-layout .q-habit-custom-actions { padding: .75rem; background: var(--habit-panel); border-radius: 1.125rem; }
 .q-focus-layout .q-habit-add { color: var(--habit-gold); font-size: 1em; }
 .q-focus-layout .q-controls {
@@ -3531,17 +3516,15 @@ button.home-quick:hover { border-color: var(--home-accent); }
 }
 @media (min-width: 761px) and (max-width: 999px) {
   .q-focus-layout .q-habit-grid { grid-template-columns: 1fr; }
-  .q-focus { position: sticky; top: 1rem; }
 }
 @media (max-width: 760px) {
   .q-habit-picker-shell #q-back-top { float: none; }
+  .q-focus { margin-bottom: 1rem; }
   .q-habit-picker-shell .q-habit-progress {
     width: 100%;
     grid-template-columns: auto auto auto;
     overflow-wrap: anywhere;
   }
-  .q-focus-layout { grid-template-columns: minmax(0,1fr); }
-  .q-focus p { display: none; }
   .q-focus-card { margin-top: 1rem; border-radius: 1.5rem; padding: 1.2rem 1rem 1.2rem 37%; }
   .q-focus-card .q-arch-art { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 37%; margin: 0; mask-image: linear-gradient(90deg,black 70%,transparent); }
   .q-focus-card :is(strong,span) { padding: 0; }
@@ -3932,21 +3915,24 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     font-size: clamp(1rem, min(2.18dvh, 1.38vw), 1.45rem);
     padding: 1.4dvh 1.35vw;
     display: grid;
-    grid-template-columns: 1fr 3fr 1fr;
+    grid-template-columns: 1fr 6fr 1fr;
     row-gap: .6dvh;
     align-items: center;
   }
-  .q-habit-picker-shell .q-habit-progress { width: 100%; margin-bottom: 1dvh; }
-  .q-habit-picker-shell .q-habit-progress li { font-size: .88em; }
+  .q-habit-picker-shell .q-habit-progress {
+    width: 100%;
+    gap: .6em;
+    margin-bottom: 1dvh;
+  }
+  .q-habit-picker-shell .q-habit-progress li {
+    font-size: 1em;
+    border-top-width: .32em;
+    padding-top: .4em;
+  }
   .q-habit-picker-shell #q-back-top { margin-bottom: 1dvh; justify-self: start; }
   .q-focus-layout {
     grid-column: 1 / -1;
-    grid-template-columns: min(29%, 45dvh) minmax(0, 1fr);
-    gap: 1.6vw;
-    align-items: start;
   }
-  .q-focus-layout #q-title { font-size: clamp(1.35rem, 3.4dvh, 2.1rem); }
-  .q-focus-layout .q-focus p { margin: .35em 0 .6em; }
   .q-focus-card { padding-bottom: 7%; }
   .q-focus-card :is(strong,span) { padding-inline: 8%; }
   .q-focus-layout #q-habit-body {
@@ -3955,18 +3941,14 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     gap: 1dvh;
     align-items: center;
   }
-  .q-focus-layout :is(.q-habit-coach,.q-habit-line,.q-habit-grid,.q-habit-mode) {
+  .q-focus-layout :is(.q-focus,.q-habit-line,.q-habit-grid,.q-habit-custom-actions,.q-habit-mode) {
     grid-column: 1 / -1;
     margin: 0;
   }
-  .q-focus-layout .q-habit-coach img { width: 7dvh; }
-  .q-focus-layout .q-habit-speech { max-width: none; }
-  .q-focus-layout .q-habit-grid { gap: 1.2dvh; }
-  .q-focus-layout .q-habit-custom-actions { align-self: center; }
+  .q-focus-layout .q-habit-grid { --habit-art-width: 27%; gap: 1.2dvh; }
   .q-focus-layout .q-habit-pick { min-height: 7dvh; }
-  .q-focus-layout .q-habit-card-art { width: 23%; }
-  .q-focus-layout .q-habit-card-copy { padding: .45em 2.4rem 0 23%; }
-  .q-focus-layout .q-habit-card-actions { padding: 0 .3em .15em 23%; }
+  .q-focus-layout .q-habit-card-copy { padding: .2em 2.4rem 0 var(--habit-art-width); }
+  .q-focus-layout .q-habit-card-actions { padding: 0 .3em .15em var(--habit-art-width); }
   .q-focus-layout :is(.q-habit-info,.q-habit-promote) { min-height: 28px; font-size: .8em; }
   .q-focus-layout .q-habit-custom-actions { padding: .35em; }
   .q-focus-layout .q-habit-add { flex: 1 1 auto; min-height: 40px; }
@@ -4035,7 +4017,6 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .page-controls button:disabled { opacity: .45; }
   .goal-list:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #questionnaire-form .q-habit-custom:not(.goal-option) { margin: 0; }
-  .q-focus-layout .q-habit-custom-actions:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .q-map-status { bottom: calc(100% + .4em); }
 
   .team-page :is(.calendar-open,.calendar-back) { display: inline-flex; }
@@ -4221,25 +4202,13 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .login-shell { width: min(78dvh, 92vw); }
   .login-shell .login { font-size: 1.1em; }
   .q-habit-picker-shell .q-habit-route { font-size: min(2.32dvh, 1.32vw); }
-  .q-focus-layout #q-title { font-size: 1.45em; }
-  .q-focus-layout .q-habit-coach img { width: 3.9em; }
-  .q-focus-layout .q-habit-speech { padding: .5em .7em; }
   .q-focus-layout .q-habit-dial { width: 3.2em; flex-basis: 3.2em; }
-  .q-focus-layout .q-habit-card { border-radius: .75em; min-height: min(16dvh, 10vw); justify-content: center; }
-  #q-habit-body:not(:has(.q-habit-mode)) .q-habit-grid:not(:has(.q-habit-card:nth-child(5))) .q-habit-card {
-    min-height: min(19dvh, 11vw);
-  }
-  /* Three rows of suggestions need room for the custom field and the pace summary. */
-  .q-focus-layout .q-habit-grid:has(.q-habit-card:nth-child(5)) {
-    font-size: .91em;
-    gap: 1dvh;
-  }
-  .q-focus-layout .q-habit-grid:has(.q-habit-card:nth-child(5)) .q-habit-card { min-height: min(11.5dvh, 7vw); }
+  .q-focus-layout .q-habit-card { border-radius: .75em; }
   .q-focus-layout .q-habit-mode { font-size: .8em; padding: .35em .6em; }
   .q-focus-layout .q-habit-mode h3 { display: inline; margin-left: .5em; }
   .q-focus-layout .q-habit-pick { flex: none; }
   .q-focus-layout .q-habit-check { width: 1.4em; height: 1.4em; }
-  .q-focus-layout .q-habit-card-title { font-size: 1em; }
+  .q-focus-layout .q-habit-card-title { font-size: 1.1em; }
   .q-focus-layout .q-habit-card-subtitle { margin-top: .2em; }
   .q-focus-layout .q-habit-card-actions button { min-height: 1.9em; }
   .q-focus-layout .q-habit-add { min-height: 2.2em; }
@@ -4260,12 +4229,10 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
     grid-template-rows: auto 1fr;
   }
   .q-focus-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-self: stretch;
     align-items: stretch;
-  }
-  .q-focus-layout .q-focus {
-    display: grid;
-    grid-template-rows: auto auto 1fr;
   }
   .q-focus-layout #questionnaire-form {
     display: flex;
@@ -4273,18 +4240,14 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   }
   .q-focus-layout #q-habit-body {
     flex: 1 0 auto;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
   }
   .q-focus-layout .q-habit-grid { align-self: stretch; }
 }
 
 @media (min-width: 1000px) and (max-aspect-ratio: 4/5) {
   .q-habit-picker-shell .q-habit-route { font-size: 1.8vw; }
-  .q-focus-layout { grid-template-columns: minmax(0, 1fr); gap: 1.2em; }
-  .q-focus { display: grid; grid-template-columns: 1fr 1.5fr; column-gap: 1em; align-content: center; }
-  .q-focus #q-title { align-self: end; }
   .q-focus .q-focus-card {
-    grid-area: 1 / 2 / 3;
     padding: 1em 1em 1em 36%;
     border-radius: 1.25em;
   }
@@ -4309,10 +4272,6 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .q-habit-picker-shell .top { margin: 0; padding-block: 0; }
   .q-habit-picker-shell .q-habit-route { padding-block: .5dvh; }
   .q-focus-layout .q-controls { margin-top: .5dvh; }
-  .q-focus-layout .q-habit-speech { padding-block: .25em; }
-  .q-focus-layout .q-habit-kicker { margin-right: .4rem; }
-  .q-focus-layout .q-habit-speech :is(.q-habit-kicker,p) { display: inline; }
-  .q-focus-layout .q-habit-card-copy { padding-top: .2em; }
   .q-focus-layout .q-habit-count { padding-block: .15em; }
   .q-focus-layout .q-habit-custom-actions { padding: 0; }
   .q-focus-layout .q-habit-mode { font-size: .82em; }
@@ -4364,7 +4323,6 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .q-habit-picker-shell .top { padding-left: 7rem; }
   .q-garage-comic:has(.q-nutrition-title) { gap: .8dvh; padding-bottom: .4rem; }
   .q-focus-layout .q-habit-card-copy { line-height: 1.15; }
-  .q-focus-layout .q-habit-speech { line-height: 1.2; }
   .q-focus-layout .q-habit-custom-actions .q-habit-add { min-height: 32px; }
   .shell .top { margin-bottom: .5dvh; }
   .main:has(.admin-sections) .hero h1 { margin-block: 0; }
@@ -4373,7 +4331,6 @@ q-route-map { display: block; position: relative; margin-top: .45em; }
   .expert-tile-body p { margin-block: .5em; }
   .q-habit-picker-shell .q-habit-progress { margin: 0 auto; }
   .q-focus-layout #q-habit-body { gap: 4px; }
-  .q-focus-layout .q-habit-coach img { width: 36px; }
   .q-focus-layout .q-habit-grid { gap: 4px; }
   .q-focus-layout .q-habit-pick { min-height: 34px; }
   .q-focus-layout .q-habit-card-actions button { min-height: 24px; }
@@ -4540,6 +4497,182 @@ button.read-text {
 .q-funnel small { display: block; color: var(--accent-text); font-weight: 700; }
 .q-funnel-bar { margin-top: .35rem; background: var(--border-subtle); border-radius: 6px; }
 .q-funnel-bar i { display: block; height: 6px; border-radius: inherit; background: var(--accent-text); }
+/* Habit rows share the available height above the optional custom action. */
+.q-focus-label {
+  position: relative;
+  margin-bottom: .4em;
+  color: var(--habit-gold);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.q-focus-layout .q-habit-line h1 { font-weight: 600; }
+.q-focus-layout .q-habit-line .q-habit-count {
+  background: transparent;
+  border: 1px solid var(--habit-gold);
+}
+.q-focus-layout .q-habit-list {
+  --habit-art-width: min(24%, 18dvh);
+  display: flex;
+  flex-direction: column;
+  gap: .85dvh;
+}
+.q-habit-list .q-habit-card {
+  flex: 1 0 auto;
+  min-height: min-content;
+  justify-content: center;
+  background: linear-gradient(110deg, #292c2d, #191b1d);
+}
+.q-habit-list .q-habit-card:is(:hover,.is-selected) {
+  box-shadow: inset 0 0 0 1px var(--habit-gold), 0 0 .7em #acffd522;
+}
+.q-habit-list .q-habit-pick { flex: none; min-height: 0; }
+.q-habit-list .q-habit-card-art img { transform: translateY(-5%); }
+.q-habit-list .q-habit-check {
+  top: 50%;
+  right: 3%;
+  transform: translateY(-50%);
+  width: clamp(1.25rem, 3dvh, 1.8rem);
+  height: clamp(1.25rem, 3dvh, 1.8rem);
+}
+.q-habit-list .q-habit-card-copy { padding: .25em calc(5% + 1.5rem) 0 var(--habit-art-width); }
+.q-habit-list .q-habit-card-actions { padding: 0 calc(5% + 1.5rem) .25em var(--habit-art-width); }
+#q-habit-body .q-habit-custom-actions { padding: 0; background: transparent; }
+.q-focus-layout .q-habit-add { border-color: var(--habit-border); }
+@supports (top: anchor(center)) {
+  @media (min-width: 1000px) and (min-height: 580px) {
+    .q-focus-layout #questionnaire-form:has(.q-habit-custom-actions) {
+      position: relative;
+      --continue-width: 29%;
+    }
+    #q-habit-body .q-habit-grid { anchor-name: --habit-list; }
+    .q-habit-card:last-child .q-habit-check { anchor-name: --last-check; }
+    #q-habit-body .q-habit-custom-actions {
+      anchor-name: --custom-habit;
+      padding-right: var(--continue-width);
+      position: relative;
+      margin-block: .42em;
+    }
+    #q-habit-body .q-habit-custom-actions::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 0 0;
+      border: 1px dashed var(--habit-border);
+      border-radius: .65em;
+      pointer-events: none;
+    }
+    #q-habit-body .q-habit-add { border-color: transparent; }
+    .q-focus-layout #questionnaire-form:has(.q-habit-custom-actions) .q-controls [type=submit] {
+      position: absolute;
+      position-anchor: --custom-habit;
+      top: max((anchor(--habit-list bottom) + anchor(top)) / 2,
+               anchor(--last-check bottom) + 1.95em);
+      right: anchor(right);
+      translate: 0 -50%;
+      z-index: 2;
+      width: calc(anchor-size(width) * .29);
+      min-height: 3em;
+      padding: .5em .65em;
+      font-size: 1.15em;
+      font-weight: 600;
+      line-height: 1.1;
+      box-shadow: 0 0 0 .32em #090a0b, 0 .25em .65em #0005;
+    }
+    .q-focus-layout .q-controls [type=submit]:disabled {
+      opacity: 1;
+      background: color-mix(in srgb, var(--habit-gold) 55%, #101113);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .q-focus-layout .q-controls [type=submit]:enabled {
+        animation: habit-continue-in .26s ease-out;
+      }
+    }
+  }
+}
+@keyframes habit-continue-in {
+  from { transform: translateX(1em) scale(.93); opacity: .5; }
+}
+@media (min-width: 761px) and (aspect-ratio > 4/5), (min-width: 761px) and (max-width: 999px) {
+  .q-focus-layout {
+    --goal-width: min(24%, 37.5dvh);
+    --goal-gap: 1.6vw;
+  }
+  .q-focus-layout #q-habit-body {
+    display: grid;
+    grid-template-columns: var(--goal-width) repeat(2, minmax(0, 1fr));
+    column-gap: var(--goal-gap);
+  }
+  #q-habit-body > :is(.q-habit-line,.q-habit-grid,.q-habit-custom-actions,.q-habit-mode,.q-habit-custom) {
+    grid-column: 2 / -1;
+  }
+  #q-habit-body .q-focus {
+    grid-area: 2 / 1 / 3 / 2;
+    display: grid;
+    align-self: stretch;
+  }
+  .q-focus-label {
+    position: absolute;
+    top: 10cqi;
+    left: 8%;
+    margin: 0;
+    padding: .35em .75em;
+    border-radius: 2em;
+    background: rgb(16 26 22 / 82%);
+    color: #cef5df;
+    font-size: min(1rem, 7cqi);
+  }
+  #q-habit-body .q-habit-grid { margin-block: 0; }
+  .q-focus-layout :is(.q-controls,#q-error) { margin-inline-start: calc(var(--goal-width) + var(--goal-gap)); }
+  .q-focus .q-focus-card {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 9%;
+  }
+  .q-focus-card .q-arch-art {
+    flex: 1 0 42cqi;
+    aspect-ratio: auto;
+    margin: 0 0 -10%;
+    overflow: hidden;
+    container-type: size;
+    background: none;
+    mask-image: linear-gradient(black 74%, transparent);
+  }
+  .q-focus-card .q-arch-art::before {
+    content: '';
+    display: block;
+    position: relative;
+    top: 60%;
+    left: 50%;
+    transform: translate(-50%, -60%);
+    width: max(100cqw, 100cqh);
+    aspect-ratio: 1;
+    background: var(--artwork) var(--tile) / 201% 201% no-repeat;
+  }
+}
+@media (min-width: 761px) and (max-width: 999px), (min-width: 761px) and (max-height: 579px) {
+  .q-focus-layout #q-habit-body { row-gap: .75rem; }
+}
+@media (min-width: 1000px) and (min-height: 580px) and (aspect-ratio > 4/5) {
+  #q-habit-body > .q-habit-custom { grid-column: 2; }
+  #q-habit-body > .q-habit-custom + .q-habit-mode { grid-column: 3; }
+}
+@media (min-width: 1000px) and (min-height: 580px) {
+  #q-habit-body:has(.q-habit-mode) .q-habit-list { font-size: .92em; gap: .55dvh; }
+  .q-habit-list .q-habit-card-meta { display: inline; }
+  .q-habit-list .is-selected .q-habit-card-meta { margin-right: .8em; }
+  .q-habit-list .q-habit-card-title { display: inline; }
+  .q-habit-list .q-habit-card-subtitle { display: inline; margin-left: .8em; }
+  .q-habit-list .q-habit-card-actions button { min-height: 1.6em; }
+}
+@media (min-width: 1000px) and (min-height: 610px) {
+  .q-habit-list:not(:has(> :nth-child(5))) .q-habit-card-title { font-size: 1.5em; }
+  .q-habit-list:not(:has(> :nth-child(5))) .q-habit-info { font-size: 1em; }
+}
+@media (min-width: 1000px) and (max-height: 680px) {
+  .q-habit-list:has(.q-habit-card:nth-child(6)) :is(.q-habit-card-copy,.q-habit-card-actions) {
+    padding-block: 0;
+  }
+}
+
 @media (max-width: 700px) {
   .q-funnel :is(th,td) { padding: .4rem .2rem; font-size: .76rem; }
   .q-funnel th:first-child { min-width: 6rem; width: 34%; }

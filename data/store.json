@@ -880,17 +880,45 @@
     },
     "questionnaire_drafts": {
         "fb24b1c772d3": {
-            "updated_at": "2026-12-17T10:33:41+00:00",
-            "changed_at": 1797503621964,
+            "updated_at": "2026-12-17T11:20:58+00:00",
+            "changed_at": 1797506458226,
             "answers": {
                 "nutrition_flow": "garage",
                 "garage_scenes": true,
                 "goals": [],
                 "details": [],
                 "achievement_categories": [],
-                "nutrition_intent": "weight"
+                "nutrition_intent": "healthier",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "healthier",
+                        "ids": [
+                            "healthier-4"
+                        ],
+                        "primary": "healthier-4",
+                        "custom": ""
+                    },
+                    "movement": {
+                        "goal": "movement-satisfied",
+                        "ids": [
+                            "no-tracker"
+                        ],
+                        "primary": null,
+                        "custom": ""
+                    },
+                    "recovery": {
+                        "goal": "recovery-rest",
+                        "ids": [
+                            "recovery-rest-3"
+                        ],
+                        "primary": "recovery-rest-3",
+                        "custom": ""
+                    }
+                },
+                "movement_intent": "movement-satisfied",
+                "recovery_intent": "recovery-rest"
             },
-            "position": "garage",
+            "position": "habits-recovery",
             "edit": null,
             "no_experience": false
         }
@@ -899,9 +927,13 @@
         "fb24b1c772d3": {
             "screens": {
                 "garage": true,
-                "habits-nutrition": false
+                "habits-nutrition": true,
+                "movement": true,
+                "habits-movement": true,
+                "recovery": true,
+                "habits-recovery": false
             },
-            "last": "garage"
+            "last": "habits-recovery"
         }
     }
 }
