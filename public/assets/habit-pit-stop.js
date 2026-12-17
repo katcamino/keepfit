@@ -1,11 +1,12 @@
 const habitPitDuration = 8.2;
+const habitPitFadeMs = 1250;
 const habitPitCues = [
-  {at:0, blend:0, label:'Механик у болида', origin:'41% 56%', start:[1.09,2,0], end:[1.18,-2,1]},
-  {at:1.22, blend:.42, label:'Проверка колеса', origin:'56% 55%', start:[1.08,1.3,1], end:[1.16,-1.7,-.5]},
+  {at:0, blend:0, label:'Механик у болида', origin:'41% 25%', start:[1.04,1,0], end:[1.10,-2,1]},
+  {at:1.22, blend:.42, label:'Проверка колеса', origin:'56% 25%', start:[1.05,1.3,1], end:[1.12,-1.7,0]},
   {at:2.50, blend:.35, label:'Гайковерт на креплении', origin:'66% 52%', start:[1.07,1,.5], end:[1.14,-1.7,-.6]},
   {at:3.37, blend:.25, label:'Затяжка', origin:'68% 52%', start:[1.07,1.2,.3], end:[1.13,-.7,-.4]},
   {at:4.44, blend:.43, label:'Выпуск разрешен', origin:'49% 62%', start:[1.12,-1.9,-.4], end:[1.07,1,.4]},
-  {at:5.64, blend:.41, label:'Болид выходит на трассу', origin:'62% 55%', start:[1.05,0,0], end:[1.22,-1.3,.3]},
+  {at:5.64, blend:.55, label:'Болид выходит на трассу', origin:'62% 55%', start:[1.05,0,0], end:[1.15,-1.3,.3]},
 ];
 const habitPitHits = [3.35,3.54,3.73];
 const habitPitEffects = [
@@ -27,7 +28,11 @@ function preloadHabitPitStop() {
   const frames = habitPitCues.map((_, index) => {
     const image = new Image();
     image.alt = '';
-    image.src = directory + 'frame-' + (index + 1) + '.jpg';
+    const path = directory + 'frame-' + (index + 1);
+    image.sizes = '100vw';
+    image.srcset = path + '-1672.jpg 1672w, ' + path + '-3840.jpg 3840w';
+    image.src = path + '-1672.jpg';
+    if (index < 2) image.style.objectPosition = 'center 30%';
     return image;
   });
   const score = fetch(directory + 'score.wav').then(response => {
@@ -136,7 +141,13 @@ function playHabitWorkshop(audioReady, onComplete) {
         output = context.createGain();
         output.connect(context.destination);
       }
-      output.gain.value = .52;
+      const now = context.currentTime;
+      const remaining = habitPitDuration - time;
+      output.gain.cancelScheduledValues(now);
+      const volume = .52 * Math.min(1, remaining / 1.2);
+      output.gain.setValueAtTime(volume, now);
+      if (remaining > 1.2) output.gain.setValueAtTime(volume, now + remaining - 1.2);
+      output.gain.linearRampToValueAtTime(0, now + remaining);
       audioEnabled = true;
       const bytes = await score;
       if (bytes && !habitPitScore) habitPitScore = await context.decodeAudioData(bytes.slice(0));
@@ -157,6 +168,7 @@ function playHabitWorkshop(audioReady, onComplete) {
 
   function stopAudio() {
     if (!output) return;
+    output.gain.cancelScheduledValues(context.currentTime);
     output.gain.setTargetAtTime(0, context.currentTime, .036);
   }
 
@@ -165,12 +177,15 @@ function playHabitWorkshop(audioReady, onComplete) {
     finishing = true;
     cancelAnimationFrame(request);
     stopAudio();
+    audioButton.disabled = true;
+    const delay = reduced ? 0 : time >= habitPitDuration ? habitPitFadeMs : 360;
+    film.style.transitionDuration = delay + 'ms';
     film.classList.add('is-leaving');
     setTimeout(() => {
       music?.stop();
       output?.disconnect();
       if (film.isConnected) onComplete();
-    }, reduced ? 0 : 360);
+    }, delay);
   }
 
   function renderFrame() {
@@ -192,7 +207,8 @@ function playHabitWorkshop(audioReady, onComplete) {
       const after = habitPitCues[i + 1];
       const first = cue.at - cue.blend / 2;
       const last = after ? after.at + after.blend / 2 : habitPitDuration;
-      const p = habitPitClamp((time - first) / (last - first));
+      const progress = habitPitClamp((time - first) / (last - first));
+      const p = after ? progress : 1 - (1 - progress) ** 2;
       const [scale, x, y] = cue.start.map((value, k) => value + (cue.end[k] - value) * p);
       const recoil = i === 3 ? jitter * .65 : 0;
       frame.style.transform = reduced ? 'none' : `translate(${x - recoil}%,${y + recoil * .35}%) scale(${scale})`;

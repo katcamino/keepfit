@@ -2357,6 +2357,7 @@ function bindQuestionnaire() {
   }
   const error = $('#q-error');
   const hasHabitFilm = screen.type === 'review' && Boolean(flow.answers.habit_route);
+  if (screen.type === 'review') bindQRouteSound(form);
   if (hasHabitFilm) preloadHabitPitStop();
   function showError(message) {
     flow.error = message;
