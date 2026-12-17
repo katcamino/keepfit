@@ -51,7 +51,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
   const item = (id, stage, title, options, type = 'radio', optional = false) => ({id,stage,title,options,type,optional});
   function screens() {
-    const list = [item('intro',0,'Начнём с ваших целей',[], 'intro')];
+    const list = [item('intro',0,'Начнем с ваших целей',[], 'intro')];
     keys.forEach((key, index) => {
       list.push(item(key,index+1,'Какую цель вы хотите выбрать?',catalog.goals[key]));
       const goal = answers[key];
@@ -61,7 +61,7 @@
       });
     });
     list.push(item('experience',4,'Есть ли у вас опыт, которым вы готовы поделиться?',[...stageNames.slice(1,4),'Пока нет такого опыта'],'multi'));
-    if (answers.experience?.some(value => value !== 'Пока нет такого опыта')) list.push(item('description',4,'Кратко расскажите о своём опыте',[],'text'));
+    if (answers.experience?.some(value => value !== 'Пока нет такого опыта')) list.push(item('description',4,'Кратко расскажите о своем опыте',[],'text'));
     list.push(item('expert',4,'Хотели бы вы помогать коллегам как эксперт?',['Да','Возможно, хочу узнать подробнее','Пока нет']));
     list.push(item('plan',5,'Ваши цели и ежедневные действия',[],'plan'));
     return list;

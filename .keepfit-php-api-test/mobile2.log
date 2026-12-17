@@ -1,0 +1,76 @@
+2026-12-17T09:05:13Z INF Thank you for trying Cloudflare Tunnel. Doing so, without a Cloudflare account, is a quick way to experiment and try it out. However, be aware that these account-less Tunnels have no uptime guarantee, are subject to the Cloudflare Online Services Terms of Use (https://www.cloudflare.com/website-terms/), and Cloudflare reserves the right to investigate your use of Tunnels for violations of such terms. If you intend to use Tunnels in production you should use a pre-created named tunnel by following: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps
+2026-12-17T09:05:13Z INF Requesting new quick Tunnel on trycloudflare.com...
+2026-12-17T09:05:18Z INF +--------------------------------------------------------------------------------------------+
+2026-12-17T09:05:18Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |
+2026-12-17T09:05:18Z INF |  https://meditation-seriously-store-competent.trycloudflare.com                            |
+2026-12-17T09:05:18Z INF +--------------------------------------------------------------------------------------------+
+2026-12-17T09:05:18Z INF Cannot determine default configuration path. No file [config.yml config.yaml] in [~/.cloudflared ~/.cloudflare-warp ~/cloudflare-warp]
+2026-12-17T09:05:18Z INF Version 2026.12.1 (Checksum a2d069c637a199e208a83fc38247ae7cccd128d90d2335ed74f31224cb83db3b)
+2026-12-17T09:05:18Z INF GOOS: windows, GOVersion: go1.27.4, GoArch: amd64
+2026-12-17T09:05:18Z INF Settings: map[ha-connections:1 no-autoupdate:true p:http2 protocol:http2 region:us url:http://127.0.0.1:51428]
+2026-12-17T09:05:18Z INF cloudflared will not automatically update on Windows systems.
+2026-12-17T09:05:18Z INF Generated Connector ID: 5f7e5a1b-3687-4600-8ca8-5a3f8fbbd05a
+2026-12-17T09:05:18Z INF Initial protocol http2
+2026-12-17T09:05:18Z INF ICMP proxy will use 10.8.1.187 as source for IPv4
+2026-12-17T09:05:18Z INF ICMP proxy will use fe80::8c32:fe9:3406:1d97 in zone Подключение по локальной сети* 1 as source for IPv6
+2026-12-17T09:05:18Z INF cloudflared does not support loading the system root certificate pool on Windows. Please use --origin-ca-pool <PATH> to specify the path to the certificate pool
+2026-12-17T09:05:18Z INF ICMP proxy will use 10.8.1.187 as source for IPv4
+2026-12-17T09:05:18Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:05:18Z INF ICMP proxy will use fe80::8c32:fe9:3406:1d97 in zone Подключение по локальной сети* 1 as source for IPv6
+2026-12-17T09:05:18Z INF Starting metrics server on 127.0.0.1:20242/metrics
+2026-12-17T09:05:19Z INF Registered tunnel connection connIndex=0 connection=534d784e-f8ea-40a2-a28c-1272334a7451 event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord16 protocol=http2 signature_algorithm=ECDSA
+2026-12-17T09:05:28Z INF +-----------------------------------------------------------------------------------------------+
+2026-12-17T09:05:28Z INF |                                    CONNECTIVITY PRE-CHECKS                                    |
+2026-12-17T09:05:28Z INF +-----------------------------------------------------------------------------------------------+
+2026-12-17T09:05:28Z INF |  COMPONENT         TARGET                        STATUS  DETAILS                              |
+2026-12-17T09:05:28Z INF |  DNS Resolution    us-region1.v2.argotunnel.com  PASS    DNS Resolved successfully            |
+2026-12-17T09:05:28Z INF |  DNS Resolution    us-region2.v2.argotunnel.com  PASS    DNS Resolved successfully            |
+2026-12-17T09:05:28Z INF |  UDP Connectivity  us-region1.v2.argotunnel.com  FAIL    QUIC connection failed               |
+2026-12-17T09:05:28Z INF |  UDP Connectivity  us-region2.v2.argotunnel.com  FAIL    QUIC connection failed               |
+2026-12-17T09:05:28Z INF |  TCP Connectivity  us-region1.v2.argotunnel.com  PASS    HTTP/2 connection successful         |
+2026-12-17T09:05:28Z INF |  TCP Connectivity  us-region2.v2.argotunnel.com  PASS    HTTP/2 connection successful         |
+2026-12-17T09:05:28Z INF |  Cloudflare API    api.cloudflare.com:443        PASS    API is reachable                     |
+2026-12-17T09:05:28Z INF |  WARNING: Allow outbound QUIC traffic on port 7844 or use HTTP2.                              |
+2026-12-17T09:05:28Z INF |  WARNING: Allow outbound QUIC traffic on port 7844 or use HTTP2.                              |
+2026-12-17T09:05:28Z INF |                                                                                               |
+2026-12-17T09:05:28Z INF |  SUMMARY: Environment ready with degraded transport. cloudflared will proceed using 'http2'.  |
+2026-12-17T09:05:28Z INF +-----------------------------------------------------------------------------------------------+
+2026-12-17T09:05:28Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=pass target=us-region1.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="DNS Resolution" details="DNS Resolved successfully" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=pass target=us-region2.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="UDP Connectivity" details="QUIC connection failed" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=fail target=us-region1.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="UDP Connectivity" details="QUIC connection failed" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=fail target=us-region2.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=pass target=us-region1.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="TCP Connectivity" details="HTTP/2 connection successful" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=pass target=us-region2.v2.argotunnel.com
+2026-12-17T09:05:28Z INF precheck component="Cloudflare API" details="API is reachable" run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 status=pass target=api.cloudflare.com:443
+2026-12-17T09:05:28Z INF precheck complete hard_fail=false run_id=bd25e483-0706-4a8d-9375-631333ddcdd2 suggested_protocol=http2
+2026-12-17T09:05:58Z ERR failed to serve incoming request error="Error shutting down control stream: context canceled"
+2026-12-17T09:05:58Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:05:59Z ERR Connection terminated error="Error shutting down control stream: context canceled" connIndex=0
+2026-12-17T09:06:15Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:06:16Z INF Registered tunnel connection connIndex=0 connection=ac532c4a-5fa5-46c8-85dc-360b879cbc39 event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord15 protocol=http2 signature_algorithm=ECDSA
+2026-12-17T09:06:51Z INF Lost connection with the edge connIndex=0
+2026-12-17T09:06:51Z WRN Serve tunnel error error="connection with edge closed" connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:06:51Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:06:51Z ERR failed to serve incoming request error="Error shutting down control stream: client disconnected"
+2026-12-17T09:06:53Z ERR Connection terminated error="connection with edge closed" connIndex=0
+2026-12-17T09:07:05Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:07:06Z INF Registered tunnel connection connIndex=0 connection=4198c641-be71-4cee-868f-ab394660e251 event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord16 protocol=http2 signature_algorithm=ECDSA
+2026-12-17T09:07:29Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:07:29Z ERR failed to serve incoming request error="Error shutting down control stream: context canceled"
+2026-12-17T09:07:30Z ERR Connection terminated error="Error shutting down control stream: context canceled" connIndex=0
+2026-12-17T09:07:46Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:07:47Z INF Registered tunnel connection connIndex=0 connection=3ef408cb-7bef-4009-bf58-aa3d6303bbbb event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord14 protocol=http2 signature_algorithm=ECDSA
+2026-12-17T09:08:08Z INF Lost connection with the edge connIndex=0
+2026-12-17T09:08:08Z ERR Serve tunnel error error="connection with edge closed" connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:08:08Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:08:08Z ERR failed to serve incoming request error="Error shutting down control stream: context canceled"
+2026-12-17T09:08:10Z ERR Connection terminated error="connection with edge closed" connIndex=0
+2026-12-17T09:08:26Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:08:27Z INF Registered tunnel connection connIndex=0 connection=e9d1c346-4a89-491f-9d0c-a01dcf23f269 event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord16 protocol=http2 signature_algorithm=ECDSA
+2026-12-17T09:11:18Z INF Lost connection with the edge connIndex=0
+2026-12-17T09:11:18Z WRN Serve tunnel error error="connection with edge closed" connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:11:18Z ERR failed to serve incoming request error="Error shutting down control stream: context canceled"
+2026-12-17T09:11:18Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:11:19Z ERR Connection terminated error="connection with edge closed" connIndex=0
+2026-12-17T09:11:25Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.218.10
+2026-12-17T09:11:26Z INF Registered tunnel connection connIndex=0 connection=5f59999b-c277-41a0-aa83-59ed44bb9cb5 event=0 ip=198.41.218.10 key_exchange=X25519MLKEM768 location=ord14 protocol=http2 signature_algorithm=ECDSA

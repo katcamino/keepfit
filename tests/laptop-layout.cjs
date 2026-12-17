@@ -67,7 +67,6 @@ function fixture(screen, pattern) {
   const step=qRoute(answers).find(s=>s.id===(screen==='extras'?'review':screen));
   if(screen==='banner'){
     renderWelcomeBanners();
-    for(let i=0;i<Number(variant);i++)$('.welcome-banners .page-controls button:last-child').click();
     return;
   }
   if(screen==='intro'||screen==='service'){
@@ -112,7 +111,7 @@ function fixture(screen, pattern) {
     return;
   }
   if(step) {
-    const flow={answers,status:'Черновик сохранён'};
+    const flow={answers,status:'Черновик сохранен'};
     $('#app').innerHTML=step.type==='garage'?qGaragePage(step,flow):qHabitPage(flow,step);
     addTextPreviews($('#app'));
     if(screen==='garage')document.querySelectorAll('[data-garage-scene]').forEach(x=>x.hidden=!x.hidden);
@@ -126,7 +125,9 @@ function fixture(screen, pattern) {
     me.role='admin';
     state.team_names=state.teams.map(t=>t.display_name);
     state.distribution={status:'draft',teams:state.teams.map((t,i)=>({team_id:i+1,member_ids:['1','2','3'],popular_goals:[]}))};
-    state.questionnaire_statuses=state.users.map(u=>({...u,completed:true}));
+    state.questionnaire_statuses=state.users.map((u,i)=>i%2
+      ? {...u,completed:true,visit:{last:'review',screens:{garage:true,'habits-nutrition':true,review:true}}}
+      : {...u,draft:true,visit:{last:'habits-nutrition',interrupted:true,screens:{garage:true,'habits-nutrition':false}}});
     state.questionnaire_config={};
     adminSection=tab==='admin'?1:Number(tab.slice(5));
     tab='admin';
@@ -155,6 +156,12 @@ function check() {
     const coach=group.querySelector('.q-habit-coach').getBoundingClientRect();
     const line=group.querySelector('.q-habit-line').getBoundingClientRect();
     const grid=group.querySelector('.q-habit-grid').getBoundingClientRect();
+    if(innerWidth>=1000 && innerHeight>=580 && innerWidth/innerHeight>.8){
+      const goal=group.querySelector('.q-focus-card').getBoundingClientRect();
+      const controls=group.querySelector('.q-controls').getBoundingClientRect();
+      if(Math.abs(goal.bottom-controls.bottom)>2)errors.push('Misaligned habit controls');
+      if(document.querySelector('.q-habit-picker-shell .top').getBoundingClientRect().top>innerHeight*.03)errors.push('Excess habit header space');
+    }
     if(Math.max(line.top-coach.bottom,grid.top-line.bottom)>Math.max(20,innerHeight*.015))errors.push('Detached habit heading');
   }
   for(const tile of document.querySelectorAll('.q-diagnostic-tile')){
@@ -166,9 +173,32 @@ function check() {
   const root=document.documentElement;
   if(window.devicePixelRatio!==1 || visualViewport.scale!==1)errors.push('Unexpected scale');
   const banners=document.querySelector('.welcome-banners');
-  if(banners && [...banners.children].filter(el=>el.offsetHeight).length!==2)errors.push('Banner navigation');
+  if(banners){
+    const panels=[...banners.querySelectorAll(':scope > :not(.welcome-banners__scroll)')];
+    const benefits=banners.querySelector('.welcome-banners__benefits');
+    const tiles=benefits.querySelectorAll('.welcome-banners__tile');
+    if(tiles.length!==6 || benefits.offsetHeight>innerHeight ||
+       [...tiles].some(tile=>tile.scrollHeight>tile.clientHeight || tile.scrollWidth>tile.clientWidth))
+      errors.push('Benefits do not fit: '+benefits.offsetHeight);
+    const arrows=banners.querySelectorAll('.welcome-banners__scroll');
+    if(arrows.length!==panels.length-1)errors.push('Banner arrow count');
+    arrows.forEach((arrow,i)=>{
+      const rect=arrow.getBoundingClientRect();
+      const seam=(panels[i].getBoundingClientRect().bottom+panels[i+1].getBoundingClientRect().top)/2;
+      if(arrow.nextElementSibling!==panels[i+1] || Math.abs(rect.top+rect.height/2-seam)>1)
+        errors.push('Banner arrow position '+i);
+    });
+    if(panels.length!==6 || banners.querySelector('.page-controls') ||
+       panels.some((el,i)=>!el.offsetHeight || (i && el.offsetTop<=panels[i-1].offsetTop)))errors.push('Banner order');
+    if(root.scrollHeight<=innerHeight)errors.push('Missing banner scroll');
+  }
   for(const image of document.querySelectorAll('.product-intro__image,.q-habit-film-frames img,.welcome-banners img')){
     if(!image.naturalWidth)errors.push('Missing '+image.src);
+    if(image.matches('.product-intro__image')){
+      const bounds=image.getBoundingClientRect();
+      if(bounds.left>1 || bounds.right<innerWidth-1)errors.push('Intro side margins');
+      if(getComputedStyle(image).objectFit!=='cover')errors.push('Intro image proportions');
+    }
   }
   if(group && group.offsetWidth<innerWidth*.91)errors.push('Habit layout too narrow');
   if(innerWidth>=1800 && innerWidth/innerHeight<2.4){
@@ -176,13 +206,14 @@ function check() {
       if(panel.offsetWidth && panel.offsetWidth<innerWidth*.7)errors.push('Narrow '+panel.className);
     }
   }
-  if(root.scrollHeight>innerHeight||root.scrollWidth>innerWidth)errors.push([root.scrollWidth,root.scrollHeight]);
+  if((!banners && root.scrollHeight>innerHeight)||root.scrollWidth>innerWidth)errors.push([root.scrollWidth,root.scrollHeight]);
   for(const el of document.querySelectorAll('dialog[open],.team-messages,.team-calendar-scroll,.scroll,.q-habit-card,.team-member')){
     if(el.offsetHeight&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1))errors.push(el.classList[0]);
   }
   const active = document.querySelector('dialog[open]') || document;
   for(const button of active.querySelectorAll('button,a,select')){
     if(!button.offsetHeight||button.closest('.team-track'))continue;
+    if(banners?.contains(button))button.scrollIntoView({block:'center',behavior:'instant'});
     const r=button.getBoundingClientRect();
     if(r.bottom>innerHeight+1||r.top< -1||r.right>innerWidth+1||r.left< -1)errors.push(button.className||button.tagName);
     if(!button.disabled && button.matches('.q-controls button,.page-controls button,.btn-primary,.team-chat-btn,.calendar-open,.text-entry button,.text-reader button,.nav button')){
@@ -225,13 +256,13 @@ async function run(){
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
   await evaluate('window.fixture='+fixture.toString()+';window.checkLayout='+check.toString()+';true');
-  const screens='login intro service welcome diagnostics garage movement recovery habits-nutrition habits-movement habits-recovery nutrition experience description review extras workshop pit home team rename photo calendar team-chat experts expert question rating people avatars draw achievements admin1 admin2 admin3 admin4 admin5 admin7 admin8 answers'.split(' ');
+  const screens='login banner intro service welcome diagnostics garage movement recovery habits-nutrition habits-movement habits-recovery nutrition experience description review extras workshop pit home team rename photo calendar team-chat experts expert question rating people avatars draw achievements admin1 admin2 admin3 admin4 admin5 admin7 admin8 answers'.split(' ');
   for(const key of ['nutrition','movement','recovery']){
     for(let i=0;i<4;i++)screens.push('habits-'+key+':'+i);
   }
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
-  const desktopScreens=[...screens,'admin0','admin6','legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
-  for(let i=0;i<6;i++)desktopScreens.push('banner:'+i);
+  screens.push('admin6','admin9');
+  const desktopScreens=[...screens,'admin0','legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
   for(const key of ['nutrition','movement','recovery']){
     for(let i=0;i<4;i++){

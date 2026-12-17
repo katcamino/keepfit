@@ -191,6 +191,40 @@ function pitStopAssignment(array $data, array $user): ?array {
     return null;
 }
 function questionnaireConfig(array $d):array{return array_merge(['closes_at'=>null,'assignment_finalized'=>false],$d['questionnaire_config']??[]);}
+// Store only unique screens and forward transitions, independently of editable answers.
+function recordQuestionnaireVisit(array &$data, string $id, array $input, bool $submitted): void {
+    $visit = $data['questionnaire_visits'][$id] ?? ['screens' => []];
+    $last = $submitted ? 'review' : ($input['position'] ?? null);
+    $valid = static fn($key) => is_string($key) && preg_match(
+        '/\A(?:garage|habits-(?:nutrition|movement|recovery)|(?:nutrition|movement|recovery)(?:-[1-6]-[0-9])?|experience|description|expert|review)\z/', $key
+    );
+    if (!$valid($last)) return;
+    // A queued autosave can be superseded. Merge the client's cumulative progress.
+    if (is_array($input['screens'] ?? null)) {
+        foreach ($input['screens'] as $key => $advanced) {
+            if ($valid($key) && is_bool($advanced) && $key !== 'review') {
+                $visit['screens'][$key] = !empty($visit['screens'][$key]) || $advanced;
+            }
+        }
+    }
+    $visit['screens'][$last] = $submitted || !empty($visit['screens'][$last]);
+    $visit['last'] = $last;
+    $data['questionnaire_visits'][$id] = $visit;
+}
+
+function questionnaireVisit(array $data, string $id): array {
+    $completed = isset($data['questionnaires'][$id]);
+    $draft = $data['questionnaire_drafts'][$id] ?? [];
+    $visit = $data['questionnaire_visits'][$id] ?? [];
+    // For older records only the saved position or submission is known.
+    $last = $completed ? 'review' : ($visit['last'] ?? $draft['position'] ?? null);
+    return [
+        'last' => $last,
+        'screens' => $visit['screens'] ?? ($last ? [$last => $completed] : []),
+        'interrupted' => !$completed && $last && strtotime($draft['updated_at'] ?? '') <= time() - 1800,
+    ];
+}
+
 function questionnaireStatus(array $d,array $u):array {
     $q=$d['questionnaires'][$u['id']]??null;
     $draft=$d['questionnaire_drafts'][$u['id']]??null;
@@ -329,6 +363,7 @@ function view(array $data): array {
             'completed' => !empty($data['questionnaires'][$person['id']]),
             'draft' => !empty($data['questionnaire_drafts'][$person['id']]) && empty($data['questionnaires'][$person['id']]),
             'date' => $data['questionnaires'][$person['id']]['submitted_at'] ?? null,
+            'visit' => questionnaireVisit($data, $person['id']),
         ], $data['users']);
     }
     return $response;
@@ -350,7 +385,7 @@ if (str_starts_with($path, '/api/')) {
     }
     if (pulseMode()) {
         if (in_array($action, ['login', 'user_create'], true)) {
-            reply(['error' => 'Учётными записями управляет Pulse'], 403);
+            reply(['error' => 'Учетными записями управляет Pulse'], 403);
         }
         $exchange = $action === 'pulse_login' && $post;
         $token = $exchange ? ($input['token'] ?? null) : ($_SESSION['pulse_token'] ?? null);
@@ -505,9 +540,9 @@ elseif ($action === 'distribution_reveal_seen') {
     }
     unset($member);
 }
-elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=questionnaireStatus($d,$me);if($me['role']==='admin')reply(['error'=>'Анкета предназначена участникам'],403);if(!$status['can_edit'])reply(['error'=>$status['globally_closed']?'Анкетирование закрыто администратором.':'Срок редактирования анкеты истёк.'],403);$answers=$input['answers']??null;if(!is_array($answers))reply(['error'=>'Некорректные ответы'],422);
+elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=questionnaireStatus($d,$me);if($me['role']==='admin')reply(['error'=>'Анкета предназначена участникам'],403);if(!$status['can_edit'])reply(['error'=>$status['globally_closed']?'Анкетирование закрыто администратором.':'Срок редактирования анкеты истек.'],403);$answers=$input['answers']??null;if(!is_array($answers))reply(['error'=>'Некорректные ответы'],422);
 if(array_key_exists('generation',$input) && (($input['owner']??null)!==$me['id'] || $input['generation']!==$status['draft_generation'])){
-    reply(['error'=>'Анкета изменилась. Откройте её заново.'],409);
+    reply(['error'=>'Анкета изменилась. Откройте ее заново.'],409);
 }
 if($action==='questionnaire_draft'){
     $changedAt=$input['changed_at']??(int)floor(microtime(true)*1000);
@@ -528,6 +563,7 @@ if($action==='questionnaire_draft'){
         $previous=$d['questionnaire_drafts'][$me['id']];
         $draft['updated_at']=$previous['updated_at'];
         if($draft!==$previous)reply(['error'=>'Есть другой черновик. Откройте анкету заново.'],409);
+        $draft['updated_at'] = date(DATE_ATOM);
     }
     $d['questionnaire_drafts'][$me['id']]=$draft;
 }
@@ -613,6 +649,10 @@ elseif($action==='expert_self'){$id=(string)($input['id']??'');$found=false;fore
 elseif($action==='expert_admin'&&$me['role']==='admin'){$op=$input['operation']??'';$name=trim((string)($input['name']??''));$cat=$input['category']??'';$help=trim((string)($input['help']??''));$uid=(string)($input['user_id']??'');$basis=$input['basis']??'';if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);$record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];if($op==='create'){$record['id']='expert-'.bin2hex(random_bytes(5));$d['experts'][]=$record;}elseif($op==='update'){$found=false;foreach($d['experts'] as &$x)if($x['id']===($input['id']??'')){$x=array_merge($x,$record);$found=true;}unset($x);if(!$found)reply(['error'=>'Эксперт не найден'],404);}else reply(['error'=>'Неизвестная операция'],422);}
 elseif($action==='notice'&&$me['role']==='admin'){$text=trim($input['text']??'');if(!$text)reply(['error'=>'Введите текст'],422);array_unshift($d['notices'],['text'=>mb_substr($text,0,500),'date'=>date('d.m.Y')]);}
 else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);
+if ($action === 'questionnaire_reset') unset($d['questionnaire_visits']);
+if (in_array($action, ['questionnaire_draft', 'questionnaire_save'], true) && !$status['completed']) {
+    recordQuestionnaireVisit($d, $me['id'], $input, $action === 'questionnaire_save');
+}
 if($action==='questionnaire_save')$d['questionnaires'][$me['id']]['revision']=bin2hex(random_bytes(12));
 if($action==='questionnaire_reset')$d['questionnaire_config']['draft_generation']=bin2hex(random_bytes(12));
 save($d);reply(view($d));}

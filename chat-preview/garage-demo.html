@@ -1723,11 +1723,11 @@ matchMedia('(max-width: 860px)').addEventListener('change', event => {
 
 function renderWelcomeBanners() {
   const benefits = [
-    ['Знакомства по интересам', 'Найдёшь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
+    ['Знакомства по интересам', 'Найдешь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
     ['Поддержка команды', 'Сможешь делиться успехами и трудностями.'],
     ['Обмен опытом', 'Узнаешь вдохновляющие истории коллег, их достижения и интересы. Поделишься своей экспертизой.'],
     ['Индивидуальный набор целей', 'Проверишь, что можно изменить за 21 день.'],
-    ['Привычки под свой график', 'Начнёшь с одного шага в день.'],
+    ['Привычки под свой график', 'Начнешь с одного шага в день.'],
     ['Шанс выиграть авиабилеты', 'Главный приз программы.'],
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
@@ -1813,10 +1813,10 @@ function renderProductIntro() {
   const scenes = [
     [1, 'Юрист завершает речь за трибуной и протягивает руку к слушателям. Коллега показывает большой палец.'],
     [2, 'Вечером юрист закрывает папку с делом.'],
-    [3, 'Дома он кладёт ключи на тумбочку.'],
+    [3, 'Дома он кладет ключи на тумбочку.'],
     [4, 'Он садится в кресло. Пуговица отлетает, вырастает на переднем плане и ухмыляется. Герой смотрит на рубашку, затем закатывает глаза от досады.'],
     [6, 'Он открывает холодильник и закатывает глаза. В мыслях сменяются тарелки, но на каждой снова яичница, сосиски и хлеб.'],
-    [7, 'Герой в рубашке берёт пачку чипсов и улыбается зрителю. Он вскрывает пачку, откусывает чипс, а затем морщится и хватается за живот.'],
+    [7, 'Герой в рубашке берет пачку чипсов и улыбается зрителю. Он вскрывает пачку, откусывает чипс, а затем морщится и хватается за живот.'],
     [8, 'Он в ужасе смотрит на шкалу «Здоровье». Осталась одна красная отметка.'],
     [9, 'Механик дважды стучит в дверь: «Тук-тук!»'],
     [10, 'Герой открывает дверь. Он выглядит болезненно и грустно, держится за живот. Механик говорит: «Мы вам поможем».'],
@@ -1826,7 +1826,7 @@ function renderProductIntro() {
     '<span class="intro-detail intro-verdict">Дело выиграно!</span>',
     '',
     '<span class="intro-detail intro-keys">дзынь!</span>',
-    '<span class="intro-detail intro-pop">щёлк!</span><span class="intro-button"><i></i></span>',
+    '<span class="intro-detail intro-pop">щелк!</span><span class="intro-button"><i></i></span>',
     `<div class="intro-meals">${[1, 2, 3].map(meal =>
       `<img src="/assets/intro/story/6-meal-${meal}.jpg" alt="">`).join('')}</div>`,
     '<span class="intro-detail intro-spark">✦</span>',
@@ -2117,7 +2117,7 @@ function qRoute(answers) {
   const garage = answers.nutrition_flow === 'garage';
   const screens = garage
     ? [{id: 'garage', stage: 1, key: 'nutrition', title: 'Топливная система', type: 'garage'}]
-    : [{...intro, title: 'Начнём с ваших целей'}];
+    : [{...intro, title: 'Начнем с ваших целей'}];
   qKeys.forEach((key, index) => {
     if (garage && key === 'nutrition') return;
     const stage = index + 1;
@@ -2131,7 +2131,7 @@ function qRoute(answers) {
   });
   screens.push({id: 'experience', stage: 4, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience'});
   if (answers.achievement_categories.length) {
-    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text'});
+    screens.push({id: 'description', stage: 4, title: 'Кратко расскажите о своем опыте или достижениях', type: 'text'});
   }
   screens.push(
     {id: 'expert', stage: 4, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert},
@@ -2220,7 +2220,7 @@ function qBody(flow, screen) {
   const a = flow.answers;
   const value = qValue(flow, screen);
   if (screen.type === 'intro') {
-    return `<p class="muted">Ваши ответы помогут настроить личный трекер и подобрать команду с близкими целями. Заполнение займёт около 3–5 минут.</p>
+    return `<p class="muted">Ваши ответы помогут настроить личный трекер и подобрать команду с близкими целями. Заполнение займет около 3–5 минут.</p>
       <p class="muted small">Ответы можно редактировать в течение 72 часов после отправки, пока открыто анкетирование.</p>
       <label class="field-wrap"><span class="field-label">Имя и фамилия</span><input class="field-input" name="name" maxlength="120" value="${esc(a.name)}" autocomplete="name"></label>
       <label class="field-wrap"><span class="field-label">Офис</span><select class="field-input" name="office"><option value="">Выберите офис</option>${qOffices.map(city => `<option ${a.office === city ? 'selected' : ''}>${city}</option>`).join('')}</select></label>`;
@@ -2288,7 +2288,7 @@ function bindQGarage(flow) {
   }
   function updateCards() {
     cards.forEach(card => card.setAttribute('aria-pressed', String(card.dataset.intent === selected)));
-    if (selected) hint.textContent = 'Нажмите на выбранную иллюстрацию ещё раз, чтобы подтвердить';
+    if (selected) hint.textContent = 'Нажмите на выбранную иллюстрацию еще раз, чтобы подтвердить';
   }
   $('#q-garage-fuel').onclick = () => {
     showScene('title');
@@ -2390,7 +2390,7 @@ function qSaveDraft(flow) {
     if (revision !== flow.revision || flow.submitting || questionnaire !== flow || state?.me.id !== flow.owner) return;
     try {
       await api('questionnaire_draft', payload);
-      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Черновик сохранён');
+      if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Черновик сохранен');
     } catch (error) {
       if (revision === flow.revision && !flow.timer && !flow.submitting) qSaveStatus(flow, 'Не удалось сохранить черновик. ' + error.message, true);
     }
@@ -2429,7 +2429,7 @@ function bindQuestionnaire() {
     qCollect(flow, screen, form);
     showError('');
     clearTimeout(flow.timer);
-    qSaveStatus(flow, 'Изменения ещё не сохранены');
+    qSaveStatus(flow, 'Изменения еще не сохранены');
     flow.timer = setTimeout(() => {
       flow.timer = null;
       qSaveDraft(flow);

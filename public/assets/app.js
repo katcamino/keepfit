@@ -80,7 +80,9 @@ function adminParticipants() {
         <td>${readable(user.name,'Участник',24)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.progress}%</td>
         <td><input class="field-input" type="number" min="0" max="7" value="${user.chances}"
           data-user-id="${esc(user.id)}" onchange="act('chances',{id:this.dataset.userId,value:+this.value})"></td>
-        <td class="admin-questionnaire-status">${questionnaireBadge(status)}</td>
+        <td class="admin-questionnaire-status">${questionnaireBadge(status)}
+          ${status?.visit?.last ? `<div class="small">Последний экран · ${readable(qScreenNames.get(status.visit.last) || status.visit.last, 'Последний экран', 30)}${status.visit.interrupted ? ' · Прервано' : ''}</div>` : ''}
+        </td>
       </tr>`).join('')}
     </table></div>
     <p class="muted admin-participants-empty" ${rows.some(row => !row.hidden) ? 'hidden' : ''}>Участники не найдены.</p>
@@ -259,16 +261,24 @@ function paginate(container, items, size, label, initial = 0) {
 
 function renderWelcomeBanners(startPath = questionnairePath) {
   const benefits = [
-    ['Знакомства по интересам', 'Найдёшь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
+    ['Знакомства по интересам', 'Найдешь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
     ['Поддержка команды', 'Сможешь делиться успехами и трудностями.'],
     ['Обмен опытом', 'Узнаешь вдохновляющие истории коллег, их достижения и интересы. Поделишься своей экспертизой.'],
     ['Индивидуальный набор целей', 'Проверишь, что можно изменить за 21 день.'],
-    ['Привычки под свой график', 'Начнёшь с одного шага в день.'],
+    ['Привычки под свой график', 'Начнешь с одного шага в день.'],
     ['Шанс выиграть авиабилеты', 'Главный приз программы.'],
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
     <div class="welcome-banners__artwork welcome-banners__hero">
-      <img src="assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. Три марафона, чтобы сформировать привычки, найти единомышленников и поддержать друг друга.">
+      <img src="assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. 3 полумарафона — повод заняться здоровьем и пообщаться за рамками рабочих задач.">
+      <svg class="welcome-banners__caption" viewBox="0 0 1789 879" aria-hidden="true">
+        <rect x="76" y="528" width="718" height="177" rx="26" fill="#101415" style="filter:blur(8px)"/>
+        <g fill="white" font-family="TT Hoves Pro Expanded, sans-serif" font-weight="300" font-size="38">
+          <text x="104" y="582" textLength="545" lengthAdjust="spacingAndGlyphs">3 полумарафона — повод</text>
+          <text x="104" y="625" textLength="707" lengthAdjust="spacingAndGlyphs">заняться здоровьем и пообщаться</text>
+          <text x="104" y="668" textLength="578" lengthAdjust="spacingAndGlyphs">за рамками рабочих задач</text>
+        </g>
+      </svg>
       <!-- Match the source artwork so the caption covers the baked-in pill at every size. -->
       <svg class="welcome-banners__caption" viewBox="0 0 1789 879" role="img" aria-label="Пройти путь вместе">
         <defs>
@@ -284,20 +294,26 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       </svg>
       <div class="welcome-banners__phone-light welcome-banners__phone-light--left" aria-hidden="true"></div>
       <div class="welcome-banners__phone-light welcome-banners__phone-light--right" aria-hidden="true"></div>
-      <button type="button" class="welcome-banners__scroll" aria-label="Перейти к описанию программы">
-        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor"
-             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 6l12 10L28 6M4 16l12 10 12-10"/>
-        </svg>
-      </button>
     </div>
     <div class="welcome-banners__artwork welcome-banners__program">
-      <img src="assets/intro/2.webp?v=2" width="1678" height="937" alt="Три марафона по 21 дню. Выбери по одной цели на тему питания, движения и восстановления.">
+      <img src="assets/intro/2.webp?v=2" width="1678" height="937" alt="3 полумарафона по 21 дню. На каждый полумарафон ты сам выбираешь одну цель по его теме. Темы — питание, движение и восстановление.">
+      <svg class="welcome-banners__caption" viewBox="0 0 1678 937" aria-hidden="true">
+        <path d="M54 156H575V226H832V370H54Z" fill="#0a1318" style="filter:blur(6px)"/>
+        <g fill="white" font-family="Hoves Welcome, sans-serif" font-weight="600">
+          <text x="94" y="218" font-size="36">3 полумарафона по 21 дню</text>
+          <text x="94" y="291" font-size="30">На каждый полумарафон ты сам</text>
+          <text x="94" y="335" font-size="30">выбираешь одну цель по его теме.</text>
+        </g>
+      </svg>
       <div class="welcome-banners__track-light" aria-hidden="true"></div>
       <div class="welcome-banners__goal-light" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__race">
-      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит марафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит полумарафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <svg class="welcome-banners__caption" viewBox="0 0 1572 885" aria-hidden="true">
+        <rect x="26" y="57" width="887" height="157" rx="35" fill="#0d181e" style="filter:blur(12px)"/>
+        <text x="80" y="171" fill="white" font-family="Hoves Welcome, sans-serif" font-size="55" font-weight="600" textLength="820" lengthAdjust="spacingAndGlyphs">Как проходит полумарафон</text>
+      </svg>
       <span class="welcome-banners__car-cover" aria-hidden="true"></span>
       <span class="welcome-banners__car" aria-hidden="true"></span>
     </div>
@@ -326,17 +342,21 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       </div>
     </div>
   </main>`;
-  const banners = $('.welcome-banners');
-  paginate(banners, banners.children, 1, 'Знакомство с программой');
-  const controls = banners.querySelector('.page-controls');
-  controls.addEventListener('click', () => {
-    if (controls.lastElementChild.disabled) banners.querySelector('.welcome-banners__cta').focus({preventScroll: true});
-  });
-  $('.welcome-banners__scroll').addEventListener('click', () => {
-    $('.welcome-banners__program').scrollIntoView({
+  const panels = [...$('.welcome-banners').children];
+  panels.slice(1).forEach(panel => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'welcome-banners__scroll';
+    button.setAttribute('aria-label', 'Перейти к следующему баннеру');
+    button.innerHTML = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor"
+        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 6l12 10L28 6M4 16l12 10 12-10"/>
+    </svg>`;
+    button.addEventListener('click', () => panel.scrollIntoView({
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
       block: 'start',
-    });
+    }));
+    panel.before(button);
   });
   const finish = $('.welcome-banners__finish');
   if (startPath === questionnairePath && state.me.role !== 'admin' &&
@@ -354,8 +374,8 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       observer.unobserve(target);
     }
   }, {threshold: 0.15});
-  document.querySelectorAll('.welcome-banners > :not(.welcome-banners__finish,.page-controls), .welcome-banners__tile')
-    .forEach(element => observer.observe(element));
+  panels.slice(0, -1).forEach(panel => observer.observe(panel));
+  document.querySelectorAll('.welcome-banners__tile').forEach(tile => observer.observe(tile));
   observer.observe(carCover);
 
   const pulseObserver = new IntersectionObserver(entries => {
@@ -447,11 +467,12 @@ window.addEventListener('popstate', () => {
   if (state) render();
 });
 
+let stopIntroSound;
 function renderProductIntro(courtImages, reveal) {
   const scenes = [
     [1, 'Юрист завершает речь за трибуной и протягивает руку к слушателям. Коллега показывает большой палец.'],
     [2, 'Вечером юрист закрывает папку с делом.'],
-    [3, 'Дома он кладёт ключи на тумбочку.'],
+    [3, 'Дома он кладет ключи на тумбочку.'],
     [4, 'Он садится в кресло. Пуговица отлетает, вырастает на переднем плане и ухмыляется. Герой смотрит на рубашку, затем закатывает глаза от досады.'],
     [6, 'Он открывает холодильник и закатывает глаза. В мыслях сменяются тарелки, но на каждой снова яичница, сосиски и хлеб.'],
     [7, 'Герой откусывает чипс, затем морщится и хватается за живот.'],
@@ -465,7 +486,7 @@ function renderProductIntro(courtImages, reveal) {
     '<span class="intro-detail intro-verdict">Дело выиграно!</span>',
     '',
     '<span class="intro-detail intro-keys">дзынь!</span>',
-    '<span class="intro-detail intro-pop">щёлк!</span><span class="intro-button"><i></i></span>',
+    '<span class="intro-detail intro-pop">щелк!</span><span class="intro-button"><i></i></span>',
     `<div class="intro-meals">${mealFiles.map(file =>
       `<img src="${storyFrameUrl(file)}" alt="">`).join('')}</div>`,
     '',
@@ -489,19 +510,30 @@ function renderProductIntro(courtImages, reveal) {
     </div>`,
   ];
   $('#app').innerHTML = `<main class="product-intro" aria-label="Знакомство с программой «Будь в форме BGP»">
-    <p class="product-intro__progress" aria-hidden="true"></p>
+    <div class="product-intro__progress" aria-hidden="true"><span></span>
+      ${scenes.map(() => '<i></i>').join('')}
+    </div>
     <div class="product-intro__scene">
       <div class="product-intro__art"></div>
       <p class="product-intro__description sr-only" role="status"></p>
     </div>
-    <button class="product-intro__next" type="button" hidden ${reveal ? 'disabled' : ''}>
+    <button class="product-intro__next" type="button" aria-label="Следующий кадр" ${reveal ? 'disabled' : ''}>
       <span>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M5 9a5 5 0 1 1 9-1M8 14V6a1.5 1.5 0 0 1 3 0v5l7 1.5a3 3 0 0 1 2 3L19 21H9l-5-7a1.6 1.6 0 0 1 2.4-2Z"/>
         </svg>
+        Нажмите для продолжения в любом месте
       </span>
     </button>
-    <button class="product-intro__skip" type="button" aria-label="Пропустить заставку" title="Пропустить заставку">
+    <button class="product-intro__sound" type="button" aria-label="Звук">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 4 5 9H2v6h3l6 5Z"/>
+        <path class="sound-waves" d="M15 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+        <path class="sound-cross" d="m16 9 6 6m0-6-6 6"/>
+      </svg>
+    </button>
+    <button class="product-intro__skip" type="button" title="Пропустить историю">
+      <span>Пропустить историю</span>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="m4 6 6 6-6 6m7-12 6 6-6 6M20 5v14"/>
       </svg>
@@ -510,6 +542,7 @@ function renderProductIntro(courtImages, reveal) {
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M20 12H4m7-7-7 7 7 7"/>
       </svg>
+      <span>Назад</span>
     </button>
     <button class="product-intro__join" type="button" hidden>
       <svg viewBox="0 0 36 40" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true">
@@ -545,37 +578,179 @@ function renderProductIntro(courtImages, reveal) {
   };
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const frameFiles = frame => artwork[frame] ?? [String(frame)];
-  const knock = new Audio(basePath+'assets/intro/story/door-knock.wav');
-  // These are the two impact onsets in door-knock.wav, in seconds.
-  const knockOnsets = [0.08, 0.33];
-  const autoAdvanceMsBySlide = {2: 1700, 3: 1700, 5: 2500, 6: 2500, 7: 2500, 9: 2500};
-  const prompts = {
-    1: {text: 'Коснись экрана, чтобы продолжить', delay: 1200},
-    4: {text: 'Что же дальше?', delay: 2000},
-    8: {text: 'Коснись, чтобы открыть дверь'},
-  };
-  const openingZoom = reveal && art.animate({transform: ['scale(1)', 'scale(1.035)']}, reveal);
-  let slideTimer;
-  let index = history.state?.serviceCard ? scenes.length - 1 : 0;
-  let upcoming = [];
-
-  function showPrompt() {
-    next.hidden = false;
-    if (!next.disabled && document.activeElement === document.body) {
-      next.focus({preventScroll: true});
+  // Beethoven's Fifth, I, bars 1–2 (brass adaptation), then a cash register.
+  const verdict = new Audio(basePath+'assets/intro/story/verdict.wav');
+  const keys = new Audio(basePath+'assets/intro/story/keys.wav');
+  const buttonPop = new Audio(basePath+'assets/intro/story/button-pop.wav');
+  const crunch = new Audio(basePath+'assets/intro/story/chip-crunch.wav?v=2');
+  const lowHealth = new Audio(basePath+'assets/intro/story/low-health.wav?v=2');
+  const doorOpen = new Audio(basePath+'assets/intro/story/door-open.wav');
+  // Grieg, Peer Gynt Suite No. 1, IV (1888), opening theme.
+  const nervous = new Audio(basePath+'assets/intro/story/nervous.wav');
+  // Beethoven, Piano Sonata Op. 27 No. 2, I, bars 1–2, transposed to B minor.
+  const tension = new Audio(basePath+'assets/intro/story/tension.wav');
+  // Satie's Gymnopédie No. 1 (1888) continues while the extra texture fades.
+  const mystery = new Audio(basePath+'assets/intro/story/mystery-layer.wav');
+  mystery.loop = true;
+  const calm = new Audio(basePath+'assets/intro/story/calm.wav');
+  const ignition = new Audio(basePath+'assets/intro/story/engine-start.wav?v=2');
+  const tracks = [nervous, tension, calm];
+  for (const track of tracks) track.loop = true;
+  // Artwork IDs skip 5. Scene 4 starts Grieg only after the pop.
+  const musicAfterPop = {6: nervous, 7: tension, 8: tension, 9: calm, 10: calm, 11: calm};
+  let textureFade;
+  function stopTexture() {
+    cancelAnimationFrame(textureFade);
+    mystery.pause();
+    mystery.currentTime = 0;
+  }
+  function fadeTexture() {
+    const start = performance.now();
+    function fade(now) {
+      mystery.volume = Math.max(0, Math.min(1, 1 - (now - start) / 950));
+      if (mystery.volume > 0) textureFade = requestAnimationFrame(fade);
+      else stopTexture();
+    }
+    textureFade = requestAnimationFrame(fade);
+  }
+  let fadeRequest, fadingTo;
+  function stopMusic() {
+    cancelAnimationFrame(fadeRequest);
+    fadingTo = undefined;
+    for (const music of tracks) {
+      music.pause();
+      music.currentTime = 0;
+      music.volume = 1;
     }
   }
 
+  function fadeOutMusic(duration) {
+    cancelAnimationFrame(fadeRequest);
+    fadingTo = undefined;
+    const start = performance.now();
+    const levels = tracks.map(track => track.volume);
+    function fade(now) {
+      const progress = Math.max(0, Math.min(1, (now - start) / duration));
+      const gain = (1 + Math.cos(Math.PI * progress)) / 2;
+      tracks.forEach((track, i) => { track.volume = levels[i] * gain; });
+      if (gain > 0) fadeRequest = requestAnimationFrame(fade);
+      else stopMusic();
+    }
+    fadeRequest = requestAnimationFrame(fade);
+  }
+
+  function playCrunch(image) {
+    // Fade the previous score under the bite. The clip ends with a silent beat.
+    fadeOutMusic(300);
+    function resume() {
+      if (image.isConnected && art.contains(image)) changeMusic(tension);
+    }
+    crunch.onended = resume;
+    crunch.play().catch(resume);
+  }
+
+  function changeMusic(incoming, duration = 950, initialVolume = 0) {
+    const outgoing = tracks.filter(track => track !== incoming && !track.paused);
+    if (fadingTo === incoming) return;
+    cancelAnimationFrame(fadeRequest);
+    if (!incoming.paused && !outgoing.length && incoming.volume === 1) {
+      fadingTo = undefined;
+      return;
+    }
+    fadingTo = incoming;
+    const from = incoming.paused ? initialVolume : incoming.volume;
+    const levels = outgoing.map(track => track.volume);
+    incoming.volume = from;
+    if (incoming.paused) incoming.play().catch(() => {});
+    const start = performance.now();
+    function fade(now) {
+      const progress = Math.min(1, Math.max(0, (now - start) / duration));
+      const angle = progress * Math.PI / 2;
+      incoming.volume = Math.min(1, Math.hypot(from * Math.cos(angle), Math.sin(angle)));
+      outgoing.forEach((track, i) => { track.volume = levels[i] * Math.cos(angle); });
+      if (progress < 1) {
+        fadeRequest = requestAnimationFrame(fade);
+      } else {
+        fadingTo = undefined;
+        for (const track of outgoing) {
+          track.pause();
+          track.currentTime = 0;
+          track.volume = 1;
+        }
+      }
+    }
+    fadeRequest = requestAnimationFrame(fade);
+  }
+  buttonPop.addEventListener('ended', () => {
+    if (buttonPop.ended && art.isConnected && art.dataset.frame === '4') {
+      nervous.play().catch(() => {});
+    }
+  });
+  art.addEventListener('animationstart', event => {
+    if (event.target.matches('.intro-verdict')) verdict.play().catch(() => {});
+    if (event.animationName === 'intro-drop') keys.play().catch(() => {});
+    if (event.animationName === 'intro-fly') popButton();
+  });
+  art.addEventListener('animationend', event => {
+    if (event.animationName === 'intro-drain' && event.target.matches('.intro-gauge i:nth-child(2)')) {
+      lowHealth.play().catch(() => {});
+    }
+  });
+  const knock = new Audio(basePath+'assets/intro/story/door-knock.wav');
+  // Scott Joplin, The Entertainer (John Stark, 1902), opening strain in swing time.
+  const jazz = new Audio(basePath+'assets/intro/story/office-jazz.wav');
+  jazz.preload = 'none';
+  jazz.loop = true;
+  const frameSounds = {1: verdict, 3: keys, 4: buttonPop, 7: crunch, 8: lowHealth, 9: knock, 10: doorOpen};
+  const jazzFrames = new Set([2, 3, 4]);
+  const soundButton = $('.product-intro__sound');
+  const sounds = [jazz, ignition, mystery, ...tracks, ...Object.values(frameSounds)];
+  function setMuted(muted) {
+    for (const sound of sounds) sound.muted = muted;
+    soundButton.setAttribute('aria-pressed', String(!muted));
+    soundButton.title = muted ? 'Включить звук' : 'Выключить звук';
+  }
+  let initiallyMuted = false;
+  try { initiallyMuted = localStorage.getItem('keepfit_intro_muted') === 'true'; } catch {}
+  setMuted(initiallyMuted);
+  soundButton.addEventListener('click', () => {
+    setMuted(!jazz.muted);
+    try { localStorage.setItem('keepfit_intro_muted', String(jazz.muted)); } catch {}
+  });
+
+  function stopJazz() {
+    jazz.pause();
+    jazz.currentTime = 0;
+  }
+
+  function popButton() {
+    stopJazz();
+    buttonPop.play().catch(() => {});
+  }
+
+  // These are the two impact onsets in door-knock.wav, in seconds.
+  const knockOnsets = [0.08, 0.33];
+  const openingZoom = reveal && art.animate({transform: ['scale(1)', 'scale(1.035)']}, reveal);
+  let knockTimer;
+  let index = history.state?.serviceCard ? scenes.length - 1 : 0;
+  let upcoming = [];
+
   function playKnocks(image) {
+    changeMusic(calm, 800, 0.4);
+    cancelAnimationFrame(textureFade);
+    mystery.volume = 1;
+    if (mystery.paused) {
+      mystery.currentTime = calm.currentTime;
+      mystery.play().catch(() => {});
+    }
     // Keep the door interactive even if audio loading stalls.
     let stalled = false;
-    slideTimer = setTimeout(() => {
-      if (!image.isConnected || !art.contains(image) || !next.hidden) return;
+    knockTimer = setTimeout(() => {
+      if (!image.isConnected || !art.contains(image)) return;
       stalled = true;
       knock.pause();
       art.dataset.knockCount = String(knockOnsets.length);
       art.style.removeProperty('--knock-contact');
-      showPrompt();
     }, 1500);
     function syncKnocks(readTime) {
       function update() {
@@ -588,9 +763,9 @@ function renderProductIntro(courtImages, reveal) {
           return Math.max(0, 1 - offset / 0.085);
         }));
         art.dataset.knockCount = String(visibleHits);
-        if (visibleHits === knockOnsets.length && next.hidden) showPrompt();
         art.style.setProperty('--knock-contact', String(contact));
         if (time < 0.55) requestAnimationFrame(update);
+        else clearTimeout(knockTimer);
       }
       update();
     }
@@ -604,10 +779,6 @@ function renderProductIntro(courtImages, reveal) {
   function showFrame() {
     const [frame, caption] = scenes[index];
     const position = index + 1;
-    const autoAdvanceMs = autoAdvanceMsBySlide[position];
-    const prompt = prompts[position];
-    next.hidden = true;
-    if (prompt) next.setAttribute('aria-label', prompt.text);
     const files = frameFiles(frame);
     art.dataset.frame = String(frame);
     art.dataset.knockCount = '0';
@@ -637,22 +808,27 @@ function renderProductIntro(courtImages, reveal) {
     Promise.allSettled([image.decode(), ...posesReady]).then(() => {
       if (!image.isConnected || !art.contains(image)) return;
       art.classList.add('is-playing');
-      if (frame === 9) return playKnocks(image);
-      const delay = autoAdvanceMs ?? prompt?.delay;
-      if (delay !== undefined) {
-        slideTimer = setTimeout(() => {
-          if (!image.isConnected || !art.contains(image)) return;
-          if (prompt) showPrompt();
-          else moveFrame(1);
-        }, delay);
-      }
+      if (frame === 1 && !motion.matches) verdict.play().catch(() => {});
+      if (frame === 4 && !motion.matches) popButton();
+      else if (jazzFrames.has(frame) && jazz.paused) jazz.play().catch(() => {});
+      const music = musicAfterPop[frame];
+      if (frame === 7) playCrunch(image);
+      else if (music && frame !== 9) changeMusic(music);
+      if (frame === 8 && !motion.matches) lowHealth.play().catch(() => {});
+      if (frame === 3 && !motion.matches) keys.play().catch(() => {});
+      if (frame === 9) playKnocks(image);
+      if (frame === 10) doorOpen.play().catch(() => {});
     });
-    progress.textContent = `${position} / ${scenes.length}`;
+    progress.firstElementChild.textContent = `${position} / ${scenes.length}`;
+    progress.querySelectorAll('i').forEach((segment, i) => {
+      segment.classList.toggle('is-filled', i <= index);
+    });
     description.textContent = `Кадр ${position} из ${scenes.length}. ${caption}`;
 
     back.title = index === 0 ? 'Вернуться к баннерам' : 'Предыдущий кадр';
-    back.setAttribute('aria-label', back.title);
+    back.setAttribute('aria-label', 'Назад: ' + back.title);
     const last = index === scenes.length - 1;
+    next.hidden = last;
     skip.hidden = last;
     join.hidden = !last;
     if (last) {
@@ -673,7 +849,7 @@ function renderProductIntro(courtImages, reveal) {
   }
 
   function launchDiagnostics() {
-    clearTimeout(slideTimer);
+    clearTimeout(knockTimer);
     knock.pause();
     history.replaceState({...history.state, serviceCard: true}, '', questionnairePath);
     history.pushState({launchDiagnostics: true, fromServiceCard: true}, '', `${questionnairePath}?start=1`);
@@ -684,30 +860,56 @@ function renderProductIntro(courtImages, reveal) {
   skip.addEventListener('click', () => moveFrame(scenes.length - 1 - index));
   join.addEventListener('click', async () => {
     if (join.getAttribute('aria-disabled') === 'true') return;
+    ignition.play().catch(() => {});
     skip.disabled = true;
     back.disabled = true;
     join.setAttribute('aria-disabled', 'true');
     join.querySelector('.product-intro__join-label').textContent = 'Запуск диагностики…';
     description.textContent = 'Запуск диагностики. Первая система — питание.';
 
-    if (motion.matches) {
-      await join.querySelector('.product-intro__ignition').animate(
-        {transform: ['scaleX(0)', 'scaleX(1)']},
-        {duration: 700, easing: 'ease-out', fill: 'forwards'},
-      ).finished;
-    }
+    if (!motion.matches) return launchDiagnostics();
 
-    if (!join.isConnected) return;
-    launchDiagnostics();
+    fadeOutMusic(700);
+    join.querySelector('.product-intro__ignition').animate(
+      {transform: ['scaleX(0)', 'scaleX(1)']},
+      {duration: 700, easing: 'ease-out', fill: 'forwards'},
+    );
+    const curtain = document.createElement('div');
+    curtain.className = 'diagnostics-curtain';
+    document.body.append(curtain);
+    try {
+      await curtain.animate({opacity: [0, 1]}, {
+        delay: 320, duration: 480, easing: 'ease-in-out', fill: 'both',
+      }).finished;
+      if (!join.isConnected) return;
+      launchDiagnostics();
+      $('.q-nutrition-title')?.closest('.q-garage-scene')?.classList.add('q-launch');
+      await curtain.animate({opacity: [1, 0]}, {
+        duration: 600, easing: 'ease-in-out', fill: 'forwards',
+      }).finished;
+    } finally {
+      curtain.remove();
+    }
   });
 
-  function moveFrame(direction) {
-    clearTimeout(slideTimer);
-    if (index === 0) openingZoom?.cancel();
-    if (scenes[index][0] === 9) {
-      knock.pause();
-      knock.currentTime = 0;
+  stopIntroSound = nextFrame => {
+    clearTimeout(knockTimer);
+    if (!jazzFrames.has(nextFrame) && !jazz.paused) stopJazz();
+    const sound = frameSounds[scenes[index][0]];
+    if (sound === knock && musicAfterPop[nextFrame] === calm) fadeTexture();
+    else if (musicAfterPop[nextFrame] !== calm) stopTexture();
+    if (!musicAfterPop[nextFrame]) stopMusic();
+    if (sound === crunch) crunch.onended = null;
+    if (sound) {
+      sound.pause();
+      sound.currentTime = 0;
     }
+  };
+
+  function moveFrame(direction) {
+    stopIntroSound(scenes[index + direction][0]);
+    next.querySelector('span').hidden = true;
+    if (index === 0) openingZoom?.cancel();
     index += direction;
     showFrame();
   }
@@ -715,6 +917,8 @@ function renderProductIntro(courtImages, reveal) {
   back.addEventListener('click', () => {
     if (next.disabled || back.disabled) return;
     if (index > 0) return moveFrame(-1);
+    stopIntroSound();
+    stopIntroSound = undefined;
     if (history.state?.fromWelcome) {
       history.back();
     } else {
@@ -730,12 +934,14 @@ function renderProductIntro(courtImages, reveal) {
   return next;
 }
 function render({skipTeamReveal = false} = {}) {
+  stopIntroSound?.();
+  stopIntroSound = undefined;
   teamCleanup?.();
   teamCleanup = undefined;
   if (!state && pulseMode) {
     $('#app').innerHTML = `<main class="login-shell mx-auto"><section class="login adm-card adm-card-accent">
       <h1>Будь в форме</h1>
-      <p role="status">${esc(err || 'Для доступа нужна учётная запись Pulse.')}</p>
+      <p role="status">${esc(err || 'Для доступа нужна учетная запись Pulse.')}</p>
       <a class="btn-primary" href="/services">Открыть через Pulse</a>
     </section></main>`;
     return;
@@ -842,7 +1048,7 @@ function ratingPage() {
       <h1 id="race-title">Рейтинг</h1>
       <p class="race-season">Полумарафон / ${esc(state.season)}</p>
       <div class="race-day">
-        ${day ? `День <strong>${day}</strong> из 21` : 'Полумарафон ещё не начался'}
+        ${day ? `День <strong>${day}</strong> из 21` : 'Полумарафон еще не начался'}
         <div class="race-segments" aria-hidden="true">${Array.from({length: 9}, (_, index) =>
           `<i style="--filled:${Math.max(0, Math.min(1, day * 9 / 21 - index)) * 100}%"></i>`).join('')}</div>
       </div>
@@ -860,18 +1066,18 @@ function ratingPage() {
 
 function teamRating() {
   const [leader] = state.teams;
-  if (!leader) return '<p class="race-empty">Команды ещё не сформированы</p>';
-  const legacyNames = ['Красная', 'Синяя', 'Бирюзовая', 'Фиолетовая', 'Оранжевая', 'Жёлтая', 'Розовая', 'Белая', 'Серая', 'Чёрная'];
+  if (!leader) return '<p class="race-empty">Команды еще не сформированы</p>';
+  const legacyNames = ['Красная', 'Синяя', 'Бирюзовая', 'Фиолетовая', 'Оранжевая', 'Желтая', 'Розовая', 'Белая', 'Серая', 'Черная'];
   const liveries = {
     Красная: ['#ff474d', 0, .9, 1.24], Синяя: ['#488cff', 220, 1.1, 1.4],
     Бирюзовая: ['#40eee0', 170, 1, 1.45], Фиолетовая: ['#bd79ff', 280, .93, 1.45],
-    Оранжевая: ['#ff9345', 37, 1.12, 1.5], Жёлтая: ['#ffda54', 62, 1.1, 1.55],
+    Оранжевая: ['#ff9345', 37, 1.12, 1.5], Желтая: ['#ffda54', 62, 1.1, 1.55],
     Розовая: ['#ff89bf', 334, .76, 1.5], Белая: ['#eef3f8', 0, 0, 2.15],
-    Серая: ['#adb6c0', 0, 0, 1.65], Чёрная: ['#727d8a', 0, 0, 1.05],
-    Зелёная: ['#73df7e', 110, 1, 1.5], Бордовая: ['#dd617b', 349, .95, 1.16]
+    Серая: ['#adb6c0', 0, 0, 1.65], Черная: ['#727d8a', 0, 0, 1.05],
+    Зеленая: ['#73df7e', 110, 1, 1.5], Бордовая: ['#dd617b', 349, .95, 1.16]
   };
   const colorName = team => {
-    const name = team.name.replace('Желтая', 'Жёлтая').replace('Зеленая', 'Зелёная').replace('Черная', 'Чёрная');
+    const name = team.name.replace(/\u0451/g, 'е').replace(/\u0401/g, 'Е');
     const number = /^Команда\s+(\d+)$/i.exec(name);
     return number ? legacyNames[Number(number[1]) - 1] : name;
   };
@@ -919,8 +1125,8 @@ function teamRating() {
 const raceAvatarSheet = basePath + 'assets/rating-avatars.jpg';
 const raceAvatars = [
   'Дзен на пит-стопе', 'Брокколи на штанге', 'Догнать дедлайн', 'Сонный чемпион',
-  'Арбузный жонглёр', 'Пончик на подиуме', 'Скакалка на турбо', 'Шпагат на старте',
-  'Трёхколёсный болид', 'Тост за воду', 'Мисс Черника', 'Сельдерейный фехтовальщик'
+  'Арбузный жонглер', 'Пончик на подиуме', 'Скакалка на турбо', 'Шпагат на старте',
+  'Трехколесный болид', 'Тост за воду', 'Мисс Черника', 'Сельдерейный фехтовальщик'
 ];
 const raceAvatarColumns = [[8, 370], [388, 377], [774, 374], [1157, 372]];
 const raceAvatarRows = [[9, 330], [348, 326], [683, 332]];
@@ -1149,7 +1355,7 @@ function teamCalendarSection(members) {
   const seasons = state.team_calendar || [];
   if (!members.length || !seasons.length) return '';
   return `<section class="team-calendar" aria-labelledby="team-calendar-heading">
-    <header><div><h2 id="team-calendar-heading">Командная телеметрия</h2><p>Привычки в командном зачёте</p></div>
+    <header><div><h2 id="team-calendar-heading">Командная телеметрия</h2><p>Привычки в командном зачете</p></div>
       <button type="button" class="btn-secondary calendar-back">← К команде</button>
       <label>Сезон <select class="field-input team-calendar-filter"><option value="">Все сезоны</option>
         ${seasons.map(season => `<option value="${season.key}">${teamCalendarSeasons[season.key]}</option>`).join('')}
@@ -1174,8 +1380,8 @@ function teamPage() {
   return `<section class="team-page">
     <header class="team-heading"><h1>Твоя команда: <strong>${readable(state.team_display_name || me.team,'Команда',25)}</strong></h1>
       ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="team-edit" type="button" aria-label="Изменить название команды">${teamIcon('m4 16-1 5 5-1L21 7l-4-4L4 16Zm11-11 4 4')}</button>` : ''}
-      <div class="team-heading-meta"><p>${roster} · ${state.season_day ? `Полумарафон: день ${state.season_day} из 21` : 'Полумарафон ещё не начался'}</p>
-        ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="btn-secondary team-photo-edit" type="button">${teamIcon('M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12H3V7a1 1 0 0 1 1-1Zm8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z')}${myPortrait ? 'Заменить своё фото' : 'Загрузить своё фото'}</button>` : ''}
+      <div class="team-heading-meta"><p>${roster} · ${state.season_day ? `Полумарафон: день ${state.season_day} из 21` : 'Полумарафон еще не начался'}</p>
+        ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="btn-secondary team-photo-edit" type="button">${teamIcon('M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12H3V7a1 1 0 0 1 1-1Zm8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z')}${myPortrait ? 'Заменить свое фото' : 'Загрузить свое фото'}</button>` : ''}
       </div>
     </header>
     ${members.length ? `<section class="team-roster" aria-label="Участники команды">
@@ -1435,7 +1641,7 @@ function bindTeamChat() {
 
 function questionnaireConfirmation() {
   const {can_edit, edit_deadline} = state.questionnaire;
-  if (!can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истёк.</p>');
+  if (!can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истек.</p>');
   const deadline = new Intl.DateTimeFormat('ru-RU', {
     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
     timeZone: 'Europe/Moscow'
@@ -1451,7 +1657,7 @@ if(tab==='team-chat'&&u.team)return teamChatPage();
 if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${questionnaireFunnel()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
 
 function expertQuestion(id) {
   const expert = state.experts.find(item => item.id === id);
@@ -1491,7 +1697,8 @@ function pageAdminTable(section) {
   if (!table) return;
   const wrapper = table.closest('.scroll');
   wrapper.querySelector('.page-controls')?.remove();
-  paginate(wrapper, table.querySelectorAll('tr:not(:first-child):not([hidden])'), 4, 'Строки таблицы');
+  const size = table.closest('.admin-participants') && innerHeight < 800 ? 3 : 4;
+  paginate(wrapper, table.querySelectorAll('tr:not(:first-child):not([hidden])'), size, 'Строки таблицы');
 }
 
 let adminSection = 0;
@@ -1555,8 +1762,8 @@ const qExperience = [['nutrition', 'Питание'], ['movement', 'Движен
 const qExpert = [['yes', 'Да'], ['depends', 'Возможно, хочу узнать подробнее'], ['no', 'Пока нет']];
 const qOtherMinutes = 'Другое количество минут';
 const qNutritionChoices = [
-  ['weight', 'Хочу изменить вес', 'Чувствовать себя комфортнее в своём теле.'],
-  ['healthier', 'Хочу питаться полезнее', 'Улучшить самочувствие за счёт питания.'],
+  ['weight', 'Хочу изменить вес', 'Чувствовать себя комфортнее в своем теле.'],
+  ['healthier', 'Хочу питаться полезнее', 'Улучшить самочувствие за счет питания.'],
   ['variety', 'Хочу получать больше удовольствия от еды', 'Открывать новые вкусы и блюда.'],
   ['satisfied', 'Меня все устраивает', 'Мне нравится, как я питаюсь сейчас.']
 ];
@@ -1613,6 +1820,13 @@ window.addEventListener('online', () => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden' && questionnaire?.timer) qSaveDraft(questionnaire);
+  const flow = questionnaire;
+  if (document.visibilityState === 'visible' && flow && !flow.submitting && !state.questionnaire.completed &&
+      Date.now() - flow.changedAt >= 1800000 && $('#app').querySelector('.q-garage, #questionnaire-form')) {
+    // Keep the version so returning to an old tab cannot overwrite a newer draft.
+    flow.unsynced = true;
+    qSaveDraft(flow);
+  }
 });
 
 function qDiagnosticResults(answers) {
@@ -1660,7 +1874,7 @@ function qRoute(answers) {
   if (!diagnosed) {
     screens.push({id: 'experience', stage: 3, title: 'Есть ли у вас опыт, которым вы готовы поделиться?', type: 'experience', diagnosed});
     if (answers.achievement_categories.length) {
-      screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своём опыте или достижениях', type: 'text', diagnosed});
+      screens.push({id: 'description', stage: 3, title: 'Кратко расскажите о своем опыте или достижениях', type: 'text', diagnosed});
     }
     screens.push({id: 'expert', stage: 3, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert});
   }
@@ -1706,8 +1920,10 @@ function qFlow() {
     answers.nutrition_flow = 'garage';
   }
   if (!status.completed && answers.nutrition_flow === 'garage') answers.garage_scenes = true;
-  answers.goals ??= {};
-  answers.details ??= {};
+  // PHP serializes empty maps in a newly opened draft as JSON arrays.
+  answers.goals = {...answers.goals};
+  answers.details = {...answers.details};
+  if (Array.isArray(answers.habit_route)) answers.habit_route = {...answers.habit_route};
   answers.achievement_categories ??= [];
   if (answers.details.recovery?.[2] !== qOtherMinutes && answers.goals.recovery?.[0] === 4) {
     answers.details.recovery = (answers.details.recovery || []).slice(0, 3);
@@ -1717,6 +1933,7 @@ function qFlow() {
   const flow = {
     owner: state.me.id,
     generation: status.draft_generation,
+    screens: local?.screens ?? {},
     changedAt: local?.changed_at ?? status.draft_changed_at ?? 0,
     unsynced: Boolean(local),
     savedLocally: Boolean(local),
@@ -1735,7 +1952,11 @@ function qFlow() {
   flow.position = route[saved < 0 || incomplete ? fallback : saved].id;
   if (savedEdit && !incomplete) flow.edit = savedSection;
   questionnaire = flow;
-  if (local) qSaveDraft(flow);
+  if (!status.completed) {
+    flow.screens[flow.position] ??= false;
+    qCacheDraft(flow);
+  }
+  if (flow.unsynced) qSaveDraft(flow);
   return flow;
 }
 
@@ -2082,6 +2303,7 @@ function qCacheDraft(flow) {
 function qDraftPayload(flow) {
   return {
     owner: flow.owner, generation: flow.generation, changed_at: flow.changedAt,
+    screens: flow.screens,
     answers: flow.answers, position: flow.position, edit: flow.edit, no_experience: flow.noExperience
   };
 }
@@ -2101,10 +2323,10 @@ function qSaveDraft(flow) {
       state.questionnaire = result.questionnaire;
       if (payload.changed_at !== flow.changedAt) return;
       flow.unsynced = false;
-      if (!flow.submitting) qSaveStatus(flow, 'Черновик сохранён');
+      if (!flow.submitting) qSaveStatus(flow, 'Черновик сохранен');
     } catch (error) {
       if (payload.changed_at !== flow.changedAt || flow.submitting) return;
-      const message = flow.savedLocally ? 'Черновик сохранён в браузере. ' : '';
+      const message = flow.savedLocally ? 'Черновик сохранен в браузере. ' : '';
       qSaveStatus(flow, message + 'Не удалось синхронизировать. ' + error.message, true);
     }
   });
@@ -2115,6 +2337,12 @@ function qNavigate(flow, position) {
     const missing = qRoute(flow.answers).find(item => qError(flow, item));
     if (missing) position = missing.id;
   }
+  const route = qRoute(flow.answers);
+  const previous = route.findIndex(item => item.id === flow.position);
+  if (previous >= 0 && route.findIndex(item => item.id === position) > previous) {
+    flow.screens[flow.position] = true;
+  }
+  flow.screens[position] ??= false;
   flow.position = position;
   flow.error = '';
   qCacheDraft(flow);
@@ -2156,7 +2384,7 @@ function bindQuestionnaire() {
     showError('');
     qCacheDraft(flow);
     clearTimeout(flow.timer);
-    qSaveStatus(flow, flow.savedLocally ? 'Черновик сохранён в браузере' : 'Ожидаем сохранения черновика');
+    qSaveStatus(flow, flow.savedLocally ? 'Черновик сохранен в браузере' : 'Ожидаем сохранения черновика');
     flow.timer = setTimeout(() => {
       flow.timer = null;
       qSaveDraft(flow);
@@ -2249,7 +2477,7 @@ function bindQuestionnaire() {
     const audioReady = hasHabitFilm ? prepareHabitPitAudio() : null;
     try {
       await flow.pending;
-      state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation});
+      state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation, screens: flow.screens});
       try {
         const key = qDraftKey(flow.owner);
         const local = JSON.parse(localStorage.getItem(key));
@@ -2286,6 +2514,64 @@ function showErrorOnScreen(flow, message) {
   error.hidden = false;
 }
 
+
+const qScreenNames = new Map();
+qKeys.forEach((key, index) => {
+  const stage = qStages[index];
+  if (!index) qScreenNames.set('garage', 'Питание · диагностика');
+  qScreenNames.set(key, stage + ' · выбор цели');
+  qScreenNames.set('habits-' + key, stage + ' · привычки');
+  questionnaireQuestions[key].forEach((questions, goal) => {
+    questions.forEach((question, detail) => {
+      qScreenNames.set(`${key}-${goal + 1}-${detail}`, `${stage} · ${questionnaireGoals[key][goal]} · ${question.title}`);
+    });
+  });
+});
+qScreenNames.set('experience', 'Опыт и достижения');
+qScreenNames.set('description', 'Описание опыта');
+qScreenNames.set('expert', 'Готовность быть экспертом');
+qScreenNames.set('review', 'Проверка плана');
+
+function questionnaireFunnel() {
+  const members = new Set(state.users.filter(user => user.role !== 'admin').map(user => user.id));
+  const rows = new Map([...qScreenNames].map(([id, name]) =>
+    [id, {name, reached: 0, advanced: 0, stopped: 0}]));
+  let started = 0, completed = 0;
+  for (const {id, visit, completed: done, draft} of state.questionnaire_statuses) {
+    if (!members.has(id) || !(draft || done)) continue;
+    started++;
+    if (done) completed++;
+    for (const [screen, advanced] of Object.entries(visit?.screens || {})) {
+      const row = rows.get(screen);
+      if (!row) continue;
+      row.reached++;
+      if (visit.interrupted && visit.last === screen) row.stopped++;
+      else if (advanced) row.advanced++;
+    }
+  }
+  const mainRoute = new Set(qRoute({nutrition_flow: 'garage', garage_scenes: true}).map(screen => screen.id));
+  const visible = [...rows].filter(([id, row]) => mainRoute.has(id) || row.reached).map(([, row]) => row);
+  const peak = Math.max(...visible.map(row => row.stopped));
+  const percent = (n, base) => base ? 100 * n / base : 0;
+  const metric = (n, base) => `<strong>${n}</strong> <span class="muted">${percent(n, base).toLocaleString('ru-RU', {maximumFractionDigits: 1})}%</span>`;
+  return card('Воронка анкеты', `<div class="q-funnel">
+    <div class="q-funnel-head">
+      <span>Начали <b>${started}</b> из ${members.size} · Отправили ${metric(completed, started)}</span>
+      <button class="btn-secondary" type="button" onclick="act('state')">Обновить</button>
+    </div>
+    <p class="small muted">Дошли — доля от начавших. Переходы и прерывания — от открывших экран. На последнем шаге переход означает отправку анкеты.</p>
+    <p class="small muted">Прерывание учитывается на последнем экране после 30 минут без активности. При возврате оно снимается. Для старых анкет известен только сохранённый экран.</p>
+    <div class="q-funnel-scroll" tabindex="0" role="region" aria-label="Статистика по экранам">
+      <table><thead><tr><th>Экран</th><th>Дошли</th><th>Перешли дальше</th><th>Прервали</th></tr></thead>
+      <tbody>${visible.map(row => `<tr>
+        <th scope="row">${esc(row.name)}<div class="q-funnel-bar"><i style="width:${percent(row.reached, started)}%"></i></div></th>
+        <td>${metric(row.reached, started)}</td>
+        <td>${metric(row.advanced, row.reached)}</td>
+        <td>${metric(row.stopped, row.reached)}${peak && row.stopped === peak ? '<small>Макс. отток</small>' : ''}</td>
+      </tr>`).join('')}</tbody></table>
+    </div>
+  </div>`);
+}
 
 function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${readable(state.users.find(u=>u.id===x.id)?.name||x.id,'Участник',24)}</td><td>${questionnaireBadge(x)}</td><td>${(x.completed||x.draft)?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
@@ -2396,7 +2682,7 @@ function showHabitWeek(day, direction) {
 function homePage() {
   const {me, questionnaire, today, season, season_key, season_day, successful_days, teams, habits} = state;
   if (bgpSectionsLocked()) {
-    return `<div class="hero"><h1>Команды ещё формируются</h1><p class="muted">Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;
+    return `<div class="hero"><h1>Команды еще формируются</h1><p class="muted">Когда команды будут сформированы, ты увидишь свою здесь.</p></div>${questionnaireConfirmation()}`;
   }
   const rank = me.team ? teams.findIndex(team => team.name === me.team) : -1;
   const teamName = state.team_display_name || teams[rank]?.display_name || me.team;
@@ -2404,13 +2690,13 @@ function homePage() {
   return `<div class="home-dashboard">
     <header class="home-heading">
       <div><p>Сезон ${homeSeasonKeys[season_key] || ''} · ${esc(season)}</p><h1>Мои привычки</h1></div>
-      <span class="home-day-badge">${season_day ? `День ${season_day} / 21` : 'Сезон ещё не начался'}</span>
+      <span class="home-day-badge">${season_day ? `День ${season_day} / 21` : 'Сезон еще не начался'}</span>
     </header>
     ${homeWeekCard(today)}
     <section class="home-panel home-result" aria-labelledby="home-result-title">
       <div class="home-row"><h2 id="home-result-title">Мой результат</h2><strong>${successful_days} из 21</strong></div>
       <progress aria-label="Успешные дни сезона" value="${successful_days}" max="21"></progress>
-      <p>${scored > 1 ? 'В зачёт идут дни с выполнением зачётных привычек.' : 'В зачёт идёт выполнение основной привычки.'}</p>
+      <p>${scored > 1 ? 'В зачет идут дни с выполнением зачетных привычек.' : 'В зачет идет выполнение основной привычки.'}</p>
     </section>
     <div class="home-quick-grid">
       <button type="button" class="home-panel home-quick" onclick="go('draw')">
@@ -2461,7 +2747,7 @@ function homeWeekCard(today) {
         ${day === today ? 'aria-current="date"' : ''} ${savingHabit || !editable ? 'disabled' : ''}
         onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')">${done ? '✓' : editable ? '+' : '·'}</button>`;
     }).join('');
-    const role = habit.scored === false ? 'Дополнительная' : habit.scored === true || habits.length === 1 ? 'Основная' : 'Зачётная';
+    const role = habit.scored === false ? 'Дополнительная' : habit.scored === true || habits.length === 1 ? 'Основная' : 'Зачетная';
     return `<div class="home-habit"><div class="home-row">
       ${teamIcon('M9 11l2 2 4-4M5 5h14v14H5Z')}
       <div class="home-habit-name"><h3>${readable(habit.name,'Привычка',36)}</h3><span>${role}</span></div>

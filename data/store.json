@@ -878,5 +878,30 @@
         "assignment_finalized": false,
         "draft_generation": "e6f5ec32dd10f77a449acf34"
     },
-    "questionnaire_drafts": []
+    "questionnaire_drafts": {
+        "fb24b1c772d3": {
+            "updated_at": "2026-12-17T10:33:41+00:00",
+            "changed_at": 1797503621964,
+            "answers": {
+                "nutrition_flow": "garage",
+                "garage_scenes": true,
+                "goals": [],
+                "details": [],
+                "achievement_categories": [],
+                "nutrition_intent": "weight"
+            },
+            "position": "garage",
+            "edit": null,
+            "no_experience": false
+        }
+    },
+    "questionnaire_visits": {
+        "fb24b1c772d3": {
+            "screens": {
+                "garage": true,
+                "habits-nutrition": false
+            },
+            "last": "garage"
+        }
+    }
 }

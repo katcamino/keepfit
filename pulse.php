@@ -38,7 +38,7 @@ function pulseIdentity(mixed $token): array {
         }
     }
     unset($_SESSION['pulse_token'], $_SESSION['uid']);
-    reply(['error' => 'У вашей учётной записи нет доступа к сервису в Pulse'], 403);
+    reply(['error' => 'У вашей учетной записи нет доступа к сервису в Pulse'], 403);
 }
 
 function linkPulseUser(array &$data, array $profile, bool $create): ?string {

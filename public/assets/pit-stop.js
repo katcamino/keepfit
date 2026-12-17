@@ -347,7 +347,7 @@
           <button type="button" class="btn-secondary" data-skip>Пропустить</button>
           <button type="button" class="btn-primary" data-team hidden>Познакомиться с командой</button>
           <button type="button" class="btn-secondary" data-replay hidden>Посмотреть снова</button>
-          <label data-option><input type="checkbox"> Упрощённая анимация</label>
+          <label data-option><input type="checkbox"> Упрощенная анимация</label>
         </div>
       </section>`;
     const get = selector => host.querySelector(selector);

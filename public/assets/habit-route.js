@@ -44,7 +44,7 @@ function qHabitError(answers, key) {
   const {ids, primary, custom} = qHabitSelection(answers, key);
   const options = qHabitOptions(answers, key);
   if (!ids.length || ids.length > 3 || new Set(ids).size !== ids.length ||
-      ids.some(id => !options.some(option => option.id === id))) return 'Выбери от одной до трёх привычек.';
+      ids.some(id => !options.some(option => option.id === id))) return 'Выбери от одной до трех привычек.';
   if (ids.includes('no-tracker')) return ids.length === 1 && primary === null ? '' : 'Проверь выбор трекера.';
   if (!ids.includes(primary)) return 'Выбери основную привычку.';
   if (ids.includes('custom') && (!custom?.trim() || [...custom.trim()].length > 250)) return 'Введите свою привычку (до 250 символов).';

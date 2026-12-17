@@ -2,9 +2,9 @@ const habitPitDuration = 8.2;
 const habitPitCues = [
   {at:0, blend:0, label:'Механик у болида', origin:'41% 56%', start:[1.09,2,0], end:[1.18,-2,1]},
   {at:1.22, blend:.42, label:'Проверка колеса', origin:'56% 55%', start:[1.08,1.3,1], end:[1.16,-1.7,-.5]},
-  {at:2.50, blend:.35, label:'Гайковёрт на креплении', origin:'66% 52%', start:[1.07,1,.5], end:[1.14,-1.7,-.6]},
+  {at:2.50, blend:.35, label:'Гайковерт на креплении', origin:'66% 52%', start:[1.07,1,.5], end:[1.14,-1.7,-.6]},
   {at:3.37, blend:.25, label:'Затяжка', origin:'68% 52%', start:[1.07,1.2,.3], end:[1.13,-.7,-.4]},
-  {at:4.44, blend:.43, label:'Выпуск разрешён', origin:'49% 62%', start:[1.12,-1.9,-.4], end:[1.07,1,.4]},
+  {at:4.44, blend:.43, label:'Выпуск разрешен', origin:'49% 62%', start:[1.12,-1.9,-.4], end:[1.07,1,.4]},
   {at:5.64, blend:.41, label:'Болид выходит на трассу', origin:'62% 55%', start:[1.05,0,0], end:[1.22,-1.3,.3]},
 ];
 const habitPitHits = [3.35,3.54,3.73];

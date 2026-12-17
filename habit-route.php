@@ -27,7 +27,7 @@ function validateHabitRoute(array $answers): array
         $custom = $selection['custom'] ?? '';
         $options = array_column($goals[$goal], null, 'id');
         if (!is_array($ids) || !array_is_list($ids) || count($ids) < 1 || count($ids) > 3) {
-            throw new InvalidArgumentException('Выберите от одной до трёх привычек.');
+            throw new InvalidArgumentException('Выберите от одной до трех привычек.');
         }
         $habits = [];
         foreach ($ids as $id) {
