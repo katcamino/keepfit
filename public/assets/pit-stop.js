@@ -321,13 +321,53 @@
     ctx.restore();
   }
 
+  // Beethoven, Symphony No. 9, finale (1826 score). Arcade adaptation
+  // of the first eight bars of the Joy theme, in half-beat units.
+  const joy = [
+    [66,2], [66,2], [67,2], [69,2], [69,2], [67,2], [66,2], [64,2],
+    [62,2], [62,2], [64,2], [66,2], [66,3], [64,1], [64,4],
+    [66,2], [66,2], [67,2], [69,2], [69,2], [67,2], [66,2], [64,2],
+    [62,2], [62,2], [64,2], [66,2], [64,3], [62,1], [62,4]
+  ];
+
+  function playTheme(audio, simplified, elapsed) {
+    const origin = audio.currentTime + 0.01;
+    let offset = -elapsed / 1000;
+    for (const [pitch, beats] of simplified ? joy.slice(-3) : joy) {
+      const start = origin + Math.max(0, offset);
+      offset += beats * (simplified ? 0.1 : 0.125);
+      const end = origin + offset - 0.025;
+      if (end - start < 0.04) continue;
+      const frequency = 440 * 2 ** ((pitch - 69) / 12);
+      // Soft triangle lead with a short, bright octave attack.
+      for (const [type, hz, peak, release] of [
+        ['triangle', frequency, 0.105, end],
+        ['square', frequency * 2, 0.015, Math.min(end, start + 0.09)]
+      ]) {
+        const voice = audio.createOscillator();
+        const envelope = audio.createGain();
+        voice.type = type;
+        voice.frequency.value = hz;
+        envelope.gain.setValueAtTime(0, start);
+        envelope.gain.linearRampToValueAtTime(peak, start + 0.006);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, release);
+        voice.connect(envelope).connect(audio.destination);
+        voice.start(start);
+        voice.stop(release);
+      }
+    }
+  }
+
+  function speedRatio(ms) {
+    return ms <= 3500 ? Math.sin(clamp((ms - 1000) / 2500) * Math.PI / 2)
+      : 1 - ease((ms - 3500) / 1000);
+  }
+
   function mount(host, teams, id, saveView, enterTeam) {
     const index = teams?.findIndex(team => team.id === id) ?? -1;
     const team = teams?.[index];
     host.innerHTML = `
       <section class="pit-card" aria-labelledby="pit-title">
-        <h1 id="pit-title">Твой <em>пит-стоп</em></h1>
-        <p class="pit-intro">Твоя гоночная команда уже готовится к старту. Мы учли твои цели и подобрали команду с похожими интересами.</p>
         <div class="pit-scene">
           <div class="pit-hud" aria-hidden="true">
             <div><small>Скорость</small><b data-speed>00</b> км/ч</div>
@@ -336,6 +376,8 @@
           </div>
           <canvas width="${WIDTH}" height="${HEIGHT}" role="img" aria-label="Пит-лейн с десятью командными гаражами"></canvas>
         </div>
+        <h1 id="pit-title">Твой <em>пит-стоп</em></h1>
+        <p class="pit-intro">Твоя гоночная команда уже готовится к старту. Мы учли твои цели и подобрали команду с похожими интересами.</p>
         <div class="pit-result" hidden>
           <p>Добро пожаловать в команду!</p>
           <h2 tabindex="-1"></h2>
@@ -347,7 +389,10 @@
           <button type="button" class="btn-secondary" data-skip>Пропустить</button>
           <button type="button" class="btn-primary" data-team hidden>Познакомиться с командой</button>
           <button type="button" class="btn-secondary" data-replay hidden>Посмотреть снова</button>
-          <label data-option><input type="checkbox"> Упрощенная анимация</label>
+          <div class="pit-options">
+            <label data-option><input type="checkbox"> Упрощенная анимация</label>
+            <label><input type="checkbox" data-music checked> Музыка</label>
+          </div>
         </div>
       </section>`;
     const get = selector => host.querySelector(selector);
@@ -363,6 +408,32 @@
     const result = get('.pit-result');
     const error = get('.pit-error');
     const reduced = option.querySelector('input');
+    const music = get('[data-music]');
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    music.parentElement.hidden = !Audio;
+    let audio;
+    let elapsed = 0;
+
+    function stopAudio() {
+      if (!audio) return;
+      void audio.close().catch(() => {});
+      audio = null;
+    }
+
+    function updateAudio() {
+      stopAudio();
+      if (!Audio || !music.checked || phase !== 'playing') return;
+      try {
+        const context = audio = new Audio();
+        void context.resume().catch(() => {
+          if (audio === context) stopAudio();
+        });
+        playTheme(context, reduced.checked, elapsed);
+      } catch {
+        stopAudio();
+      }
+    }
+    music.onchange = updateAudio;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     reduced.checked = preference.matches;
     let ctx;
@@ -376,9 +447,7 @@
 
     function draw(time, simplified = false) {
       const sceneTime = simplified && time > 0 && time < END ? 0 : time;
-      speed.textContent = String(Math.round(
-        sceneTime <= 3500 ? 86 * Math.sin(clamp((sceneTime - 1000) / 2500) * Math.PI / 2) : 86 * (1 - ease((sceneTime - 3500) / 1000))
-      )).padStart(2, '0');
+      speed.textContent = String(Math.round(86 * speedRatio(sceneTime))).padStart(2, '0');
       clock.textContent = (time / 1000).toFixed(2);
       lights.forEach((light, i) => light.classList.toggle('is-lit', sceneTime > 0 && sceneTime < 1000 && sceneTime >= i * 175));
       if (sceneTime < 4800) mapScene(ctx, p, background, teams, index, sceneTime);
@@ -396,6 +465,8 @@
     }
 
     function failed() {
+      stopAudio();
+      music.parentElement.hidden = true;
       cancelAnimationFrame(frame);
       outcome = 'skipped';
       phase = 'failed';
@@ -425,6 +496,7 @@
     }
 
     function finish(status) {
+      stopAudio();
       cancelAnimationFrame(frame);
       outcome = status;
       try { draw(END); } catch { failed(); void persist(); return; }
@@ -447,11 +519,13 @@
       option.querySelector('input').disabled = true;
       const simplified = reduced.checked;
       const duration = simplified ? 850 : END;
+      elapsed = 0;
+      updateAudio();
       let first;
       const tick = timestamp => {
-        if (!host.isConnected || phase !== 'playing') return;
+        if (!host.isConnected || phase !== 'playing') return stopAudio();
         first ??= timestamp;
-        const elapsed = timestamp - first;
+        elapsed = timestamp - first;
         if (elapsed >= duration) {
           finish('completed');
           return;

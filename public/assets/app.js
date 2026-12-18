@@ -44,7 +44,6 @@ function filterAdminParticipants(select) {
     if (!row.hidden) hasVisibleRows = true;
   }
   participants.querySelector('.admin-participants-empty').hidden = hasVisibleRows;
-  pageAdminTable(participants);
 }
 
 function adminParticipants() {
@@ -98,16 +97,16 @@ function toggleTheme(button) {
   button.setAttribute('aria-pressed', String(light));
 }
 
-function header(user) {
+function header(user, exitOnly = false) {
   return `<header class="top">
-    ${user ? `<button class="burger-btn icon-btn" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-nav" onclick="$('#mobile-nav').showModal()">☰</button>` : ''}
+    ${user && !exitOnly ? `<button class="burger-btn icon-btn" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-nav" onclick="$('#mobile-nav').showModal()">☰</button>` : ''}
     <div class="logo"><span class="logo-mark">BGP</span> Будь в форме</div>
+    ${exitOnly ? '<button class="top-exit btn-secondary" type="button" onclick="logout()">Выйти</button>' : ''}
     <button class="icon-btn" type="button" title="Светлая тема" aria-label="Светлая тема" aria-pressed="${document.documentElement.dataset.theme === 'light'}" onclick="toggleTheme(this)">☼</button>
   </header>`;
 }
 
 function navigation(user) {
-  const locked = bgpSectionsLocked();
   const useSectionIcons = tab.startsWith('team') || tab === 'rating';
   const entries = user.role === 'admin' ? [...nav, ['admin', '⚙', 'Админка']] : nav;
   const icons = {
@@ -119,7 +118,6 @@ function navigation(user) {
   };
   return `<nav class="nav" aria-label="Разделы приложения">${entries.map(([id, icon, title]) =>
     `<button class="${(tab === id || (tab === 'team-chat' && id === 'team')) ? 'active' : ''}" ${(tab === id || (tab === 'team-chat' && id === 'team')) ? 'aria-current="page"' : ''}
-      ${locked && id !== 'home' ? 'disabled title="Доступно после распределения по командам"' : ''}
       onclick="go('${id}')"><span class="nav-icon" aria-hidden="true">${useSectionIcons && icons[id] ? teamIcon(icons[id]) : icon}</span>${title}</button>`
   ).join('')}<button class="nav-exit" onclick="logout()">Выйти</button></nav>`;
 }
@@ -997,20 +995,20 @@ function render({skipTeamReveal = false} = {}) {
     renderPitStop();
     return;
   }
-  $('#app').innerHTML = `<div class="shell ${tab.startsWith('team') ? 'team-shell' : ''} ${tab === 'rating' ? 'rating-shell' : ''}">${header(user)}
+  const exitOnly = bgpSectionsLocked();
+  $('#app').innerHTML = `<div class="shell ${tab.startsWith('team') ? 'team-shell' : ''} ${tab === 'rating' ? 'rating-shell' : ''}">${header(user, exitOnly)}
     <div class="layout">
-      <aside class="side">${navigation(user)}${tab.startsWith('team') ? `<button class="team-theme-toggle icon-btn" type="button" aria-label="Светлая тема" aria-pressed="${document.documentElement.dataset.theme === 'light'}" onclick="toggleTheme(this)">☼</button>` : ''}</aside>
+      ${exitOnly ? '' : `<aside class="side">${navigation(user)}${tab.startsWith('team') ? `<button class="team-theme-toggle icon-btn" type="button" aria-label="Светлая тема" aria-pressed="${document.documentElement.dataset.theme === 'light'}" onclick="toggleTheme(this)">☼</button>` : ''}</aside>`}
       <main class="main">${err ? `<p class="error" role="alert">${esc(err)}</p>` : ''}${page()}</main>
     </div>
-    <dialog id="mobile-nav" class="mobile-nav adm-card modal-card modal-backdrop" aria-labelledby="drawer-title">
+    ${exitOnly ? '' : `<dialog id="mobile-nav" class="mobile-nav adm-card modal-card modal-backdrop" aria-labelledby="drawer-title">
       <div class="flex items-center justify-between gap-2 mb-4"><span id="drawer-title" class="logo">Будь в форме</span>
         <form method="dialog"><button class="icon-btn" aria-label="Закрыть меню">×</button></form>
       </div>${navigation(user)}
-    </dialog>
+    </dialog>`}
   </div>`;
   bindForms();
   addTextPreviews($('.shell .main'));
-  if (tab === 'admin') setupAdminPages();
   if (tab === 'experts') pageExperts();
   if (tab === 'rating') pageStandings();
   if (tab === 'draw') {
@@ -1692,42 +1690,6 @@ function pageExperts() {
   const tiles = results.querySelectorAll('.expert-tile');
   paginate(results, tiles, 3, 'Эксперты');
 }
-
-function pageAdminTable(section) {
-  const table = section.querySelector('.admin-table');
-  if (!table) return;
-  const wrapper = table.closest('.scroll');
-  wrapper.querySelector('.page-controls')?.remove();
-  const size = table.closest('.admin-participants') && innerHeight < 800 ? 3 : 4;
-  paginate(wrapper, table.querySelectorAll('tr:not(:first-child):not([hidden])'), size, 'Строки таблицы');
-}
-
-let adminSection = 0;
-function setupAdminPages() {
-  const main = $('.shell .main');
-  const sections = [...main.querySelectorAll(':scope > .adm-card')];
-  const menu = document.createElement('select');
-  menu.className = 'field-input admin-sections';
-  menu.setAttribute('aria-label', 'Раздел админ-панели');
-  sections.forEach((section, index) => {
-    menu.add(new Option(section.querySelector('h2').textContent, index));
-    pageAdminTable(section);
-    const items = section.querySelectorAll(':scope > .item');
-    if (items.length) paginate(section, items, 1, 'Записи раздела');
-    items.forEach(item => {
-      const members = item.querySelectorAll(':scope > .item');
-      if (members.length) paginate(item, members, 2, 'Состав команды');
-    });
-  });
-  menu.onchange = () => {
-    adminSection = menu.selectedIndex;
-    sections.forEach((section, index) => section.classList.toggle('off-page', index !== adminSection));
-  };
-  main.querySelector('.hero').append(menu);
-  menu.selectedIndex = adminSection;
-  menu.onchange();
-}
-
 
 function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats);pageExperts()}
 
@@ -2681,11 +2643,27 @@ function showHabitWeek(day, direction) {
   button?.focus({preventScroll: true});
 }
 
+const preparationTasks = {
+  goal: {title: 'Моя личная цель', action: 'showPreparationGoals', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12l9-9'},
+  expert: {title: 'Стать экспертом', action: 'showPreparationExpert', icon: 'M12 2l3.2 6.5 7.1 1-5.2 5 1.3 7-6.4-3.4-6.4 3.4 1.3-7-5.2-5 7.1-1z'},
+  rules: {title: 'Правила игры', action: 'showPreparationRules', icon: 'M4 22V4c6-5 10 4 16 0v11c-6 4-10-5-16 0'},
+  prize: {title: 'Главный приз', action: 'showPreparationPrize', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6M18 5h4q0 6-5 6M12 14v6m-5 1h10'}
+};
+const preparationKeys = Object.keys(preparationTasks);
+
+function preparationDone(key) {
+  const {answers, preparation} = state.questionnaire;
+  return key === 'expert' ? Boolean(answers?.expert_willingness) : Boolean(preparation?.[key]);
+}
+
 function preparationPage() {
   const {answers = {}, can_edit: editable} = state.questionnaire;
+  const count = preparationKeys.filter(preparationDone).length;
+  const ready = count === preparationKeys.length;
   const teamsApproved = state.distribution?.status === 'approved';
   const waitingMessage = state.distribution?.status === 'draft'
     ? '<strong>Формируем твою команду</strong> Организаторы проверяют составы команд.'
+    : ready ? '<strong>Все задания выполнены.</strong> Осталось дождаться распределения.'
     : 'Пока мы формируем твою команду, <strong>подготовься к старту полумарафона.</strong>';
   const applied = answers.expert_willingness === 'yes';
   const route = qReportRows(answers).map(({season, goal, primary, additional, tracker}, index) => {
@@ -2693,26 +2671,38 @@ function preparationPage() {
     const main = tracker === 'Нет' ? '' : primary || answers.daily_actions?.[key];
     const habit = main ? readable(main, season + ' · Основная привычка', 38)
       : tracker === 'Нет' ? 'Без трекера' : 'Привычка не выбрана';
-    return `<li>
+    const intent = answers[key + '_intent'];
+    const artwork = qGarageChoices[key].some(([id]) => id === intent)
+      ? `<div class="q-goal q-arch-art q-${key}-art" data-intent="${esc(intent)}" aria-hidden="true"></div>` : '';
+    return `<li>${artwork}
       <div class="prep-season"><i aria-hidden="true">0${index + 1}</i><strong>${season}</strong><span>Дни ${index * 21 + 1}–${(index + 1) * 21}</span></div>
-      <h3>${esc(goal || 'Цель не выбрана')}</h3>
-      <p>${main ? '<b>Основная привычка</b>' : ''}${habit}</p>
-      ${additional ? `<p><b>Для себя</b>${readable(additional, season + ' · Для себя', 38)}</p>` : ''}
+      <h3>${main ? '<b>Основная привычка</b>' : ''}${habit}</h3>
+      ${additional ? `<p class="prep-additional"><b>Дополнительные привычки</b>${readable(additional, season + ' · Дополнительные привычки', 38)}</p>` : ''}
+      <p class="prep-goal">${goal ? 'Цель — ' + esc(goal) : 'Цель не выбрана'}</p>
     </li>`;
   });
-  function tile(icon, title, copy, label, action, extra = '') {
-    const content = `${icon ? teamIcon(icon) : ''}<strong>${title}</strong><span>${copy}</span><b>${label} →</b>`;
-    if (action === questionnaireEditPath) return `<a class="prep-tile" href="${questionnaireEditPath}">${content}</a>`;
-    return `<button type="button" class="prep-tile ${extra}" onclick="${action}">${content}</button>`;
+  function tile(key, copy, label) {
+    const {icon, title, action} = preparationTasks[key];
+    return `<button type="button" class="prep-tile prep-tile-${key}${preparationDone(key) ? ' is-done' : ''}" onclick="${action}()">
+      ${teamIcon(icon)}<strong>${title}</strong><span>${copy}</span><b>${label} →</b>
+    </button>`;
   }
-  return `<section class="prep">
+  return `<div class="prep">
+  <section aria-labelledby="prep-title">
     <header>
-      <div class="prep-summary"><span>Подготовка к полумарафону</span><b>2 из 3</b></div>
-      <h1>Мой маршрут</h1>
-      <ol class="prep-steps" aria-label="Этапы подготовки">
-        <li><b aria-hidden="true">✓</b>Анкета заполнена</li>
-        <li><b aria-hidden="true">✓</b>Маршрут составлен</li>
-        <li aria-current="step"><b aria-hidden="true">3</b>Назначение команды</li>
+      <div class="prep-summary"><span>Выполнено заданий</span><b role="status">${count} из ${preparationKeys.length}</b></div>
+      <h1 id="prep-title">Подготовка к старту</h1>
+      <ol class="prep-steps" aria-label="Задания для подготовки к старту">
+        ${preparationKeys.map(key => {
+          const {title, action, icon} = preparationTasks[key];
+          const done = preparationDone(key);
+          return `<li class="${done ? 'is-done' : ''}">
+            <button type="button" onclick="${action}()" aria-label="${title}, ${done ? 'выполнено' : 'не выполнено'}">
+              <span>${teamIcon(icon)}${done ? '<b aria-hidden="true">✓</b>' : ''}</span>
+              <small>${title}</small>
+            </button>
+          </li>`;
+        }).join('')}
       </ol>
       ${teamsApproved
         ? '<p class="prep-status">Команды уже сформированы, но тебя пока нет в составе. Свяжись с организаторами.</p>'
@@ -2720,51 +2710,75 @@ function preparationPage() {
             <span>${waitingMessage}</span>
           </p>`}
     </header>
-    <ol class="prep-grid prep-route" aria-label="Цели и привычки по сезонам">${route.join('')}</ol>
-    <div class="prep-survey">
-      <span>${editable ? 'Ответы можно изменить до ' + editDeadline() + '.' : 'Срок редактирования анкеты истёк.'}</span>
-    </div>
     <div class="prep-groups">
       <section aria-labelledby="prep-start">
-        <h2 id="prep-start">Подготовься к старту</h2>
+        <h2 id="prep-start">Мои анкеты</h2>
         <div class="prep-grid">
-          ${tile('M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12l9-9',
-            'Моя личная цель', editable ? 'Проверь цели и привычки на каждый сезон.' : 'Твои цели на три сезона.',
-            editable ? 'Изменить анкету' : 'Посмотреть цели', editable ? questionnaireEditPath : 'showPreparationGoals()')}
-          ${tile('M12 2l3.2 6.5 7.1 1-5.2 5 1.3 7-6.4-3.4-6.4 3.4 1.3-7-5.2-5 7.1-1z',
-            'Стать экспертом', applied ? 'Твоя заявка на участие в роли эксперта сохранена.' : 'Поделись опытом в питании, движении или восстановлении.',
-            editable ? (applied ? 'Изменить заявку' : 'Заполнить анкету') : 'Подробнее', 'showPreparationExpert()')}
+          ${tile('goal', editable ? 'Проверь цели и привычки на каждый сезон.' : 'Твои цели на три сезона.',
+            preparationDone('goal') ? 'Посмотреть цели' : 'Проверить цели')}
+          ${tile('expert', applied ? 'Твоя заявка на участие в роли эксперта сохранена.' : 'Поделись опытом в питании, движении или восстановлении.',
+            editable ? (applied ? 'Изменить заявку' : 'Заполнить анкету') : 'Подробнее')}
         </div>
       </section>
       <section aria-labelledby="prep-info">
         <h2 id="prep-info">О полумарафоне</h2>
         <div class="prep-grid">
-          ${tile('M4 22V4c6-5 10 4 16 0v11c-6 4-10-5-16 0', 'Правила игры',
-            'Три сезона, личные привычки и командная поддержка. Узнай, как отмечать прогресс.', 'Изучить правила', 'showPreparationRules()')}
-          ${tile(null,
-            'Главный приз', 'Проверь, сколько шансов на выигрыш авиабилетов у тебя уже есть.', 'Узнать условия', 'showPreparationPrize()', 'prep-prize')}
+          ${tile('rules',
+            'Как отмечать привычки и следить за прогрессом.', 'Изучить правила')}
+          ${tile('prize', 'Твои шансы выиграть авиабилеты.', 'Узнать условия')}
         </div>
       </section>
     </div>
-  </section>`;
+  </section>
+  <section aria-labelledby="prep-route-title">
+    <div class="prep-route-heading">
+      <h2 id="prep-route-title">Мой маршрут полумарафона</h2>
+      <div class="prep-survey">
+        ${editable ? `<a href="${questionnaireEditPath}" aria-describedby="prep-deadline">Изменить маршрут</a>
+          <span id="prep-deadline">До ${editDeadline()}</span>` : 'Срок редактирования анкеты истёк.'}
+      </div>
+    </div>
+    <ol class="prep-grid prep-route" aria-label="Цели и привычки по сезонам">${route.join('')}</ol>
+  </section>
+  </div>`;
+}
+
+function preparationDialog(task, title, body, label) {
+  if (preparationDone(task)) return showModal(title, body);
+  const {draft_generation: generation} = state.questionnaire;
+  const owner = state.me.id;
+  const dialog = showModal(title, body + `<p role="alert"></p><button type="button" class="btn-primary prep-confirm">${label}</button>`, 'Назад');
+  const button = dialog.querySelector('.prep-confirm');
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      state = await api('preparation_confirm', {owner, generation, task});
+      dialog.close();
+      render();
+    } catch (error) {
+      dialog.querySelector('[role=alert]').textContent = error.message;
+      button.disabled = false;
+    }
+  };
 }
 
 function showPreparationGoals() {
-  showModal('Моя личная цель', qReportRows(state.questionnaire.answers).map(({season, goal}) =>
-    `<p><b>${season}</b><br>${esc(goal || 'Цель не выбрана')}</p>`).join(''));
+  const edit = state.questionnaire.can_edit ? `<p><a href="${questionnaireEditPath}">Изменить анкету</a></p>` : '';
+  preparationDialog('goal', 'Моя личная цель', qReportRows(state.questionnaire.answers).map(({season, goal}) =>
+    `<p><b>${season}</b><br>${esc(goal || 'Цель не выбрана')}</p>`).join('') + edit, 'Подтверждаю цели');
 }
 
 function showPreparationRules() {
-  showModal('Правила игры', `<p>В программе три сезона по 21 дню. Сначала работаем над питанием, затем над движением и восстановлением.</p>
+  preparationDialog('rules', 'Правила игры', `<p>В программе три сезона по 21 дню. Сначала работаем над питанием, затем над движением и восстановлением.</p>
     <p><b>Каждый день</b> отмечай на главной, какие привычки удалось выполнить. Вчерашние отметки тоже можно изменить.</p>
-    <p><b>После распределения</b> загляни в раздел «Команда», чтобы познакомиться с участниками и поддерживать друг друга в чате. В разделе «Рейтинг» можно следить за результатами.</p>`);
+    <p><b>После распределения</b> загляни в раздел «Команда», чтобы познакомиться с участниками и поддерживать друг друга в чате. В разделе «Рейтинг» можно следить за результатами.</p>`, 'Правила понятны');
 }
 
 function showPreparationPrize() {
-  showModal('Главный приз', `<p>В розыгрыше авиабилетов у каждого участника может быть до 7 шансов.</p>
+  preparationDialog('prize', 'Главный приз', `<p>В розыгрыше авиабилетов у каждого участника может быть до 7 шансов.</p>
     <p><b>Твои шансы — ${state.me.chances} из 7</b></p>
     <p>${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' :
-      'Пока это предварительное число. Правила дополнительных начислений утверждают организаторы.'}</p>`);
+      'Пока это предварительное число. Правила дополнительных начислений утверждают организаторы.'}</p>`, 'Условия понятны');
 }
 
 function showPreparationExpert() {
@@ -2781,7 +2795,8 @@ function showPreparationExpert() {
         ${qKeys.map((key, i) => `<label><input type="checkbox" name="topics" value="${key}" ${answers.achievement_categories?.includes(key) ? 'checked' : ''}> ${qStages[i]}</label>`).join('')}
       </fieldset>
       <label>Твой опыт и достижения<textarea class="field-input" name="experience" maxlength="1000">${esc(answers.achievement_description)}</textarea></label>
-      <label>Хочешь стать экспертом?<select class="field-input" name="willingness">
+      <label>Хочешь стать экспертом?<select class="field-input" name="willingness" required>
+        <option value="" disabled ${answers.expert_willingness ? '' : 'selected'}>Выбери ответ</option>
         ${qExpert.map(([id, label]) => `<option value="${id}" ${answers.expert_willingness === id ? 'selected' : ''}>${label}</option>`).join('')}
       </select></label>
       <span role="alert"></span><button class="btn-primary">Сохранить ответ</button>
@@ -2815,7 +2830,7 @@ function homePage() {
       <div><p>Сезон ${homeSeasonKeys[season_key] || ''} · ${esc(season)}</p><h1>Мои привычки</h1></div>
       <span class="home-day-badge">${season_day ? `День ${season_day} / 21` :
         season_key === 'nutrition' && me.role !== 'admin' && questionnaire.completed
-          ? 'К старту всё готово · 3 из 3' : 'Сезон еще не начался'}</span>
+          ? (preparationKeys.every(preparationDone) ? 'К старту всё готово · 4 из 4' : 'Команда сформирована') : 'Сезон еще не начался'}</span>
     </header>
     ${homeWeekCard(today)}
     <section class="home-panel home-result" aria-labelledby="home-result-title">

@@ -238,6 +238,7 @@ function questionnaireStatus(array $d,array $u):array {
     }
     return [
         'completed'=>(bool)$q,
+        'preparation'=>$q['preparation']??[],
         'submitted_at'=>$q['submitted_at']??null,
         'answers'=>$q['answers']??($draft['answers']??null),
         'draft'=>!$q&&!!$draft,
@@ -519,6 +520,16 @@ if ($action === 'rating_avatar') {
     }
     unset($person);
 }
+elseif ($action === 'preparation_confirm') {
+    $status = questionnaireStatus($d, $me);
+    if ($me['role'] === 'admin' || !$status['completed']) reply(['error'=>'Сначала заполни анкету.'], 403);
+    if (($input['owner'] ?? null) !== $me['id'] || ($input['generation'] ?? null) !== $status['draft_generation']) {
+        reply(['error'=>'Анкета изменилась. Обнови страницу.'], 409);
+    }
+    $task = $input['task'] ?? null;
+    if (!in_array($task, ['goal', 'rules', 'prize'], true)) reply(['error'=>'Неизвестное задание.'], 422);
+    $d['questionnaires'][$me['id']]['preparation'][$task] = true;
+}
 elseif ($action === 'questionnaire_expert') {
     $status = questionnaireStatus($d, $me);
     if ($me['role'] === 'admin' || !$status['completed'] || !$status['can_edit'] ||
@@ -682,7 +693,12 @@ if ($action === 'questionnaire_reset') unset($d['questionnaire_visits']);
 if (in_array($action, ['questionnaire_draft', 'questionnaire_save'], true) && !$status['completed']) {
     recordQuestionnaireVisit($d, $me['id'], $input, $action === 'questionnaire_save');
 }
-if($action==='questionnaire_save')$d['questionnaires'][$me['id']]['revision']=bin2hex(random_bytes(12));
+if ($action === 'questionnaire_save') {
+    $d['questionnaires'][$me['id']]['revision'] = bin2hex(random_bytes(12));
+    if ($status['completed']) {
+        $d['questionnaires'][$me['id']]['preparation'] = ['goal'=>true] + $status['preparation'];
+    }
+}
 if($action==='questionnaire_reset')$d['questionnaire_config']['draft_generation']=bin2hex(random_bytes(12));
 save($d);reply(view($d));}
 if (pulseMode() && !in_array($path, ['/', '/anketa', '/app'], true)) {

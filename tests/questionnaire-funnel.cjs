@@ -56,6 +56,13 @@ async function test() {
     const answers = {goals:{nutrition:[1],movement:[1],recovery:[1]},expert_willingness:'no'};
     await api('member','questionnaire_save',{...draft,answers,screens:{expert:true}});
     assert.deepEqual(await visit(),{last:'review',screens:{nutrition:true,'nutrition-1-0':false,expert:true,review:true},interrupted:false});
+    const confirmation = {owner:'member', generation:(await api('member','state')).questionnaire.draft_generation, task:'rules'};
+    await api('member','preparation_confirm',{...confirmation,task:'expert'},422);
+    await api('member','preparation_confirm',{...confirmation,owner:'admin'},409);
+    for (const task of ['rules','rules','prize']) await api('member','preparation_confirm',{...confirmation,task});
+    assert.deepEqual((await api('member','state')).questionnaire.preparation,{rules:true,prize:true});
+    await api('member','questionnaire_save',{...draft,generation:confirmation.generation,answers});
+    assert.deepEqual((await api('member','state')).questionnaire.preparation,{rules:true,prize:true,goal:true});
     const saved = JSON.parse(fs.readFileSync(store));
     saved.questionnaires.member.answers.garage_scenes = true;
     fs.writeFileSync(store, JSON.stringify(saved));
@@ -74,6 +81,7 @@ async function test() {
     fs.writeFileSync(store, JSON.stringify(expired));
     await api('member','questionnaire_expert',application,403);
     await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
+    assert.deepEqual((await api('member','state')).questionnaire.preparation,[]);
     assert.equal((await visit()).last,null);
     await api('member','questionnaire_draft',draft,409);
     console.log('Questionnaire funnel API passed');
