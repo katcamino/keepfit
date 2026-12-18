@@ -30,7 +30,7 @@
             "team": "",
             "goal": "",
             "chances": 0,
-            "questionnaire_completed": false,
+            "questionnaire_completed": true,
             "pit_stop_view": {
                 "team_id": 2,
                 "revision": "139c1c71293aa8f00efd5c5d",
@@ -521,11 +521,98 @@
         "finalized": true,
         "date": "2026-11-17T15:46:41+00:00"
     },
-    "questionnaires": [],
+    "questionnaires": {
+        "600ff198d39a": {
+            "submitted_at": "2026-12-18T09:41:40+00:00",
+            "updated_at": "2026-12-18T09:41:40+00:00",
+            "answers": {
+                "name": "Катя",
+                "office": "",
+                "goals": [],
+                "starting_levels": [],
+                "details": [],
+                "daily_actions": [],
+                "custom_goals": [],
+                "achievement_categories": [],
+                "achievement_description": "",
+                "expert_willingness": "",
+                "nutrition_flow": "garage",
+                "nutrition_intent": "weight",
+                "garage_scenes": true,
+                "movement_intent": "movement-training",
+                "recovery_intent": "recovery-stress",
+                "habit_route": {
+                    "nutrition": {
+                        "goal": "weight",
+                        "ids": [
+                            "weight-3"
+                        ],
+                        "primary": "weight-3",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "weight-3",
+                            "label": "Добавлять белок, овощи или фрукты в основные приемы пищи."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "movement": {
+                        "goal": "movement-training",
+                        "ids": [
+                            "movement-training-1"
+                        ],
+                        "primary": "movement-training-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "movement-training-1",
+                            "label": "Развивать силу."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    },
+                    "recovery": {
+                        "goal": "recovery-stress",
+                        "ids": [
+                            "recovery-stress-1"
+                        ],
+                        "primary": "recovery-stress-1",
+                        "custom": "",
+                        "custom_role": null,
+                        "primary_habit": {
+                            "id": "recovery-stress-1",
+                            "label": "Делать осознанные перерывы на отдых в течение дня."
+                        },
+                        "additional_habits": [],
+                        "intensity": 1,
+                        "use_tracker": true
+                    }
+                }
+            },
+            "revision": "ed066bdd7e99b413f1fa3ff4"
+        }
+    },
     "questionnaire_config": {
         "closes_at": null,
         "assignment_finalized": false,
         "draft_generation": "cb4b8bb2500ceb9ea9c644a3"
     },
-    "questionnaire_drafts": []
+    "questionnaire_drafts": [],
+    "questionnaire_visits": {
+        "600ff198d39a": {
+            "screens": {
+                "garage": true,
+                "habits-nutrition": true,
+                "movement": true,
+                "habits-movement": true,
+                "recovery": true,
+                "habits-recovery": true,
+                "review": true
+            },
+            "last": "review"
+        }
+    }
 }

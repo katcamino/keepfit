@@ -299,6 +299,27 @@
   .prep header { padding-block: var(--space); }
   .prep-route-heading { margin-block: .35em; }
 }
+@media (min-width: 1000px) and (min-height: 580px) and (min-aspect-ratio: 6/5) {
+  .shell:has(.prep:only-child) {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell:has(.prep) .layout { align-items: stretch; }
+  .main:has(> .prep:only-child), .prep, .prep > section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-height: 661px) {
+    .prep { font-size: clamp(13px, min(1.24vw, 1.86dvh), 32px); }
+  }
+  .prep header, .prep-route li {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+  .prep > section:last-child { grid-template-rows: auto 1fr; }
+}
 @media (min-width: 1000px) and (min-height: 580px) and (max-height: 660px) {
   .prep { --space: .9dvh; line-height: 1.2; }
   .prep header h1 { margin: .1em 0; }
