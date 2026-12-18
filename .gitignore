@@ -1,0 +1,23 @@
+# Local PHP storage, backups and uploaded photos
+/data/
+
+# Local test environment, browser profiles and screenshots
+/.keepfit-php-api-test/
+/outputs/
+/chat-preview/garage-live/
+node_modules/
+*.log
+
+# Local configuration
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Editor, OS and Office temporary files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+Desktop.ini
+~$*
