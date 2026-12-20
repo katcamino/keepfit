@@ -12,6 +12,25 @@ function habitRouteCatalog(): array
     );
 }
 
+// Read the validated snapshot so a later catalog edit cannot rename a saved habit.
+function trackerHabits(array $route): array
+{
+    if (!$route['use_tracker']) return [];
+
+    $habits = [];
+    foreach ([$route['primary_habit'], ...$route['additional_habits']] as $index => $habit) {
+        $id = $habit['id'];
+        // A replacement custom habit must not inherit marks for a different text.
+        if ($id === 'custom') $id .= '-' . hash('sha256', $habit['label']);
+        $habits[] = [
+            'id' => 'personal-' . $id,
+            'name' => $habit['label'],
+            'scored' => $index === 0,
+        ];
+    }
+    return $habits;
+}
+
 function validateHabitRoute(array $answers): array
 {
     $result = [];

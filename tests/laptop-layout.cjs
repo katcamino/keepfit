@@ -56,7 +56,7 @@ async function fixture(screen, pattern) {
   const me={name,id:'1',team:'Север',role:'member',chances:7,
     achievements:[1,7,10,14,21].map(days=>({days,emoji:'🏆',unlocked:days<=7}))};
   state={me,users:Array.from({length:25},(_,i)=>({...me,id:String(i+1),login:fill(40),progress:i})),
-    teams:Array.from({length:10},(_,i)=>({name:i?'Команда '+i:me.team,display_name:team,progress:99-i})),
+    teams:Array.from({length:10},(_,i)=>({name:i?'Команда '+i:me.team,display_name:team,progress:99-i,place:i+1,tracking_count:4})),
     team_display_name:team,team_calendar:qKeys.map(key=>({key,days:[],marks:{}})),
     questionnaire:{completed:true,can_edit:true,edit_deadline:'2027-01-01'},distribution:{status:'approved'},
     today:'2026-12-16',habits:[1,2,3].map(id=>({id,name:fill(250)})),checks:[],season_key:'nutrition',
@@ -65,6 +65,34 @@ async function fixture(screen, pattern) {
       category:qStages[i%3],user_id:String(i)}))};
   api=async()=>({answers,completed:true,messages:state.users.map(u=>({name:u.name,date:'2026-12-01',text:fill(1000)}))});
   const step=qRoute(answers).find(s=>s.id===(screen==='extras'?'review':screen));
+  if(screen==='registration'){
+    if(variant==='closed'){
+      state.questionnaire={completed:false,globally_closed:true,can_edit:false};
+      render();
+      if(!$('#app').textContent.includes('Регистрация завершена') || $('.home-cell,.nav,#questionnaire-form'))
+        throw Error('Closed registration leaked dashboard or form');
+    }else if(variant==='assign'){
+      state.questionnaire_statuses=[{id:me.id,completed:true}];
+      state.team_names=['Север'];
+      $('#app').innerHTML=pendingTeamAssignments([{team_id:1,member_ids:[]}],[{...me,team:''}]);
+      const form=$('form[data-api="questionnaire_add_member"]');
+      if(!form || form.checkValidity())throw Error('Missing team selection');
+      form.elements.team_id.value='1';
+      if(!form.checkValidity() || new FormData(form).get('id')!==me.id)throw Error('Incorrect assignment');
+    }else{
+      const locked=variant==='finished' ? qKeys : ['nutrition'];
+      state.questionnaire={...state.questionnaire,answers,locked_seasons:locked,
+        draft_position:'garage',draft_answers:{...answers,nutrition_intent:'weight'}};
+      questionnaire=null;
+      $('#app').innerHTML=questionnairePage();
+      bindQuestionnaire();
+      if(questionnaire.position!=='review' || questionnaire.answers.nutrition_intent!==answers.nutrition_intent ||
+         $('[data-q-edit="nutrition"]') || Boolean($('[data-q-edit="movement"]'))!==(locked.length===1) ||
+         Boolean($('#q-reselect'))!==(locked.length===1))throw Error('Locked plan or future seasons incorrect');
+      questionnaire=null;
+    }
+    return;
+  }
   if(screen==='banner'){
     renderWelcomeBanners();
     return;
@@ -131,6 +159,7 @@ async function fixture(screen, pattern) {
       return;
     }
     me.team='';
+    state.season_start_date=variant==='closed' ? null : variant==='unassigned' ? state.today : '2027-01-06';
     state.distribution={status:({closed:'draft',unassigned:'approved'})[variant] || 'not_started'};
     if(variant==='closed'){
       state.questionnaire.can_edit=false;
@@ -145,6 +174,8 @@ async function fixture(screen, pattern) {
       const route=document.querySelector('.prep-route').textContent;
       if(!document.querySelector('.prep-status').textContent.includes('проверяют составы'))
         throw Error('Missing team review status');
+      if(document.querySelector('.prep-start-date')?.textContent!=='Дата старта уточняется')
+        throw Error('Expected pending start date');
       if(document.querySelector('a.prep-tile, .prep-survey a') ||
          !document.querySelector('.prep-survey')?.textContent.includes('истёк') ||
          !['Без трекера',questionnaireGoals.movement[0],'Ходить пешком','Делать разминку','Ложиться в 23:00'].every(s=>route.includes(s)))
@@ -154,6 +185,10 @@ async function fixture(screen, pattern) {
       if (!goals?.textContent.includes(questionnaireGoals.movement[0]))
         throw Error('Missing saved goal');
       goals.close();
+      state.questionnaire.preparation={goal:true};
+      render();
+      if(!document.querySelector('.prep-tile-rules .prep-recommendation'))
+        throw Error('Expected to skip expired expert questionnaire');
       return;
     }
     state.questionnaire.answers=answers;
@@ -163,20 +198,25 @@ async function fixture(screen, pattern) {
        document.querySelector('.main').offsetWidth !== document.querySelector('.layout').clientWidth)
       throw Error('Expected full-width preparation with logout in header');
     const stops=document.querySelectorAll('.prep-route li');
+    const startDate=document.querySelector('.prep-start-date');
+    if(startDate?.querySelector('time')?.dateTime!==state.season_start_date ||
+       startDate.querySelector('strong').textContent!==(variant==='unassigned' ? 'Старт сегодня' : 'До старта 21 день'))
+      throw Error('Incorrect preparation start date or countdown');
     const waiting=document.querySelector('.prep-waiting[role="status"]');
     if(variant==='unassigned' ? waiting : waiting?.textContent.trim() !== 'Пока мы формируем твою команду, подготовься к старту полумарафона.')
       throw Error('Incorrect team formation status');
     if(variant==='unassigned' && !document.querySelector('.prep-status').textContent.includes('Свяжись'))
       throw Error('Missing instructions for unassigned participant');
     const steps=[...document.querySelectorAll('.prep-steps button')];
-    const tiles=[...document.querySelectorAll('.prep-tile')];
+    const taskTiles=()=>['goal','rules','prize','expert'].map(key=>document.querySelector('.prep-tile-'+key));
+    const tiles=taskTiles();
     if(steps.length!==4 || steps.some((button,i)=>button.offsetWidth<44 || button.getBoundingClientRect().right>innerWidth ||
        button.getBoundingClientRect().top!==steps[innerWidth<=560 && i>=2 ? 2 : 0].getBoundingClientRect().top ||
        button.textContent.trim()!==tiles[i].querySelector('strong').textContent ||
        button.querySelector('svg').outerHTML!==tiles[i].querySelector('svg').outerHTML ||
        button.getAttribute('onclick')!==tiles[i].getAttribute('onclick') ||
        !button.getAttribute('aria-label').endsWith(', не выполнено')) ||
-       document.querySelector('.prep-steps [aria-current], .prep-steps .is-done') ||
+       !steps[0].matches('[aria-current="step"]') || document.querySelector('.prep-steps .is-done') ||
        !document.querySelector('.prep-summary').textContent.includes('0 из 4'))
       throw Error('Expected four pending tasks');
     const banner=document.querySelector('.prep header');
@@ -230,8 +270,25 @@ async function fixture(screen, pattern) {
         throw Error('Missing questionnaire edit link');
       goals.querySelector('form[method="dialog"] button').click();
       await Promise.resolve();
-      const order=[2,0,3,1];
+      const order=pattern==='Ж' ? [0,1,2,3] : [2,0,3,1];
       for(let n=0;n<=4;n++){
+        const next=Math.min(...order.slice(n));
+        const current=[...document.querySelectorAll('.prep-steps button')];
+        const done=order.slice(0,n);
+        const mint=getComputedStyle(document.querySelector('.prep-summary b')).color;
+        const colors=new Set(current.map(button=>getComputedStyle(button.querySelector('span')).backgroundColor));
+        if(colors.size!==new Set(current.map((_,i)=>done.includes(i)?'done':i===next?'current':'pending')).size)
+          throw Error('Indistinguishable preparation steps at '+n);
+        current.forEach((button,i)=>{
+          const filled=side=>getComputedStyle(button.parentElement,side).backgroundColor===mint;
+          if((i>0 && filled('::before')!==(done.includes(i) || (i===next && done.includes(i-1)))) ||
+             (i<3 && filled('::after')!==done.includes(i)))
+            throw Error('Incorrect connector at '+n+' tasks, step '+i);
+        });
+        const cards=taskTiles();
+        if(current.some((button,i)=>button.matches('[aria-current="step"]')!==(i===next) ||
+           Boolean(cards[i].querySelector('.prep-recommendation'))!==(i===next)))
+          throw Error('Incorrect recommended task at '+n);
         if(document.querySelector('.prep-summary b').textContent!==n+' из 4' ||
            document.querySelectorAll('.prep-steps .is-done').length!==n ||
            [...document.querySelectorAll('.prep-steps li')].some((li,i)=>
@@ -239,7 +296,7 @@ async function fixture(screen, pattern) {
           throw Error('Incorrect preparation progress at '+n);
         if(n===4)break;
         const dialog=openTask(order[n]);
-        if(n===3){
+        if(order[n]===3){
           dialog.querySelector('select').value='no';
           dialog.querySelector('.prep-expert button.btn-primary').click();
         }else dialog.querySelector('.prep-confirm').click();
@@ -257,11 +314,37 @@ async function fixture(screen, pattern) {
     }
     return;
   }
+  if(screen==='home'){
+    if(variant==='disabled') state.habits=[];
+    else state.habits.forEach((habit,i)=>habit.scored=i===0);
+    if(variant==='closed'){
+      state.habit_check_start='2026-11-18';
+      state.habit_check_end='2026-12-08';
+      state.checks=[{date:state.habit_check_end,habit:1,done:true}];
+    }
+  }
+  if(screen==='rating' && variant==='tie'){
+    Object.assign(state.teams[1],{progress:99,place:1});
+    state.teams[9].tracking_count=0;
+  }
+  if(screen==='people' && variant==='disabled'){
+    state.users[0].tracking=false;
+  }
   expertSelected=screen==='expert'?'1':null;
   tab=({calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
   ratingView=screen==='people'||screen==='avatars'?'people':'teams';
+  if(screen==='achievements' && variant==='history'){
+    state.season_history=[...qStages.slice(0,3),'Весь марафон'].map((title,i)=>({
+      title,days:12,progress:57,tracking_count:i===3?3:1,place:2
+    }));
+  }
   if(tab==='admin'){
     me.role='admin';
+    const finished=variant==='report';
+    state.marathon={scheduled:finished,phase:finished?'finished':'manual',timezone:'Europe/Moscow',
+      items:Object.fromEntries(qKeys.map((key,i)=>[key,{title:qStages[i],
+        start:finished?'2026-09-01':null,end:finished?'2026-09-21':null,status:finished?'finished':'unset'}]))};
+    state.season_reports=finished?[...qKeys,'overall']:[];
     state.team_names=state.teams.map(t=>t.display_name);
     state.distribution={status:'draft',teams:state.teams.map((t,i)=>({team_id:i+1,member_ids:['1','2','3'],popular_goals:[]}))};
     state.questionnaire_statuses=state.users.map((u,i)=>i%2
@@ -270,12 +353,62 @@ async function fixture(screen, pattern) {
     state.questionnaire_config={};
   }
   render();
+  if(screen==='rating' && variant==='tie'){
+    const places=[...document.querySelectorAll('.race-place')].map(el=>el.textContent);
+    if(places.length!==9 || places.slice(0,3).join()!=='P01,P01,P03') throw Error('Incorrect team places');
+  }
+  if(screen==='people' && variant==='disabled'){
+    if($('.race-person-progress .race-my-team') || !$('.race-person-chances .race-my-team'))
+      throw Error('Opt-out should affect only the progress board');
+  }
+  if(screen==='home'){
+    if(variant==='closed' && ($('.home-cell:enabled') || !$('.home-cell[aria-pressed=true]')))
+      throw Error('Expected read-only marks in the final week');
+    if(variant==='disabled'){
+      if($('.home-cell,.home-result') || !$('.home-tracker').textContent.includes('без трекера'))
+        throw Error('Unexpected tracker or result for an opted-out season');
+    }else{
+      const roles=[...document.querySelectorAll('.home-habit-name > span')].map(el=>el.textContent);
+      if(roles.join()!=='Основная,Дополнительная,Дополнительная') throw Error('Incorrect tracker roles');
+    }
+  }
   if(screen==='admin'){
     const cards=[...document.querySelectorAll('.main > .adm-card')];
-    if(cards.length!==10 || cards.some((card,i)=>!card.offsetHeight ||
+    if(cards.length!==11 || cards.some((card,i)=>!card.offsetHeight ||
        (i && card.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom)) ||
        $('.main .page-controls, .admin-sections') || !$('.admin-participants tr[data-questionnaire-status]')){
       throw new Error('Expected all admin sections in one vertical list');
+    }
+    if(variant==='report'){
+      if($('#season-schedule input:enabled')) throw Error('Finished schedule must be locked');
+      api=async()=>({title:'Весь марафон',start:'2026-09-01',end:'2026-11-02',
+        members:[{id:'member-1',name,place:1,days:63,tracking_count:3,progress:100}],teams:state.teams});
+      await $('[data-report="overall"]').onclick();
+      if(!$('#season-report').textContent.includes('63 из 63')) throw Error('Missing archived scores');
+      const originalDownload=HTMLAnchorElement.prototype.click;
+      let blob;
+      try {
+        HTMLAnchorElement.prototype.click=function(){blob=fetch(this.href).then(r=>r.text());};
+        $('#season-report button').click();
+        const csv=await blob;
+        if(!csv.includes('"Команда"') || !csv.includes('"member-1"') || !csv.includes('"63 из 63"'))
+          throw Error('Incomplete season export');
+      }finally{HTMLAnchorElement.prototype.click=originalDownload;}
+    }else{
+      const input=$('#start-nutrition');
+      input.value='2027-01-01';
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      if($('#start-movement').value!=='2027-01-22'||$('#start-recovery').value!=='2027-02-12')
+        throw Error('Incorrect season dates');
+      const form=$('#season-schedule');
+      if(!form.checkValidity())throw Error('Valid season dates rejected');
+      api=async(action,body)=>{
+        if(action!=='season_schedule'||body.starts.nutrition!=='2027-01-01'||body.starts.recovery!=='2027-02-12')
+          throw Error('Schedule request mismatch');
+        return state;
+      };
+      await form.onsubmit({preventDefault(){}});
+      if($('#season-schedule [role=status]').textContent!=='Расписание сохранено')throw Error('Schedule was not saved');
     }
   }
   if(screen==='rename')$('.team-edit').click();
@@ -465,7 +598,8 @@ async function run(){
     for(let i=0;i<4;i++)screens.push('habits-'+key+':'+i);
   }
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
-  screens.push('pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
+  screens.push('registration:closed','registration:assign','registration:active','registration:finished');
+  screens.push('admin:report','achievements:history','home:disabled','home:closed','rating:tie','people:disabled','pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
   const desktopScreens=[...screens,'legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
   for(const key of ['nutrition','movement','recovery']){

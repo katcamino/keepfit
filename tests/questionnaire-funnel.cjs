@@ -11,8 +11,8 @@ async function test() {
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'keepfit-funnel-'));
   const store = path.join(root, 'data/store.json');
   fs.mkdirSync(path.join(root, 'data'));
-  fs.mkdirSync(path.join(root, 'public'));
-  for (const file of ['public/index.php', 'pulse.php', 'storage.php', 'habit-route.php', 'router.php']) {
+  fs.mkdirSync(path.join(root, 'public/assets'), {recursive:true});
+  for (const file of ['public/index.php', 'public/assets/habit-catalog.json', 'pulse.php', 'storage.php', 'habit-route.php', 'seasons.php', 'router.php']) {
     fs.copyFileSync(file, path.join(root, file));
   }
   const users = ['admin','member'].map(role => ({id:role, role, login:role, name:role, password, team:'', goal:''}));
@@ -39,6 +39,26 @@ async function test() {
     for (const {role} of users) await api(role,'login',{login:role,password:'test'});
     const visit = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').visit;
     const draft = {owner:'member', generation:'initial:new', answers:{}, position:'nutrition', changed_at:1};
+    const baseline = fs.readFileSync(store);
+    const closed = JSON.parse(baseline);
+    closed.season = 'Питание';
+    closed.season_start_date = (await api('member','state')).today;
+    closed.questionnaire_config.closes_at = '2020-01-01';
+    for (const reason of ['deadline','approved']) {
+      if (reason === 'approved') {
+        delete closed.questionnaire_config.closes_at;
+        closed.distribution = {status:'approved',teams:[]};
+      }
+      fs.writeFileSync(store,JSON.stringify(closed));
+      const blocked = await api('member','state');
+      assert.equal(blocked.questionnaire.can_edit,false);
+      assert.equal(blocked.questionnaire.globally_closed,true);
+      assert.deepEqual(blocked.habits,[]);
+      assert.equal(blocked.bot_reminder,false);
+      for (const action of ['check','bot_check']) await api('member',action,{habit:'legacy',done:true},403);
+      for (const action of ['questionnaire_save','questionnaire_draft']) await api('member',action,draft,403);
+    }
+    fs.writeFileSync(store,baseline);
     const first = await api('member','questionnaire_draft',draft);
     assert.equal(first.questionnaire_statuses, undefined);
     assert.deepEqual((await visit()).screens,{nutrition:false});
@@ -76,6 +96,9 @@ async function test() {
     assert.equal(result.expert_willingness,'yes');
     assert.deepEqual(result.achievement_categories,application.topics);
     assert.equal(result.achievement_description,application.experience);
+    await testDistribution(api, store);
+    await testTracker(api, store);
+    await testSeasons(api, store);
     const expired = JSON.parse(fs.readFileSync(store));
     expired.questionnaires.member.submitted_at = '2020-01-01T00:00:00Z';
     fs.writeFileSync(store, JSON.stringify(expired));
@@ -89,5 +112,289 @@ async function test() {
     if (server.exitCode === null) { server.kill(); await once(server,'exit'); }
     fs.rmSync(root,{recursive:true,force:true,maxRetries:3});
   }
+}
+async function testDistribution(api, store) {
+  const snapshot = fs.readFileSync(store);
+  const data = JSON.parse(snapshot);
+  const member = data.users.find(u => u.id === 'member');
+  for (const id of ['peer','late']) data.users.push({...member,id,login:id,name:id});
+  data.questionnaires.peer = structuredClone(data.questionnaires.member);
+  fs.writeFileSync(store,JSON.stringify(data));
+  try {
+    await api('late','login',{login:'late',password:'test'});
+    const draft = {owner:'late',generation:'initial:new',changed_at:1,position:'nutrition',answers:{}};
+    await api('late','questionnaire_draft',draft);
+    await api('admin','questionnaire_assign',{team_count:2});
+    const approved = await api('admin','questionnaire_finalize',{});
+    assert.equal(approved.distribution.status,'approved');
+    const registered = await api('member','state');
+    assert.ok(registered.me.team);
+    assert.ok(registered.distribution.revision);
+    assert.ok(registered.questionnaire.can_edit);
+    const late = await api('late','state');
+    assert.equal(late.questionnaire.can_edit,false);
+    assert.equal(late.questionnaire.draft,true);
+    await api('late','questionnaire_save',{...draft,answers:data.questionnaires.peer.answers},403);
+    await api('late','bot_check',{done:true},403);
+    await api('admin','questionnaire_add_member',{id:'late',team_id:1},422);
+    await api('admin','questionnaire_cancel',{});
+    assert.equal((await api('late','state')).questionnaire.can_edit,true);
+    assert.equal((await api('member','state')).me.team,'');
+  } finally { fs.writeFileSync(store,snapshot); }
+}
+async function testTracker(api, store) {
+  const catalog = require('../public/assets/habit-catalog.json');
+  const read = () => api('member', 'state');
+  const initial = await read();
+  assert.equal(initial.habits[0].id, '1'); // Older daily action
+  const update = change => {
+    const data = JSON.parse(fs.readFileSync(store));
+    change(data);
+    fs.writeFileSync(store, JSON.stringify(data));
+  };
+  update(data => {
+    data.season = 'Питание';
+    data.experts = [{id:'expert',name:'Тест',category:'Питание',active:true}];
+    data.teams = ['test'];
+    data.distribution = {status:'approved', teams:[{team_id:1,member_ids:[]}]};
+    data.checks.push({user:'member', date:initial.today, done:true});
+  });
+  const addition = {id:'member',team_id:1};
+  await api('member','bot_check',{habit:'1',done:true},403);
+  await api('member','questionnaire_add_member',addition,403);
+  await api('admin','questionnaire_add_member',{...addition,team_id:2},422);
+  const added = await api('admin','questionnaire_add_member',addition);
+  assert.deepEqual(added.distribution.teams[0].member_ids,['member']);
+  await api('admin','questionnaire_add_member',addition,409);
+  assert.equal((await read()).me.team,'test');
+  await api('member','expert_question',{id:'expert',question:'Как выбрать привычку?'});
+  assert.equal(JSON.parse(fs.readFileSync(store)).expert_questions.at(-1).from_user,'member');
+  await api('admin','chances',{id:'member',value:3});
+  assert.equal((await read()).me.chances,3);
+  const renamed = await api('member','team_name',{name:'Команда теста'});
+  assert.equal(renamed.team_display_name,'Команда теста');
+  await api('member','team_chat',{text:'Привет!'});
+  assert.equal((await api('member','team_chat')).messages.at(-1).text,'Привет!');
+  assert.equal((await read()).successful_days, 1);
+  const nutrition = {goal:'weight', ids:['weight-1','custom','weight-3'], primary:'custom', custom:'Готовить дома'};
+  const answers = {
+    goals:{}, nutrition_flow:'garage', garage_scenes:true,
+    nutrition_intent:'weight', movement_intent:'movement-daily', recovery_intent:'recovery-satisfied',
+    habit_route:{
+      nutrition,
+      movement:{goal:'movement-daily', ids:['movement-daily-2'], primary:'movement-daily-2'},
+      recovery:{goal:'recovery-satisfied', ids:['no-tracker'], primary:null}
+    }
+  };
+  const save = async () => api('member','questionnaire_save',{
+    owner:'member', generation:(await read()).questionnaire.draft_generation, answers
+  });
+  const mark = (habit, done=true, status=200) => api('member','bot_check',{habit,done},status);
+  const saved = await save();
+  assert.deepEqual(saved.habits.map(h => h.name), [nutrition.custom, ...['weight-1','weight-3'].map(
+    id => catalog.nutrition.weight.find(h => h.id === id).label
+  )]);
+  assert.deepEqual(saved.habits.map(h => h.scored), [true,false,false]);
+  assert.equal(saved.successful_days, 0);
+  assert.deepEqual((await read()).habits, saved.habits);
+  const [main,extra] = saved.habits;
+  await mark('legacy',true,422);
+  const optional = await mark(extra.id);
+  assert.equal(optional.successful_days, 0);
+  assert.equal(optional.me.progress, 0);
+  assert.equal(optional.me.achievements[0].unlocked, false);
+  update(data => {data.season_start_date = initial.today;});
+  const done = await mark(main.id);
+  assert.equal(done.successful_days, 1);
+  assert.equal(done.me.progress, 5);
+  assert.equal(done.team_calendar[0].marks.member[initial.today], 'done');
+  assert.equal(done.me.achievements[0].unlocked, true);
+  assert.equal((await mark(main.id,false)).successful_days, 0);
+  // Keep the editable trial mode distinct from the scheduled season.
+  update(data => {delete data.season_start_date;});
+  nutrition.primary = 'weight-1';
+  const edited = await save();
+  assert.equal(edited.habits[0].id, extra.id);
+  assert.equal(edited.successful_days, 1);
+  await mark(main.id);
+  nutrition.custom = 'Планировать меню';
+  const changed = await save();
+  assert.notEqual(changed.habits[1].id, main.id);
+  await mark(main.id,true,422);
+  update(data => {data.season = 'Движение';});
+  const movement = await read();
+  assert.equal(movement.habits[0].name, catalog.movement['movement-daily'][1].label);
+  assert.equal(movement.successful_days, 0);
+  update(data => {data.season = 'Восстановление';});
+  const recovery = await read();
+  assert.deepEqual(recovery.habits, []);
+  assert.equal(recovery.bot_reminder, false);
+  await mark('legacy',true,422);
+  update(data => {data.season = 'Питание';});
+  assert.equal((await read()).successful_days, 1);
+  const beforeStart = (await read()).questionnaire;
+  update(data => {data.season_start_date = initial.today;});
+  const edit = (answers,code) => api('member','questionnaire_save',{
+    owner:'member',generation:beforeStart.draft_generation,answers
+  },code);
+  assert.deepEqual((await read()).questionnaire.locked_seasons,['nutrition']);
+  for (const patch of [{primary:'custom'},{custom:'Другая привычка'}]) {
+    const invalid = structuredClone(answers);
+    Object.assign(invalid.habit_route.nutrition,patch);
+    await edit(invalid,409);
+  }
+  await edit({goals:{nutrition:[1],movement:[1],recovery:[1]},expert_willingness:'no'},409);
+  assert.equal((await read()).successful_days,1);
+  const movementId = catalog.movement['movement-daily'][0].id;
+  answers.habit_route.movement = {goal:'movement-daily',ids:[movementId],primary:movementId};
+  const revised = await edit(answers,200);
+  assert.equal(revised.questionnaire.answers.habit_route.movement.primary,movementId);
+  assert.equal(revised.successful_days,1);
+  await testScores(api, update, initial.today, extra.id);
+}
+
+async function testScores(api, update, today, habit) {
+  const read = () => api('member','state');
+  const date = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0,10);
+  const check = (day, done=true, user='member') => ({user, date:date(day), habit, season:'nutrition', done});
+  const marks = (count, user) => Array.from({length:count}, (_,i) => check(i-20,true,user));
+  update(data => {
+    data.season_start_date = date(-20);
+    data.teams = ['test','equal','lower','empty'];
+    data.users.find(u => u.role === 'admin').team = 'test';
+    for (const [id,team] of [['zero','test'],['off','test'],['peer','equal'],['last','lower'],['off2','empty']]) {
+      data.users.push({id,team,name:id,login:id,role:'member'});
+      const q = data.questionnaires[id] = structuredClone(data.questionnaires.member);
+      if (id.startsWith('off')) q.answers.habit_route.nutrition = {use_tracker:false};
+    }
+    data.checks = [
+      ...marks(7,'member'), ...marks(7,'zero'), ...marks(7,'peer'), ...marks(1,'last'),
+      check(-20), check(-21), check(1), {...check(0),season:'movement'},
+      {...check(0),habit:'personal-weight-3'}, {...check(-3),date:'bad-date'}
+    ];
+  });
+  let state = await read();
+  assert.equal(state.season_day,21);
+  assert.equal(state.successful_days,7);
+  assert.equal(state.me.progress,33);
+  assert.equal(state.me.progress,state.users.find(u=>u.id==='member').progress);
+  assert.equal(state.bot_reminder,true);
+  assert.deepEqual(state.me.achievements.filter(a=>a.unlocked).map(a=>a.days),[1,7]);
+  assert.equal(Object.keys(state.team_calendar[0].marks.member).length,7);
+  assert.deepEqual(state.teams.map(t=>[t.name,t.progress,t.tracking_count,t.place]),[
+    ['test',33,2,1],['equal',33,1,1],['lower',5,1,3],['empty',0,0,null]
+  ]);
+  assert.deepEqual((await api('admin','state')).teams,state.teams);
+  // A tracked zero counts. Round only once, after averaging 7/21 and 0/21.
+  update(data => {data.checks = marks(7,'member');});
+  assert.equal((await read()).teams[0].progress,17);
+  state = await api('member','bot_check',check(-20,false));
+  assert.equal(state.successful_days,6);
+  assert.equal(state.me.progress,29);
+  assert.equal(state.teams[0].progress,14);
+  assert.equal(state.me.achievements[1].unlocked,false);
+  assert.equal(state.team_calendar[0].marks.member[date(-20)],'missed');
+  await api('member','bot_check',check(-21),422);
+  await api('member','bot_check',check(1),422);
+  update(data => {data.checks = [...marks(21,'member'),check(0,false)];});
+  assert.equal((await read()).successful_days,20);
+  state = await api('member','bot_check',check(0));
+  assert.equal(state.me.progress,100);
+  assert.equal(state.teams[0].progress,50);
+  assert.ok(state.me.achievements.every(a=>a.unlocked));
+  update(data => {data.season_start_date = date(-21);});
+  state = await read();
+  assert.equal(state.habit_check_end,date(-1));
+  assert.equal(state.successful_days,20);
+  assert.equal(state.bot_reminder,false);
+  for (const action of ['check','bot_check']) {
+    await api('member',action,check(-1),422);
+    await api('member',action,check(0),422);
+  }
+  update(data => {data.season_start_date = date(1);});
+  state = await read();
+  assert.equal(state.season_day,0);
+  assert.equal(state.me.progress,0);
+  assert.equal(state.bot_reminder,false);
+  await api('member','check',check(0),422);
+  update(data => {delete data.season_start_date; data.checks = [check(-21),check(0)];});
+  assert.equal((await read()).successful_days,1);
+}
+async function testSeasons(api, store) {
+  const baseline = fs.readFileSync(store);
+  const get = () => api('admin','state');
+  const read = () => JSON.parse(fs.readFileSync(store));
+  const write = data => fs.writeFileSync(store,JSON.stringify(data));
+  const today = (await get()).today;
+  const day = offset => new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
+  const plan = (n,m,r) => ({nutrition:day(n),movement:day(m),recovery:day(r)});
+  const save = async (starts,code=200) => api('admin','season_schedule',{
+    starts,revision:(await get()).marathon.revision
+  },code);
+  const report = key => api('admin','season_report?season='+key);
+  try {
+    const revision = (await get()).marathon.revision;
+    await api('member','season_schedule',{revision,starts:plan(1,22,43)},403);
+    await save({...plan(1,22,43),nutrition:'2026-02-29'},422);
+    await save(plan(1,21,43),422);
+    await save(plan(1,22,42),422);
+    await save({nutrition:today},422);
+    const scheduled = await save(plan(1,22,43));
+    assert.equal(scheduled.marathon.phase,'planned');
+    assert.equal(scheduled.marathon.items.nutrition.end,day(21));
+    assert.equal(scheduled.season_day,0);
+    await api('admin','season_schedule',{revision,starts:plan(2,23,44)},409);
+    const launch = await save(plan(0,23,44));
+    assert.equal(launch.season_day,1);
+    assert.equal(launch.marathon.phase,'active');
+    await save(plan(1,23,44),409);
+    await save(plan(0,24,46));
+    await api('admin','season_report?season=nutrition',undefined,404);
+
+    // Simulate reopening after day 21 without changing the computer clock.
+    const data = read();
+    data.season_start_dates = plan(-21,2,23);
+    data.checks = [{user:'member',season:'nutrition',habit:'personal-weight-1',done:true,date:day(-1)}];
+    write(data);
+    const pause = await get();
+    assert.equal(pause.marathon.phase,'break');
+    assert.equal(pause.marathon.next,'movement');
+    assert.deepEqual(pause.season_reports,['nutrition']);
+    await api('member','bot_check',{date:today,habit:'personal-weight-1',done:true},422);
+    await api('member','season_report?season=nutrition',undefined,403);
+    const first = await report('nutrition');
+    assert.equal(first.members.find(m=>m.name==='member').days,1);
+    const member = await api('member','state');
+    assert.equal(member.season_history.nutrition.days,1);
+    assert.deepEqual(member.questionnaire.locked_seasons,['nutrition']);
+    assert.equal(member.season_history.nutrition.members,undefined);
+    assert.equal(member.season_reports,undefined);
+    await save(plan(-22,2,23),409);
+    const second = await save(plan(-21,0,23));
+    assert.equal(second.season_key,'movement');
+    assert.equal(second.season_day,1);
+    await api('member','bot_check',{season:'nutrition',date:today,done:true},409);
+    assert.equal((await api('member','state')).successful_days,0);
+
+    // Reopen a scheduled marathon after two missed transitions.
+    const late = JSON.parse(baseline);
+    late.season_start_dates = plan(-63,-42,-21);
+    late.checks = [{user:'member',season:'nutrition',habit:'personal-weight-1',date:day(-63),done:true},
+      {user:'member',season:'movement',habit:'personal-'+late.questionnaires.member.answers.habit_route.movement.primary,date:day(-22),done:true}];
+    write(late);
+    const finished = await get();
+    assert.equal(finished.marathon.phase,'finished');
+    assert.equal(finished.season_key,'recovery');
+    assert.deepEqual((await api('member','state')).questionnaire.locked_seasons,['nutrition','movement','recovery']);
+    assert.deepEqual(finished.season_reports,['nutrition','movement','recovery','overall']);
+    const totals = await report('overall');
+    const person = totals.members.find(m=>m.name==='member');
+    assert.deepEqual([person.days,person.tracking_count,person.progress],[2,2,5]);
+    assert.equal(totals.teams.find(t=>t.name==='test').progress,2);
+    await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
+    assert.deepEqual(await report('overall'),totals);
+    assert.equal((await report('nutrition')).members.find(m=>m.name==='member').days,1);
+    console.log('Season schedule, transitions and archived results passed');
+  } finally { fs.writeFileSync(store,baseline); }
 }
 test().catch(error=>{console.error(error);process.exitCode=1;});

@@ -15,7 +15,7 @@ let bgpTeamCount = 2;
 let ratingView = 'teams';
 let showParticipantQuestionnaireStatus = true;
 let participantQuestionnaireFilter = '';
-let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
+let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
@@ -44,6 +44,169 @@ function filterAdminParticipants(select) {
     if (!row.hidden) hasVisibleRows = true;
   }
   participants.querySelector('.admin-participants-empty').hidden = hasVisibleRows;
+}
+
+let rolloverTimer;
+function scheduleRollover(seconds) {
+  clearTimeout(rolloverTimer);
+  const retry = () => { rolloverTimer = setTimeout(refresh, 30000); };
+  async function refresh() {
+    if (!state) return;
+    if (savingHabit || !['home','team','rating','achievements','admin'].includes(tab)
+        || document.querySelector('dialog[open], #questionnaire-form, .main form:focus-within, .main form[data-edited]')
+        || !document.querySelector('.shell')) return retry();
+    const previous = state;
+    try {
+      const updated = await api('state');
+      if (state !== previous || document.querySelector('dialog[open], .main form[data-edited]')) return retry();
+      state = updated;
+      habitWeek = null;
+      render();
+    } catch { retry(); }
+  }
+  rolloverTimer = setTimeout(refresh, (seconds + 1) * 1000);
+}
+document.addEventListener('input', event => {
+  const form = event.target.closest('.main form');
+  if (form) form.dataset.edited = 'true';
+});
+
+function seasonDate(iso) {
+  return iso ? iso.split('-').reverse().join('.') : '—';
+}
+
+function seasonStatus() {
+  const plan = state.marathon;
+  if (!plan?.scheduled) return '';
+  if (plan.phase === 'finished') return 'Марафон завершён';
+  if (plan.phase === 'planned') return 'Старт ' + seasonDate(plan.items.nutrition.start);
+  if (plan.phase === 'break') {
+    const next = plan.items[plan.next];
+    return `Перерыв. ${next.title} с ${seasonDate(next.start)}`;
+  }
+  return '';
+}
+
+function seasonAdmin() {
+  const plan = state.marathon;
+  if (!plan) return '';
+  const status = {unset:'Дата не задана',planned:'Запланирован',active:'Идёт сейчас',finished:'Завершён'};
+  const fields = Object.entries(plan.items).map(([key,item], i) => {
+    const locked = plan.scheduled && item.start <= state.today;
+    return `<div class="season-field">
+      <strong>0${i+1} / ${esc(item.title)}</strong>
+      <span class="small muted">${status[item.status]}</span>
+      <label>Начало<input class="field-input" type="date" id="start-${key}" name="${key}" aria-label="Начало сезона ${esc(item.title)}"
+        value="${esc(item.start || '')}" required ${locked ? 'disabled' : ''}></label>
+      <span>Финиш <output for="start-${key}">${seasonDate(item.end)}</output></span>
+    </div>`;
+  }).join('');
+  const reports = (state.season_reports || []).map(key =>
+    `<button type="button" class="btn-secondary" data-report="${key}" aria-pressed="false">${esc(plan.items[key]?.title || 'Весь марафон')}</button>`).join('');
+  return card('Сезоны марафона', `<form id="season-schedule">
+    <p>${plan.scheduled ? seasonStatus() || esc(state.season)+' — день '+state.season_day+' из 21' : 'Автоматическое расписание ещё не настроено.'}</p>
+    <p class="small muted">Каждый сезон длится 21 день. Можно оставить перерыв между сезонами. Часовой пояс — ${esc(plan.timezone)}.</p>
+    <div class="season-grid">${fields}</div>
+    ${plan.scheduled ? '<p class="small muted">Даты начавшихся сезонов зафиксированы.</p>' : ''}
+    <div class="season-actions">
+      ${plan.scheduled && plan.items.recovery.start <= state.today ? '' : '<button type="submit" class="btn-primary">Сохранить расписание</button>'}
+      <span role="status" class="small"></span>
+    </div>
+  </form>
+  <h3>Итоги</h3>
+  ${reports ? `<div class="season-actions">${reports}</div><div id="season-report" aria-live="polite"></div>` :
+    '<p class="muted">После завершения сезона здесь появятся личные и командные результаты.</p>'}`);
+}
+
+function bindSeasonAdmin() {
+  const form = $('#season-schedule');
+  if (!form) return;
+  const {marathon:plan, today} = state;
+  const inputs = [...form.querySelectorAll('input')];
+  const message = form.querySelector('[role=status]');
+  function preview(fill) {
+    let previous = '';
+    message.textContent = '';
+    for (const input of inputs) {
+      const min = previous || (plan.scheduled ? today : '');
+      input.min = input.disabled ? '' : min;
+      if (fill && !input.value && previous) input.value = previous;
+      const start = input.value;
+      const end = start && homeDay(homeDate(start,20));
+      input.closest('.season-field').querySelector('output').textContent = seasonDate(end);
+      previous = start && homeDay(homeDate(start,21));
+    }
+  }
+  preview(false);
+  form.oninput = () => preview(false);
+  form.onchange = event => preview(event.target === inputs[0] && !plan.scheduled);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const starts = Object.fromEntries(inputs.map(input => [input.name,input.value]));
+    if (!plan.scheduled && starts.nutrition <= today &&
+        !confirm('Первый сезон уже начинается или прошёл. В зачёт попадут имеющиеся отметки за выбранные даты. Даты начавшихся сезонов нельзя будет изменить. Сохранить?')) return;
+    if (plan.scheduled && inputs.some(input => !input.disabled && input.value === today) &&
+        !confirm('Сезон начнётся сегодня. Изменить дату после сохранения нельзя. Продолжить?')) return;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    try {
+      const updated = await api('season_schedule',{starts, revision:plan.revision});
+      if (!form.isConnected) return;
+      state = updated;
+      habitWeek = null;
+      err = '';
+      render();
+      $('#season-schedule [role=status]').textContent = 'Расписание сохранено';
+    } catch (error) {
+      button.disabled = false;
+      message.textContent = error.message;
+    }
+  };
+  const report = $('#season-report');
+  for (const button of document.querySelectorAll('[data-report]')) {
+    button.onclick = async () => {
+      for (const other of document.querySelectorAll('[data-report]')) other.setAttribute('aria-pressed',String(other === button));
+      const key = button.dataset.report;
+      report.dataset.key = key;
+      report.textContent = 'Загрузка…';
+      try {
+        const data = await api('season_report?season='+encodeURIComponent(key));
+        if (report.dataset.key === key) displaySeasonReport(report,key,data);
+      } catch (error) {
+        if (report.dataset.key === key) report.textContent = error.message;
+      }
+    };
+  }
+}
+
+function displaySeasonReport(target,key,data) {
+  const overall = key === 'overall';
+  const score = row => row.tracking_count ? row.progress+'%' : 'Без трекера';
+  const teams = [['Место','Команда',overall ? 'Сезонов' : 'С трекером','Результат'],
+    ...data.teams.map(t => [t.place ?? '—',t.display_name,t.tracking_count,score(t)])];
+  const members = [['Место','Участник',overall ? 'Сезонов' : 'Команда','Успешных дней','Результат'],
+    ...data.members.map(m => [m.place ?? '—',m.name,overall ? m.tracking_count : m.team_name || '—',
+      m.tracking_count ? m.days+' из '+(21*m.tracking_count) : '—',score(m)])];
+  const table = rows => `<div class="season-table"><table class="admin-table"><thead><tr>${rows[0].map(t=>`<th>${esc(t)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.slice(1).map(row=>`<tr>${row.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  target.innerHTML = `<h3>${esc(data.title)} / ${seasonDate(data.start)} – ${seasonDate(data.end)}</h3>
+    ${overall ? '<p class="muted">Средний результат за сезоны с трекером. Каждый сезон имеет одинаковый вес.</p>' : ''}
+    <button class="btn-secondary" type="button">Скачать итоги для Excel (CSV)</button>
+    <h3>Команды</h3>${table(teams)}<h3>Участники</h3>${table(members)}`;
+  target.querySelector('button').onclick = () => {
+    const participants = members.map((row,i) => [i ? data.members[i-1].id : 'ID участника', ...row]);
+    downloadCsv([[data.title,data.start,data.end],...teams,[],...participants], 'keepfit_'+key+'_'+data.end+'.csv');
+  };
+}
+
+function seasonHistory() {
+  const history = Object.values(state.season_history || {});
+  if (!history.length) return '';
+  return card('Итоги марафона', `<div class="season-history">${history.map(row => `<div>
+    <strong>${esc(row.title)}</strong>
+    ${row.tracking_count ? `<div>${row.days} из ${21*row.tracking_count} дней</div>
+      <span>${row.progress}%, ${row.place}-е место</span>` : '<div>Без трекера</div>'}
+  </div>`).join('')}</div>`);
 }
 
 function adminParticipants() {
@@ -76,7 +239,7 @@ function adminParticipants() {
     <div class="scroll"><table class="admin-table">
       <tr><th>Имя</th><th>Логин</th><th>Команда</th><th>Прогресс</th><th>Шансы</th><th class="admin-questionnaire-status">Статус анкеты</th></tr>
       ${rows.map(({ user, status, statusKey, hidden }) => `<tr data-questionnaire-status="${statusKey}" ${hidden ? 'hidden' : ''}>
-        <td>${readable(user.name,'Участник',24)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.progress}%</td>
+        <td>${readable(user.name,'Участник',24)}</td><td>${esc(user.login)}</td><td>${esc(user.team)}</td><td>${user.tracking === false ? "Без трекера" : user.progress + "%"}</td>
         <td><input class="field-input" type="number" min="0" max="7" value="${user.chances}"
           data-user-id="${esc(user.id)}" onchange="act('chances',{id:this.dataset.userId,value:+this.value})"></td>
         <td class="admin-questionnaire-status">${questionnaireBadge(status)}
@@ -963,6 +1126,16 @@ function render({skipTeamReveal = false} = {}) {
   }
   const user = state.me;
   const questionnaire = state.questionnaire;
+  if (user.role !== 'admin' && !questionnaire.completed && questionnaire.globally_closed) {
+    $('#app').innerHTML = `<main class="login-shell mx-auto">${header(user,true)}
+      <section class="login adm-card adm-card-accent">
+        <h1>Регистрация завершена</h1>
+        <p>${state.distribution?.status === 'approved' ? 'Команды уже сформированы.' : 'Срок подачи анкет истёк.'}
+        Чтобы узнать, можно ли присоединиться, обратитесь к организаторам марафона.</p>
+        <button class="btn-secondary" onclick="location.reload()">Проверить статус</button>
+      </section></main>`;
+    return;
+  }
   const localDraft = user.role !== 'admin' && qReadLocalDraft(user.id, questionnaire);
   const hasDraft = questionnaire.draft || localDraft;
   if (pulseMode && location.pathname === basePath && hasDraft && !questionnaire.completed && questionnaire.can_edit) {
@@ -1008,6 +1181,7 @@ function render({skipTeamReveal = false} = {}) {
     </dialog>`}
   </div>`;
   bindForms();
+  if (tab === 'admin') bindSeasonAdmin();
   addTextPreviews($('.shell .main'));
   if (tab === 'experts') pageExperts();
   if (tab === 'rating') pageStandings();
@@ -1043,7 +1217,7 @@ function ratingPage() {
       <h1 id="race-title">Рейтинг</h1>
       <p class="race-season">Полумарафон / ${esc(state.season)}</p>
       <div class="race-day">
-        ${day ? `День <strong>${day}</strong> из 21` : 'Полумарафон еще не начался'}
+        ${seasonStatus() || (day ? `День <strong>${day}</strong> из 21` : 'Полумарафон еще не начался')}
         <div class="race-segments" aria-hidden="true">${Array.from({length: 9}, (_, index) =>
           `<i style="--filled:${Math.max(0, Math.min(1, day * 9 / 21 - index)) * 100}%"></i>`).join('')}</div>
       </div>
@@ -1060,7 +1234,10 @@ function ratingPage() {
 }
 
 function teamRating() {
-  const [leader] = state.teams;
+  const teams = state.teams.filter(team => team.tracking_count !== 0);
+  const [leader] = teams;
+  if (!leader && state.teams.length) return '<p class="race-empty">В этом сезоне нет команд с трекером.</p>';
+  const tied = teams.filter(team => team.progress === leader.progress).length;
   if (!leader) return '<p class="race-empty">Команды еще не сформированы</p>';
   const legacyNames = ['Красная', 'Синяя', 'Бирюзовая', 'Фиолетовая', 'Оранжевая', 'Желтая', 'Розовая', 'Белая', 'Серая', 'Черная'];
   const liveries = {
@@ -1100,15 +1277,15 @@ function teamRating() {
       <path d="M29 15h42v11c0 14-7 24-17 29v11l9 5 3 6H34l3-6 9-5V55c-10-5-17-15-17-29Z" fill="url(#race-gold)" stroke="#ffdc8a"/>
       <path d="M32 17h36M39 71h22" stroke="#fff1bc" stroke-width="2"/>
     </svg>
-    <div class="race-leader-name"><p>P01 <span>Лидер гонки</span></p><h2>${readable(teamLabel(leader),'Лидер гонки',22)}</h2></div>
+    <div class="race-leader-name"><p>P01 <span>${tied > 1 ? 'Первое место' : 'Лидер гонки'}</span></p><h2>${tied > 1 ? 'Команд на первом месте — ' + tied : readable(teamLabel(leader),'Лидер гонки',22)}</h2></div>
     <strong>${Number(leader.progress) || 0}<small>%</small></strong>
   </div>
   <ol class="race-positions" aria-label="Рейтинг команд" role="list">
-    ${state.teams.map((team, index) => {
+    ${teams.map((team, index) => {
       const mine = team.name === state.me.team;
       const progress = Math.max(0, Math.min(100, Number(team.progress) || 0));
       return `<li class="race-position ${mine ? 'race-my-team' : ''}" style="${liveryStyle(team)};--team-progress:${progress}%">
-        <strong class="race-place">P${String(index + 1).padStart(2, '0')}</strong>
+        <strong class="race-place">P${String(team.place ?? index + 1).padStart(2, '0')}</strong>
         <div class="race-team-name"><span>${readable(teamLabel(team),'Команда',19)}</span>${mine ? '<small>Ваша команда</small>' : ''}</div>
         <div class="race-lane" aria-hidden="true"><div class="race-trail"><span class="race-car"></span></div></div>
         <strong class="race-score">${progress}%</strong>
@@ -1182,7 +1359,8 @@ function participantRatings() {
   return `<div class="race-people">${boards.map(({key, title, max, suffix, emptyLabel}) => {
     let previous = null;
     let place = 0;
-    const standings = people.map(user => ({user, score: Number(user[key]) || 0})).sort((a, b) => b.score - a.score).map(({user, score}, index) => {
+    const eligible = key === 'progress' ? people.filter(user => user.tracking !== false) : people;
+    const standings = eligible.map(user => ({user, score: Number(user[key]) || 0})).sort((a, b) => b.score - a.score).map(({user, score}, index) => {
       if (score !== previous) place = index + 1;
       previous = score;
       return {score, place, mine: user.id === state.me.id, avatar: user.avatar};
@@ -1369,13 +1547,14 @@ function teamPage() {
   const members = users.filter(user => user.team === me.team && user.role !== 'admin');
   const myPortrait = teamPortrait(members.find(user => user.id === me.id)?.team_profile);
   const rank = teams.findIndex(team => team.name === me.team);
+  const place = teams[rank]?.place;
   const progress = teams[rank]?.progress ?? 0;
   const noun = new Intl.PluralRules('ru').select(members.length);
   const roster = `${members.length} ${{one:'участник', few:'участника', many:'участников', other:'участника'}[noun]}`;
   return `<section class="team-page">
     <header class="team-heading"><h1>Твоя команда: <strong>${readable(state.team_display_name || me.team,'Команда',25)}</strong></h1>
       ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="team-edit" type="button" aria-label="Изменить название команды">${teamIcon('m4 16-1 5 5-1L21 7l-4-4L4 16Zm11-11 4 4')}</button>` : ''}
-      <div class="team-heading-meta"><p>${roster} · ${state.season_day ? `Полумарафон: день ${state.season_day} из 21` : 'Полумарафон еще не начался'}</p>
+      <div class="team-heading-meta"><p>${roster} · ${seasonStatus() || (state.season_day ? `Полумарафон: день ${state.season_day} из 21` : 'Полумарафон еще не начался')}</p>
         ${me.role !== 'admin' && state.distribution?.status === 'approved' ? `<button class="btn-secondary team-photo-edit" type="button">${teamIcon('M4 6h4l2-3h4l2 3h4a1 1 0 0 1 1 1v12H3V7a1 1 0 0 1 1-1Zm8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z')}${myPortrait ? 'Заменить свое фото' : 'Загрузить свое фото'}</button>` : ''}
       </div>
     </header>
@@ -1400,10 +1579,10 @@ function teamPage() {
     </section>
     <div class="team-stats">
       <section class="team-stat team-rank"><h2>${teamIcon('M7 3h10v5a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 2v6m-4 2h8l-2-2h-4Z')}Место в рейтинге</h2>
-        <p><strong>${rank < 0 ? '—' : rank + 1}</strong>${rank < 0 ? '' : ` из ${teams.length}`}</p>
+        <p><strong>${place ?? '—'}</strong>${place ? ` из ${teams.filter(t => t.tracking_count !== 0).length}` : ''}</p>
       </section>
       <section class="team-stat"><h2>${teamIcon('M4 22V3m0 1c5-5 9 5 16 0v10c-7 5-11-5-16 0')}Общий прогресс</h2>
-        <p><strong>${progress}%</strong></p><progress aria-label="Общий прогресс команды" max="100" value="${progress}"></progress>
+        <p><strong>${teams[rank]?.tracking_count === 0 ? 'Без трекера' : progress + '%'}</strong></p><progress aria-label="Общий прогресс команды" max="100" value="${progress}"></progress>
       </section>
     </div>
     <button class="team-chat-btn" type="button" onclick="go('team-chat')">${teamIcon(teamChatIcon)}Чат команды</button>
@@ -1653,10 +1832,10 @@ function page(){const u=state.me;if(tab==='home')return homePage();
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
 if(tab==='team-chat'&&u.team)return teamChatPage();
-if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
+if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${seasonHistory()}${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${questionnaireFunnel()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${seasonAdmin()}${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${questionnaireFunnel()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
 
 function expertQuestion(id) {
   const expert = state.experts.find(item => item.id === id);
@@ -1842,7 +2021,7 @@ function qRoute(answers) {
     screens.push({id: 'expert', stage: 3, title: 'Хотели бы вы помогать коллегам в качестве эксперта?', type: 'radio', options: qExpert});
   }
   screens.push({id: 'review', stage: 4, title: 'Ваши цели и ежедневные действия', type: 'review'});
-  return screens;
+  return screens.filter(screen => !state.questionnaire.locked_seasons?.includes(screen.key));
 }
 
 function qValue(flow, screen) {
@@ -1883,6 +2062,17 @@ function qFlow() {
     answers.nutrition_flow = 'garage';
   }
   if (!status.completed && answers.nutrition_flow === 'garage') answers.garage_scenes = true;
+  // A draft started before the season must not replace the submitted plan.
+  for (const key of status.locked_seasons || []) {
+    const saved = status.answers;
+    answers[key + '_intent'] = saved[key + '_intent'];
+    for (const field of ['goals','details','habit_route','personal_habits','personal_habit_labels']) {
+      if (!answers[field] && !saved[field]) continue;
+      answers[field] = {...answers[field]};
+      if (saved[field]?.[key] === undefined) delete answers[field][key];
+      else answers[field][key] = structuredClone(saved[field][key]);
+    }
+  }
   // PHP serializes empty maps in a newly opened draft as JSON arrays.
   answers.goals = {...answers.goals};
   answers.details = {...answers.details};
@@ -2140,7 +2330,7 @@ function bindQGarage(flow, screen) {
     if (selected || flow.edit || history.state?.launchDiagnostics) showScene('question');
   } else {
     $('#q-garage-back').onclick = () => {
-      const previous = flow.edit ? 'review' : route[index - 1].id;
+      const previous = flow.edit ? 'review' : route[index - 1]?.id ?? 'review';
       flow.edit = null;
       qNavigate(flow, previous);
     };
@@ -2185,7 +2375,7 @@ function questionnairePage() {
   if (screen.type === 'garage') return qGaragePage(screen, flow);
   if (screen.type === 'diagnostics') return qDiagnosticsPage(flow);
   if (screen.type === 'habits' || screen.type === 'habit-pit' ||
-      (screen.type === 'review' && route.some(item => item.type === 'habits'))) return qHabitPage(flow, screen);
+      (screen.type === 'review' && flow.answers.garage_scenes)) return qHabitPage(flow, screen);
   const reviewing = screen.type === 'review';
   const progress = screen.stage + 1;
   const action = reviewing ? (state.questionnaire.completed ? 'Сохранить изменения' : 'Отправить анкету') : 'Продолжить';
@@ -2278,7 +2468,13 @@ function qSaveDraft(flow) {
     try {
       const result = await api('questionnaire_draft', payload);
       if (questionnaire !== flow || state?.me.id !== flow.owner) return;
+      const previousLocks = state.questionnaire.locked_seasons || [];
       state.questionnaire = result.questionnaire;
+      if (!flow.submitting && (result.questionnaire.locked_seasons || []).some(key => !previousLocks.includes(key))) {
+        questionnaire = null;
+        render();
+        return;
+      }
       if (payload.changed_at !== flow.changedAt) return;
       flow.unsynced = false;
       if (!flow.submitting) qSaveStatus(flow, 'Черновик сохранен');
@@ -2325,7 +2521,23 @@ function bindQuestionnaire() {
   }
   const error = $('#q-error');
   const hasHabitFilm = screen.type === 'review' && Boolean(flow.answers.habit_route);
-  if (screen.type === 'review') bindQRouteSound(form);
+  if (screen.type === 'review') {
+    bindQRouteSound(form);
+    const locked = state.questionnaire.locked_seasons || [];
+    if (locked.length) {
+      for (const button of form.querySelectorAll('[data-q-edit], [data-q-habit-edit]')) {
+        if (locked.includes(button.dataset.qEdit || button.dataset.qHabitEdit)) button.remove();
+      }
+      const note = document.createElement('p');
+      note.className = 'muted small';
+      note.textContent = 'Цели и привычки зафиксированы с начала сезона (' +
+        locked.map(key => qStages[qKeys.indexOf(key)]).join(', ') + ').';
+      const status = form.querySelector('.q-map-status');
+      if (status) status.textContent = 'С начала сезона цель и привычки зафиксированы';
+      else form.querySelector('.q-controls')?.prepend(note);
+      if (locked.length === qKeys.length) $('#q-reselect')?.remove();
+    }
+  }
   if (hasHabitFilm) preloadHabitPitStop();
   function showError(message) {
     flow.error = message;
@@ -2385,7 +2597,7 @@ function bindQuestionnaire() {
   $('#q-back')?.addEventListener('click', goBack);
   $('#q-back-top')?.addEventListener('click', goBack);
   $('#q-reselect')?.addEventListener('click', () => {
-    if (!flow.submitting) qNavigate(flow, 'garage');
+    if (!flow.submitting) qNavigate(flow, qRoute(flow.answers)[0].id);
   });
   $('#q-skip')?.addEventListener('click', () => {
     flow.answers.details[screen.key] ??= [];
@@ -2534,12 +2746,29 @@ function questionnaireFunnel() {
 
 function questionnaireAdmin(){const rows=state.questionnaire_statuses.filter(x=>x.id!=='admin'),done=rows.filter(x=>x.completed).length,cfg=state.questionnaire_config;return card('Анкетирование',`<p>Заполнили: ${done} из ${rows.length}. <a href="${questionnairePath}">Ссылка на анкету</a></p><form data-api="questionnaire_settings" class="form"><label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span><input class="field-input" name="closes_at" type="datetime-local" value="${esc(cfg.closes_at||'')}"></label><button class="btn-secondary">Сохранить</button></form><div class="scroll"><table class="admin-table"><tr><th>Участник</th><th>Анкета</th><th>Ответы</th></tr>${rows.map(x=>`<tr><td>${readable(state.users.find(u=>u.id===x.id)?.name||x.id,'Участник',24)}</td><td>${questionnaireBadge(x)}</td><td>${(x.completed||x.draft)?`<button class="icon-btn" aria-label="Посмотреть ответы" title="Посмотреть ответы" onclick="showAnswers('${x.id}')">↗</button>`:'–'}</td></tr>`).join('')}</table></div><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button><p><button class="btn-secondary btn-danger" onclick="resetQuestionnaires()">Сбросить результаты анкетирования</button></p>`)+distributionAdmin()}
 async function resetQuestionnaires(){if(!confirm('Удалить все старые ответы и распределение? Учетные записи сохранятся.'))return;let c=prompt('Для подтверждения введите СБРОСИТЬ');if(c==='СБРОСИТЬ')await act('questionnaire_reset',{confirm:c})}
-function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return card('Распределение по командам',`<div class="cards">${[
+function pendingTeamAssignments(teams, users) {
+  const submitted = new Set(state.questionnaire_statuses.filter(s => s.completed).map(s => s.id));
+  const pending = users.filter(u => submitted.has(u.id) && !u.team);
+  if (!pending.length) return '';
+  return card('Анкеты без команды', pending.map(user => `
+    <form class="form" data-api="questionnaire_add_member">
+      <input type="hidden" name="id" value="${esc(user.id)}">
+      <label>${esc(user.name)}
+        <select class="field-input" name="team_id" required>
+          <option value="">Выберите команду</option>
+          ${teams.map(t => `<option value="${t.team_id}">${esc(state.team_names[t.team_id-1])} (${t.member_ids.length})</option>`).join('')}
+        </select>
+      </label>
+      <button class="btn-primary">Добавить в команду</button>
+    </form>`).join(''));
+}
+
+function distributionAdmin(){const d=state.distribution||{},teams=d.teams||[],users=state.users.filter(x=>x.role!=='admin'),filled=state.questionnaire_statuses.filter(x=>x.id!=='admin'&&x.completed).length;return (d.status==='approved'?pendingTeamAssignments(teams,users):'')+card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],
   ['Анкеты','▤',filled],
   ['Без анкеты','○',users.length-filled],
   ['Команды','▥',d.status==='draft'||d.status==='approved'?d.teams.length:bgpTeamCount],
-].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>`)+card('Составы команд',`${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}`)+card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
+].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} onchange="bgpTeamCount=Number(this.value)"><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="act('questionnaire_assign',{team_count:bgpTeamCount})">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд и закрыть приём новых анкет?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение (тест)</button>`:''}</p>`)+card('Составы команд',`${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}`)+card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 
 function qReportRows(answers) {
   return qKeys.map((season, index) => {
@@ -2599,6 +2828,13 @@ async function exportAnswers() {
           row.primary,row.additional,row.custom,row.customRole,row.intensity,row.tracker]);
       }
     }
+    downloadCsv(rows, 'bgp_ankety.csv');
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function downloadCsv(rows, filename) {
     const csv = '\ufeff' + rows.map(row => row.map(value => {
       const cell = String(value);
       const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(cell) ? "'" + cell : cell;
@@ -2606,12 +2842,9 @@ async function exportAnswers() {
     }).join(';')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-    link.download = 'bgp_ankety.csv';
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
-  } catch (error) {
-    alert(error.message);
-  }
 }
 function moveMember(id,team_id){if(!confirm('Переместить участника?')){render();return}act('questionnaire_move',{id,team_id:+team_id})}
 
@@ -2649,17 +2882,33 @@ const preparationTasks = {
   rules: {title: 'Правила игры', action: 'showPreparationRules', icon: 'M4 22V4c6-5 10 4 16 0v11c-6 4-10-5-16 0'},
   prize: {title: 'Главный приз', action: 'showPreparationPrize', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6M18 5h4q0 6-5 6M12 14v6m-5 1h10'}
 };
-const preparationKeys = Object.keys(preparationTasks);
+const preparationKeys = ['goal', 'rules', 'prize', 'expert'];
 
 function preparationDone(key) {
   const {answers, preparation} = state.questionnaire;
   return key === 'expert' ? Boolean(answers?.expert_willingness) : Boolean(preparation?.[key]);
 }
 
+function preparationStart() {
+  const {season_start_date: start, today} = state;
+  if (['break','finished'].includes(state.marathon?.phase)) return `<strong>${seasonStatus()}</strong>`;
+  if (!start) return '<strong>Дата старта уточняется</strong>';
+  const date = homeDate(start);
+  const days = (date - homeDate(today)) / 86400000;
+  const unit = {one: 'день', few: 'дня', many: 'дней'}[new Intl.PluralRules('ru').select(days)];
+  const label = days < 0 ? 'Полумарафон стартовал' : days === 0 ? 'Старт сегодня'
+    : days === 1 ? 'Старт завтра' : `До старта ${days} ${unit}`;
+  const formatted = date.toLocaleDateString('ru-RU', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+  });
+  return `<strong>${label}</strong><time datetime="${esc(start)}">${formatted}</time>`;
+}
+
 function preparationPage() {
   const {answers = {}, can_edit: editable} = state.questionnaire;
   const count = preparationKeys.filter(preparationDone).length;
   const ready = count === preparationKeys.length;
+  const nextTask = preparationKeys.find(key => !preparationDone(key) && (key !== 'expert' || editable));
   const teamsApproved = state.distribution?.status === 'approved';
   const waitingMessage = state.distribution?.status === 'draft'
     ? '<strong>Формируем твою команду</strong> Организаторы проверяют составы команд.'
@@ -2684,20 +2933,24 @@ function preparationPage() {
   function tile(key, copy, label) {
     const {icon, title, action} = preparationTasks[key];
     return `<button type="button" class="prep-tile prep-tile-${key}${preparationDone(key) ? ' is-done' : ''}" onclick="${action}()">
+      ${key === nextTask ? `<span class="prep-recommendation">${count ? 'Следующий шаг' : 'Начни здесь'}</span>` : ''}
       ${teamIcon(icon)}<strong>${title}</strong><span>${copy}</span><b>${label} →</b>
     </button>`;
   }
   return `<div class="prep">
   <section aria-labelledby="prep-title">
     <header>
-      <div class="prep-summary"><span>Выполнено заданий</span><b role="status">${count} из ${preparationKeys.length}</b></div>
-      <h1 id="prep-title">Подготовка к старту</h1>
+      <div class="prep-heading">
+        <h1 id="prep-title">Подготовка к старту</h1>
+        <div class="prep-start-date">${preparationStart()}</div>
+        <div class="prep-summary" role="status"><span>Выполнено заданий</span><b>${count} из ${preparationKeys.length}</b></div>
+      </div>
       <ol class="prep-steps" aria-label="Задания для подготовки к старту">
         ${preparationKeys.map(key => {
           const {title, action, icon} = preparationTasks[key];
           const done = preparationDone(key);
           return `<li class="${done ? 'is-done' : ''}">
-            <button type="button" onclick="${action}()" aria-label="${title}, ${done ? 'выполнено' : 'не выполнено'}">
+            <button type="button" onclick="${action}()" ${key === nextTask ? 'aria-current="step"' : ''} aria-label="${title}, ${done ? 'выполнено' : 'не выполнено'}">
               <span>${teamIcon(icon)}${done ? '<b aria-hidden="true">✓</b>' : ''}</span>
               <small>${title}</small>
             </button>
@@ -2828,16 +3081,19 @@ function homePage() {
   return `<div class="home-dashboard">
     <header class="home-heading">
       <div><p>Сезон ${homeSeasonKeys[season_key] || ''} · ${esc(season)}</p><h1>Мои привычки</h1></div>
-      <span class="home-day-badge">${season_day ? `День ${season_day} / 21` :
+      <span class="home-day-badge">${seasonStatus() || (season_day ? `День ${season_day} / 21` :
         season_key === 'nutrition' && me.role !== 'admin' && questionnaire.completed
-          ? (preparationKeys.every(preparationDone) ? 'К старту всё готово · 4 из 4' : 'Команда сформирована') : 'Сезон еще не начался'}</span>
+          ? (preparationKeys.every(preparationDone) ? 'К старту всё готово · 4 из 4' : 'Команда сформирована') : 'Сезон еще не начался')}</span>
     </header>
-    ${homeWeekCard(today)}
+    ${habits.length ? `${homeWeekCard(today)}
     <section class="home-panel home-result" aria-labelledby="home-result-title">
       <div class="home-row"><h2 id="home-result-title">Мой результат</h2><strong>${successful_days} из 21</strong></div>
       <progress aria-label="Успешные дни сезона" value="${successful_days}" max="21"></progress>
       <p>${scored > 1 ? 'В зачет идут дни с выполнением зачетных привычек.' : 'В зачет идет выполнение основной привычки.'}</p>
-    </section>
+    </section>` : `<section class="home-panel home-tracker">
+      <h2>Сезон без трекера</h2>
+      <p>В анкете выбран режим без ежедневных отметок.</p>
+    </section>`}
     <div class="home-quick-grid">
       <button type="button" class="home-panel home-quick" onclick="go('draw')">
         ${teamIcon('M3 8V5h18v3a4 4 0 0 0 0 8v3H3v-3a4 4 0 0 0 0-8Zm10-3v2m0 4v2m0 4v2')}
@@ -2846,7 +3102,7 @@ function homePage() {
       ${teamName ? '<button type="button" class="home-panel home-quick" onclick="go(\'team\')">' : '<div class="home-panel home-quick">'}
         ${teamIcon('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-4M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-4a4 4 0 0 1 0 8')}
         <span>Моя команда</span><strong>${esc(teamName || 'Не назначена')}</strong>
-        ${rank >= 0 ? `<span>${rank + 1}-е место в рейтинге</span>` : ''}
+        ${teams[rank]?.place ? `<span>${teams[rank].place}-е место в рейтинге</span>` : ''}
       ${teamName ? '</button>' : '</div>'}
     </div>
     <button class="home-link" type="button" onclick="go('achievements')">Мои достижения</button>
@@ -2855,18 +3111,24 @@ function homePage() {
 }
 
 function homeWeekCard(today) {
-  const anchor = homeDate(habitWeek || today);
+  const end = state.habit_check_end || today;
+  const closed = today > end;
+  const last = closed ? end : today;
+  const inSeason = habitWeek && habitWeek <= last && homeDay(homeDate(habitWeek, 6)) >= state.habit_check_start;
+  const anchor = homeDate(inSeason ? habitWeek : last);
   const monday = homeDate(homeDay(anchor), -(anchor.getUTCDay() + 6) % 7);
   const dates = Array.from({length: 7}, (_, index) => homeDate(homeDay(monday), index));
   const {habits, habit_check_start, season_key} = state;
   const checks = new Map();
+  const route = state.questionnaire.answers?.habit_route?.[season_key];
   for (const check of state.checks) {
     if (check.season && check.season !== season_key) continue;
+    if (route && (check.habit == null || !check.season)) continue;
     const habit = String(check.habit ?? habits[0]?.id);
     if (!checks.has(habit)) checks.set(habit, new Map());
     checks.get(habit).set(check.date, check.done === true);
   }
-  const available = day => day >= habit_check_start && day <= today;
+  const available = day => day >= habit_check_start && day <= last;
   const availableCount = dates.filter(date => available(homeDay(date))).length;
   const headings = dates.map((date, index) => {
     const current = homeDay(date) === today;
@@ -2880,12 +3142,12 @@ function homeWeekCard(today) {
     const cells = dates.map(date => {
       const day = homeDay(date);
       const editable = available(day);
-      const done = checks.get(String(habit.id))?.get(day) === true;
+      const done = editable && checks.get(String(habit.id))?.get(day) === true;
       if (editable && done) count++;
       return `<button type="button" class="home-cell" data-habit="${esc(habit.id)}" data-day="${day}"
         aria-label="${esc(habit.name + ' · ' + homeDateLabel.format(date))}" aria-pressed="${done}"
-        ${day === today ? 'aria-current="date"' : ''} ${savingHabit || !editable ? 'disabled' : ''}
-        onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')">${done ? '✓' : editable ? '+' : '·'}</button>`;
+        ${day === today ? 'aria-current="date"' : ''} ${savingHabit || closed || !editable ? 'disabled' : ''}
+        onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')">${done ? '✓' : editable && !closed ? '+' : '·'}</button>`;
     }).join('');
     const role = habit.scored === false ? 'Дополнительная' : habit.scored === true || habits.length === 1 ? 'Основная' : 'Зачетная';
     return `<div class="home-habit"><div class="home-row">
@@ -2908,11 +3170,12 @@ function homeWeekCard(today) {
           ${savingHabit || homeDay(homeDate(homeDay(monday), -1)) < habit_check_start ? 'disabled' : ''}>‹</button>
         <span>${weekLabel}</span>
         <button type="button" data-direction="next" aria-label="Следующая неделя" onclick="showHabitWeek('${next}', this.dataset.direction)"
-          ${savingHabit || next > today ? 'disabled' : ''}>›</button>
+          ${savingHabit || next > last ? 'disabled' : ''}>›</button>
       </div>
     </div>
     ${rows ? `<div class="home-week-labels">${headings}</div>${rows}` : '<p>Пока нет привычек для этого сезона.</p>'}
-    ${rows && availableCount ? '<p class="home-tracker-help">Нажмите на ячейку, чтобы отметить выполнение.</p>' : ''}
+    ${closed ? '<p class="home-tracker-help">Сезон завершён. Отметки доступны только для просмотра.</p>' :
+      rows && availableCount ? '<p class="home-tracker-help">Нажмите на ячейку, чтобы отметить выполнение.</p>' : ''}
   </section>`;
 }
 
@@ -2922,7 +3185,7 @@ async function botMark(habit, day, done) {
   const previous = (state.me.achievements || []).filter(item => item.unlocked).map(item => item.days);
   let achievement;
   try {
-    state = await api("bot_check", {date: day, habit, done});
+    state = await api("bot_check", {date: day, habit, done, season:state.season_key});
     err = "";
     achievement = (state.me.achievements || []).find(item => item.unlocked && !previous.includes(item.days));
   } catch (error) {
