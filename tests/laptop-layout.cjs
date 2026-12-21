@@ -58,7 +58,7 @@ async function fixture(screen, pattern) {
   state={me,users:Array.from({length:25},(_,i)=>({...me,id:String(i+1),login:fill(40),progress:i})),
     teams:Array.from({length:10},(_,i)=>({name:i?'Команда '+i:me.team,display_name:team,progress:99-i,place:i+1,tracking_count:4})),
     team_display_name:team,team_calendar:qKeys.map(key=>({key,days:[],marks:{}})),
-    questionnaire:{completed:true,can_edit:true,edit_deadline:'2027-01-01'},distribution:{status:'approved'},
+    questionnaire:{completed:true,can_edit:true,edit_deadline:null},distribution:{status:'approved'},
     today:'2026-12-16',habits:[1,2,3].map(id=>({id,name:fill(250)})),checks:[],season_key:'nutrition',
     habit_check_start:'2026-12-01',season_day:3,successful_days:2,season:'Питание',metrics:[],draw:{},notices:[{text:fill(500),date:'01.01.2027'}],
     experts:Array.from({length:12},(_,i)=>({id:String(i),name,help:fill(600),competencies:fill(600),
@@ -152,7 +152,7 @@ async function fixture(screen, pattern) {
     if(variant==='ready'){
       state.season_day=0;
       state.questionnaire.preparation={goal:true,rules:true,prize:true};
-      state.questionnaire.answers={expert_willingness:'no'};
+      state.expert_application={topics:['movement']};
       render();
       if(!document.querySelector('.home-day-badge')?.textContent.includes('4 из 4'))
         throw Error('Missing completed preparation');
@@ -188,7 +188,10 @@ async function fixture(screen, pattern) {
       state.questionnaire.preparation={goal:true};
       render();
       if(!document.querySelector('.prep-tile-rules .prep-recommendation'))
-        throw Error('Expected to skip expired expert questionnaire');
+        throw Error('Expected rules next');
+      document.querySelector('.prep-tile-expert').click();
+      if(!document.querySelector('dialog[open] .prep-expert'))throw Error('Expert application locked');
+      document.querySelector('dialog[open]').close();
       return;
     }
     state.questionnaire.answers=answers;
@@ -240,8 +243,7 @@ async function fixture(screen, pattern) {
     const edit = route.querySelector('.prep-route-heading a');
     const deadline = route.querySelector('.prep-survey time');
     if(edit?.getAttribute('href') !== questionnaireEditPath || edit.textContent !== 'Изменить маршрут' ||
-       deadline?.dateTime !== state.questionnaire.edit_deadline ||
-       deadline.getBoundingClientRect().top < edit.getBoundingClientRect().bottom ||
+       deadline || edit.hasAttribute('aria-describedby') ||
        [...route.querySelectorAll('.read-text i')].some(icon=>icon.offsetWidth))
       throw Error('Incorrect route editing controls');
     if(groups.length!==2 || groups[0]!=='Мои анкеты|Моя личная цель|Стать экспертом' ||
@@ -257,7 +259,11 @@ async function fixture(screen, pattern) {
       state.questionnaire.preparation={};
       api=async(action,data)=>{
         if(action==='preparation_confirm')state.questionnaire.preparation[data.task]=true;
-        else if(action==='questionnaire_expert')answers.expert_willingness=data.willingness;
+        else if(action==='questionnaire_expert_draft')return {expert_draft:data};
+        else if(action==='questionnaire_expert'){
+          state.expert_application=data;
+          state.expert_draft=null;
+        }
         else throw Error('Unexpected request '+action);
         return state;
       };
@@ -295,13 +301,105 @@ async function fixture(screen, pattern) {
              !!li.querySelector('.is-done b')!==order.slice(0,n).includes(i)))
           throw Error('Incorrect preparation progress at '+n);
         if(n===4)break;
-        const dialog=openTask(order[n]);
+        let dialog=order[n]===2
+          ? (document.querySelector('.prep-tile-prize').click(), document.querySelector('dialog[open]'))
+          : openTask(order[n]);
+        if(order[n]===1){
+          const sections=dialog.querySelectorAll('.game-rules details');
+          if(sections.length!==5 || !sections[0].open || dialog.scrollTop>0)
+            throw Error('Incorrect rules overview');
+          for(const section of sections){
+            if(!section.open)section.querySelector('summary').click();
+            if(!section.open || dialog.scrollWidth>dialog.clientWidth)
+              throw Error('Rules section inaccessible or too wide');
+          }
+          if(dialog.querySelectorAll('.rules-example span:not(.missed)').length!==16 ||
+             dialog.querySelectorAll('.rules-example .missed').length!==5)
+            throw Error('Incorrect 21-day example');
+        }
+        if(order[n]===2){
+          if(!dialog.querySelector('.prize-score').textContent.includes(state.me.chances+' из 7') ||
+             dialog.querySelectorAll('.prize-rules li').length!==3 || dialog.scrollTop>0)
+            throw Error('Incorrect prize conditions or initial scroll');
+          dialog.querySelector('.prize-rules summary').click();
+          if([...dialog.querySelectorAll('details[open] meter')].map(m=>m.value).join()!=='1,3,5,7' ||
+             dialog.scrollWidth>dialog.clientWidth)
+            throw Error('Incorrect prize example');
+        }
         if(order[n]===3){
-          dialog.querySelector('select').value='no';
-          dialog.querySelector('.prep-expert button.btn-primary').click();
+          let form=dialog.querySelector('.prep-expert');
+          const advance=()=>form.querySelector('button.btn-primary').click();
+          advance();
+          if(!form.querySelector('[role=alert]').textContent)throw Error('Missing topic validation');
+          form.querySelector('[name=topics]').click();
+          advance();
+          form.elements.experience.value='Бег';
+          form.elements.experience.dispatchEvent(new Event('input',{bubbles:true}));
+          dialog.close();
+          const owner=state.me.id;
+          state.me.id='another-member';
+          const other=openTask(3);
+          if(other.querySelector('textarea').value || other.querySelector('input:checked'))
+            throw Error('Expert draft leaked to another account');
+          other.close();
+          state.me.id=owner;
+          dialog=openTask(3);
+          form=dialog.querySelector('.prep-expert');
+          if(form.querySelector('progress').value!==2 || form.elements.experience.value!=='Бег' ||
+             !form.querySelector('[name=topics]:checked'))throw Error('Missing unfinished expert draft');
+          advance();
+          form.querySelector('[name=formats]').click();
+          if(dialog.scrollWidth>dialog.clientWidth)throw Error('Expert formats too wide');
+          advance();
+          form.elements.recommendations.value='Иван';
+          const onlineApi=api;
+          api=async()=>{throw new TypeError('Failed to fetch')};
+          advance();
+          await new Promise(resolve=>setTimeout(resolve,0));
+          api=onlineApi;
+          if(!dialog.open || !form.querySelector('[role=alert]').textContent)throw Error('Missing offline error');
+          dialog.close();
+          window.dispatchEvent(new Event('online'));
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(state.expert_draft?.experience!=='Бег' || state.expert_application)
+            throw Error('Expected only a draft after reconnecting');
+          localStorage.removeItem(expertDraftContext().key);
+          dialog=openTask(3);
+          form=dialog.querySelector('.prep-expert');
+          if(form.querySelector('progress').value!==4 || form.elements.recommendations.value!=='Иван' ||
+             !form.querySelector('[name=formats]:checked'))throw Error('Lost offline expert application');
+          advance();
         }else dialog.querySelector('.prep-confirm').click();
         await new Promise(resolve=>setTimeout(resolve,0));
         if(dialog.open)throw Error('Task dialog still open '+n+' '+dialog.querySelector('[role=alert]')?.textContent);
+        if(order[n]===3){
+          const thanks=document.querySelector('dialog[open]');
+          if(!thanks?.textContent.includes('Спасибо, что готов'))throw Error('Missing expert confirmation');
+          thanks.close();
+          state.expert_application.updated_at='2026-12-16T10:00:00Z';
+          const submitted=openTask(3);
+          if(submitted.querySelector('progress').value!==1 || submitted.querySelector('[name=recommendations]').value!=='Иван')
+            throw Error('Expected submitted application without draft');
+          submitted.querySelector('.prep-expert .btn-primary').click();
+          const edit=submitted.querySelector('[name=experience]');
+          edit.value='Бег и плавание';
+          edit.dispatchEvent(new Event('input',{bubbles:true}));
+          submitted.close();
+          const resumed=openTask(3);
+          if(resumed.querySelector('[name=experience]').value!==edit.value || state.expert_application.experience!=='Бег')
+            throw Error('Expected separate draft for edited expert application');
+          resumed.close();
+          const loginState=state;
+          state=null;
+          openDashboard(loginState);
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(state.expert_draft?.experience!==edit.value)throw Error('Missing expert sync at login');
+          state.expert_draft=null;
+          state.expert_application.updated_at='2026-12-16T11:00:00Z';
+          const latest=openTask(3);
+          if(latest.querySelector('[name=experience]').value!=='Бег')throw Error('Stale expert draft');
+          latest.close();
+        }
         if(n<3){
           const review=openTask(order[n]);
           if(review.querySelector('.prep-confirm'))throw Error('Duplicate confirmation');
@@ -315,6 +413,9 @@ async function fixture(screen, pattern) {
     return;
   }
   if(screen==='home'){
+    habitWeek=null;
+    state.habit_edit_start='2026-12-09';
+    if(!variant)state.checks=[{date:'2026-12-08',habit:1,done:true,season:'nutrition'}];
     if(variant==='disabled') state.habits=[];
     else state.habits.forEach((habit,i)=>habit.scored=i===0);
     if(variant==='closed'){
@@ -340,6 +441,8 @@ async function fixture(screen, pattern) {
   }
   if(tab==='admin'){
     me.role='admin';
+    state.expert_applications={'1':{topics:['movement'],formats:['mic','activity'],experience:fill(2000),
+      recommendations:'<Иван>',updated_at:'2026-12-01T10:00:00Z'}};
     const finished=variant==='report';
     state.marathon={scheduled:finished,phase:finished?'finished':'manual',timezone:'Europe/Moscow',
       items:Object.fromEntries(qKeys.map((key,i)=>[key,{title:qStages[i],
@@ -362,6 +465,15 @@ async function fixture(screen, pattern) {
       throw Error('Opt-out should affect only the progress board');
   }
   if(screen==='home'){
+    if(!variant){
+      $('.home-week-nav [data-direction="previous"]').click();
+      if(!$('.home-cell[data-day="2026-12-08"]:disabled[aria-pressed=true]') ||
+         !$('.home-cell[data-day="2026-12-09"]:enabled') || $('.home-count').textContent!=='1/7')
+        throw Error('Incorrect edit window or historical count');
+      $('.home-week-nav [data-direction="next"]').click();
+      if(!$('.home-cell[data-day="2026-12-16"]:enabled') || !$('.home-cell[data-day="2026-12-17"]:disabled'))
+        throw Error('Incorrect current day or future date');
+    }
     if(variant==='closed' && ($('.home-cell:enabled') || !$('.home-cell[aria-pressed=true]')))
       throw Error('Expected read-only marks in the final week');
     if(variant==='disabled'){
@@ -374,7 +486,11 @@ async function fixture(screen, pattern) {
   }
   if(screen==='admin'){
     const cards=[...document.querySelectorAll('.main > .adm-card')];
-    if(cards.length!==11 || cards.some((card,i)=>!card.offsetHeight ||
+    const response=$('.expert-response');
+    response.open=true;
+    if(!['Движение','открытого микрофона','совместную активность','<Иван>',fill(2000)].every(s=>response.textContent.includes(s)))
+      throw Error('Missing expert application fields');
+    if(cards.length!==12 || cards.some((card,i)=>!card.offsetHeight ||
        (i && card.getBoundingClientRect().top<cards[i-1].getBoundingClientRect().bottom)) ||
        $('.main .page-controls, .admin-sections') || !$('.admin-participants tr[data-questionnaire-status]')){
       throw new Error('Expected all admin sections in one vertical list');
@@ -388,6 +504,14 @@ async function fixture(screen, pattern) {
       const originalDownload=HTMLAnchorElement.prototype.click;
       let blob;
       try {
+        HTMLAnchorElement.prototype.click=function(){
+          if(this.download!=='bgp_experts_2026-12-16.xlsx')throw Error('Incorrect export filename');
+          blob=fetch(this.href).then(r=>r.arrayBuffer());
+        };
+        await $('#export-experts').onclick();
+        const bytes=new Uint8Array(await blob);
+        if(bytes[0]!==80 || bytes[1]!==75 || bytes.length<1000 || $('#export-experts').disabled)
+          throw Error('Missing expert XLSX download');
         HTMLAnchorElement.prototype.click=function(){blob=fetch(this.href).then(r=>r.text());};
         $('#season-report button').click();
         const csv=await blob;

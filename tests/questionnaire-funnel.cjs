@@ -87,15 +87,49 @@ async function test() {
     saved.questionnaires.member.answers.garage_scenes = true;
     fs.writeFileSync(store, JSON.stringify(saved));
     const generation = (await api('member','state')).questionnaire.draft_generation;
-    const application = {owner:'member', generation, topics:['movement'], experience:'Бег', willingness:'yes'};
+    const application = {owner:'member', generation, topics:['movement'], experience:'Бег', formats:['mic','activity']};
+    const partial = {...application, step:1, formats:[], experience:'Бег ', changed_at:10};
+    const saveExpert = data => api('member','questionnaire_expert_draft',data);
+    await saveExpert(partial);
+    await saveExpert(partial);
+    const firstSession = cookies.member;
+    delete cookies.member;
+    const secondDevice = await api('member','login',{login:'member',password:'test'});
+    assert.notEqual(cookies.member,firstSession);
+    assert.equal(secondDevice.expert_application,null);
+    assert.equal(secondDevice.expert_draft.step,1);
+    assert.equal(secondDevice.expert_draft.experience,'Бег ');
+    assert.deepEqual(secondDevice.expert_draft.formats,[]);
+    assert.equal((await api('admin','state')).expert_draft,null);
+    await saveExpert({...partial,changed_at:11,experience:'Бег и плавание'});
+    cookies.member = firstSession;
+    for (const invalid of [{step:4},{formats:['bad']},{experience:'я'.repeat(2001)}]) {
+      await api('member','questionnaire_expert_draft',{...partial,changed_at:12,...invalid},422);
+    }
+    for (const invalid of [{},{changed_at:11},{owner:'admin'},{generation:'old'}]) {
+      await api('member','questionnaire_expert_draft',{...partial,...invalid},409);
+    }
+    assert.equal((await api('member','state')).expert_draft.experience,'Бег и плавание');
     await api('member','questionnaire_expert',{...application,topics:[]},422);
     await api('member','questionnaire_expert',{...application,generation:'old'},409);
-    await api('member','questionnaire_expert',application);
+    for (const invalid of [{experience:'  '},{formats:[]},{formats:['invalid']},{topics:['movement','movement']}]) {
+      await api('member','questionnaire_expert',{...application,...invalid},422);
+    }
+    const member = await api('member','questionnaire_expert',application);
+    assert.equal(member.expert_draft,null);
+    await api('member','questionnaire_expert_draft',{...partial,changed_at:12},409);
+    await saveExpert({...partial,submittedAt:member.expert_application.updated_at});
+    assert.equal(member.expert_applications,undefined);
+    assert.equal(member.expert_application.recommendations,'');
+    assert.deepEqual(member.expert_application.formats,application.formats);
+    await api('member','questionnaire_expert',{...application,recommendations:'Иван'});
+    const admin = await api('admin','state');
+    assert.deepEqual(Object.keys(admin.expert_applications),['member']);
+    assert.equal(admin.expert_applications.member.recommendations,'Иван');
+    assert.deepEqual(JSON.parse(fs.readFileSync(store)).questionnaires.member,saved.questionnaires.member);
     const result = (await api('admin','questionnaire_answers',{id:'member'})).answers;
     assert.deepEqual(result.goals,answers.goals);
-    assert.equal(result.expert_willingness,'yes');
-    assert.deepEqual(result.achievement_categories,application.topics);
-    assert.equal(result.achievement_description,application.experience);
+    assert.equal(result.expert_willingness,'no');
     await testDistribution(api, store);
     await testTracker(api, store);
     await testSeasons(api, store);
@@ -103,6 +137,17 @@ async function test() {
     expired.questionnaires.member.submitted_at = '2020-01-01T00:00:00Z';
     fs.writeFileSync(store, JSON.stringify(expired));
     await api('member','questionnaire_expert',application,403);
+    expired.users.find(u=>u.id==='member').team='';
+    fs.writeFileSync(store, JSON.stringify(expired));
+    const expiredStatus = (await api('member','state')).questionnaire;
+    assert.equal(expiredStatus.can_edit,true);
+    assert.equal(expiredStatus.edit_deadline,null);
+    await api('member','questionnaire_expert',{...application,generation:expiredStatus.draft_generation});
+    expired.questionnaire_config.closes_at = '2020-01-02';
+    fs.writeFileSync(store, JSON.stringify(expired));
+    const edit = {...draft,answers,generation:expiredStatus.draft_generation};
+    await api('member','questionnaire_draft',edit);
+    await api('member','questionnaire_save',edit);
     await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
     assert.deepEqual((await api('member','state')).questionnaire.preparation,[]);
     assert.equal((await visit()).last,null);
@@ -286,14 +331,22 @@ async function testScores(api, update, today, habit) {
   ]);
   assert.deepEqual((await api('admin','state')).teams,state.teams);
   // A tracked zero counts. Round only once, after averaging 7/21 and 0/21.
-  update(data => {data.checks = marks(7,'member');});
+  update(data => {data.checks = [...marks(6,'member'),check(-7)];});
   assert.equal((await read()).teams[0].progress,17);
-  state = await api('member','bot_check',check(-20,false));
+  assert.equal(state.habit_edit_start,date(-7));
+  for (const action of ['check','bot_check']) {
+    await api('member',action,check(-20,false),422);
+    await api('member',action,check(-8),422);
+    await api('member',action,check(1),422);
+    await api('member',action,check(-7));
+    state = await api('member',action,check(-7,false));
+  }
   assert.equal(state.successful_days,6);
   assert.equal(state.me.progress,29);
   assert.equal(state.teams[0].progress,14);
   assert.equal(state.me.achievements[1].unlocked,false);
-  assert.equal(state.team_calendar[0].marks.member[date(-20)],'missed');
+  assert.equal(state.team_calendar[0].marks.member[date(-7)],'missed');
+  assert.equal(state.team_calendar[0].marks.member[date(-20)],'done');
   await api('member','bot_check',check(-21),422);
   await api('member','bot_check',check(1),422);
   update(data => {data.checks = [...marks(21,'member'),check(0,false)];});

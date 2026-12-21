@@ -15,7 +15,7 @@ let bgpTeamCount = 2;
 let ratingView = 'teams';
 let showParticipantQuestionnaireStatus = true;
 let participantQuestionnaireFilter = '';
-let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data){let r=await fetch(basePath+'api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
+let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data,options={}){let r=await fetch(basePath+'api/'+path,{...options,method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Ошибка'),{status:r.status});if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
@@ -1197,6 +1197,7 @@ function render({skipTeamReveal = false} = {}) {
 function openDashboard(data) {
   habitWeek = null;
   state = data;
+  syncExpertDraft();
   ratingView = 'teams';
   tab = 'home';
 }
@@ -1824,7 +1825,8 @@ function editDeadline() {
 
 function questionnaireConfirmation() {
   if (!state.questionnaire.can_edit) return card('Анкета', '<p>Анкета заполнена! Срок редактирования истек.</p>');
-  return card('Анкета', `<p>Анкета заполнена! Вы можете изменить свои ответы до ${editDeadline()}.</p>
+  const until = state.questionnaire.edit_deadline ? ` до ${editDeadline()}` : '';
+  return card('Анкета', `<p>Анкета заполнена! Вы можете изменить свои ответы${until}.</p>
     <a href="${questionnaireEditPath}">Изменить ответы</a>`);
 }
 
@@ -1835,7 +1837,7 @@ if(tab==='team-chat'&&u.team)return teamChatPage();
 if(tab==='achievements')return `<div class="hero"><h1>Мои достижения</h1></div>${seasonHistory()}${card('Ачивки',`<div class="ach">${u.achievements.map(a=>`<div class="achievement ${a.unlocked?'':'off'}"><div class="emoji">${a.emoji}</div>${a.days} дней<br><span class="small muted">${a.unlocked?'Получено':'Не получено'}</span></div>`).join('')}</div>`)}`;
 if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного приза</h1></div>${card('Мои шансы',`<div class="stat-value">${u.chances} из 7</div><div class="days">${Array.from({length:7},(_,i)=>`<span class="day ${i<u.chances?'done':''}" style="display:grid;place-items:center">${i+1}</span>`).join('')}</div><p class="muted">${state.draw.finalized?'Шансы финализированы':'Шансы предварительные. Правила дополнительных начислений утверждаются организатором.'}</p>`)}${card('Рейтинг шансов',state.users.filter(x=>x.role!=='admin').sort((a,b)=>b.chances-a.chances).map((x,i)=>`<div class="item flex ${x.id===u.id?'my-rank':''}"><span>${i+1}. ${x.id===u.id?'Вы':'Участник'}</span><b>${x.chances}</b></div>`).join(''))}`;
 if(tab==='experts')return expertsPage();
-if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${seasonAdmin()}${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${questionnaireFunnel()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
+if(tab==='admin'&&u.role==='admin')return `<div class="hero"><h1>Админ-панель</h1><p class="muted">Управление участниками и результатами</p></div>${seasonAdmin()}${pulseMode?'':card('Создать пользователя',`<form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" name="password" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form>`)}${questionnaireAdmin()}${expertApplicationsAdmin()}${questionnaireFunnel()}${adminParticipants()}${card('Розыгрыш',`<p>${state.draw.finalized?'Финализирован':'Не финализирован'}</p><button class="btn-primary" ${state.draw.finalized?'disabled':''} onclick="if(confirm('Зафиксировать шансы?'))act('draw',{})">Финализировать шансы</button>${state.draw.finalized?` <button class="btn-secondary btn-danger" onclick="if(confirm('Отменить финализацию шансов? Расчет снова станет доступен для изменений.'))act('draw_cancel',{})">Отменить финализацию шансов</button>`:''}`)}${card('Эксперты · управление',adminExperts())}${card('Уведомления',`<form class="form" data-api="notice"><input class="field-input" name="text" placeholder="Текст уведомления" required><button class="btn-primary">Опубликовать</button></form>${state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)} <span class="muted small">${x.date}</span>${x.photo?` <a target="_blank" rel="noopener" href="${basePath}api/metric_photo?id=${encodeURIComponent(x.photo)}">Посмотреть фото</a>`:''}</div>`).join('')}`)}`;return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
 
 function expertQuestion(id) {
   const expert = state.experts.find(item => item.id === id);
@@ -1872,7 +1874,7 @@ function pageExperts() {
 
 function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats);pageExperts()}
 
-function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await api('logout',{});questionnaire=null;state=null;tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
+function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await syncExpertDraft();await api('logout',{});questionnaire=null;state=null;tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
 if('serviceWorker' in navigator) navigator.serviceWorker.register(basePath+'sw.js').catch(()=>{});
 
 
@@ -2118,8 +2120,8 @@ function qFlow() {
   return flow;
 }
 
-function qChoices(items, value, multiple = false) {
-  return `<div class="goal-list">${items.map(([id, label]) => `<label class="goal-option"><input type="${multiple ? 'checkbox' : 'radio'}" name="answer" value="${esc(id)}" ${(multiple ? value?.includes(id) : value === id) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
+function qChoices(items, value, multiple = false, name = 'answer') {
+  return `<div class="goal-list">${items.map(([id, label]) => `<label class="goal-option"><input type="${multiple ? 'checkbox' : 'radio'}" name="${name}" value="${esc(id)}" ${(multiple ? value?.includes(id) : value === id) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</div>`;
 }
 
 function qSummary(answers) {
@@ -2840,8 +2842,11 @@ function downloadCsv(rows, filename) {
       const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(cell) ? "'" + cell : cell;
       return '"' + safe.replace(/"/g,'""') + '"';
     }).join(';')).join('\r\n');
+    downloadBlob(new Blob([csv],{type:'text/csv;charset=utf-8'}), filename);
+}
+function downloadBlob(blob, filename) {
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.href = URL.createObjectURL(blob);
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href),1000);
@@ -2885,8 +2890,8 @@ const preparationTasks = {
 const preparationKeys = ['goal', 'rules', 'prize', 'expert'];
 
 function preparationDone(key) {
-  const {answers, preparation} = state.questionnaire;
-  return key === 'expert' ? Boolean(answers?.expert_willingness) : Boolean(preparation?.[key]);
+  const {preparation} = state.questionnaire;
+  return key === 'expert' ? Boolean(state.expert_application) : Boolean(preparation?.[key]);
 }
 
 function preparationStart() {
@@ -2908,13 +2913,13 @@ function preparationPage() {
   const {answers = {}, can_edit: editable} = state.questionnaire;
   const count = preparationKeys.filter(preparationDone).length;
   const ready = count === preparationKeys.length;
-  const nextTask = preparationKeys.find(key => !preparationDone(key) && (key !== 'expert' || editable));
+  const nextTask = preparationKeys.find(key => !preparationDone(key));
   const teamsApproved = state.distribution?.status === 'approved';
   const waitingMessage = state.distribution?.status === 'draft'
     ? '<strong>Формируем твою команду</strong> Организаторы проверяют составы команд.'
     : ready ? '<strong>Все задания выполнены.</strong> Осталось дождаться распределения.'
     : 'Пока мы формируем твою команду, <strong>подготовься к старту полумарафона.</strong>';
-  const applied = answers.expert_willingness === 'yes';
+  const applied = preparationDone('expert');
   const route = qReportRows(answers).map(({season, goal, primary, additional, tracker}, index) => {
     const key = qKeys[index];
     const main = tracker === 'Нет' ? '' : primary || answers.daily_actions?.[key];
@@ -2970,7 +2975,7 @@ function preparationPage() {
           ${tile('goal', editable ? 'Проверь цели и привычки на каждый сезон.' : 'Твои цели на три сезона.',
             preparationDone('goal') ? 'Посмотреть цели' : 'Проверить цели')}
           ${tile('expert', applied ? 'Твоя заявка на участие в роли эксперта сохранена.' : 'Поделись опытом в питании, движении или восстановлении.',
-            editable ? (applied ? 'Изменить заявку' : 'Заполнить анкету') : 'Подробнее')}
+            applied ? 'Изменить заявку' : 'Подробнее')}
         </div>
       </section>
       <section aria-labelledby="prep-info">
@@ -2987,7 +2992,8 @@ function preparationPage() {
     <div class="prep-route-heading">
       <h2 id="prep-route-title">Мой маршрут полумарафона</h2>
       <div class="prep-survey">
-        ${editable ? `<a href="${questionnaireEditPath}" aria-describedby="prep-deadline">Изменить маршрут</a>
+        ${editable && !state.questionnaire.edit_deadline ? `<a href="${questionnaireEditPath}">Изменить маршрут</a>` :
+          editable ? `<a href="${questionnaireEditPath}" aria-describedby="prep-deadline">Изменить маршрут</a>
           <span id="prep-deadline">До ${editDeadline()}</span>` : 'Срок редактирования анкеты истёк.'}
       </div>
     </div>
@@ -3022,53 +3028,368 @@ function showPreparationGoals() {
 }
 
 function showPreparationRules() {
-  preparationDialog('rules', 'Правила игры', `<p>В программе три сезона по 21 дню. Сначала работаем над питанием, затем над движением и восстановлением.</p>
-    <p><b>Каждый день</b> отмечай на главной, какие привычки удалось выполнить. Вчерашние отметки тоже можно изменить.</p>
-    <p><b>После распределения</b> загляни в раздел «Команда», чтобы познакомиться с участниками и поддерживать друг друга в чате. В разделе «Рейтинг» можно следить за результатами.</p>`, 'Правила понятны');
+  const missed = [4, 9, 13, 18, 20];
+  const days = Array.from({length: 21}, (_, i) =>
+    `<span class="${missed.includes(i + 1) ? 'missed' : ''}">${i + 1}</span>`).join('');
+  preparationDialog('rules', 'Правила игры', `<div class="game-rules">
+    <p tabindex="-1" autofocus>«Будь в форме» — это <b>63 дня</b> работы над привычками вместе с коллегами. Ты выбираешь цели и темп, а каждый день отмечаешь результат.</p>
+    <details open>
+      <summary><span>01</span>Твой маршрут</summary>
+      <p>Полумарафон состоит из <b>трёх сезонов по 21 дню</b>. В каждом сезоне ты осваиваешь новые привычки и поддерживаешь предыдущие.</p>
+      <ol class="rules-seasons">
+        <li><span>1–21</span><div><b>Питание</b>Выбери, что хочешь изменить в своём рационе.</div></li>
+        <li><span>22–42</span><div><b>Движение</b>Сохраняй привычки в питании.</div></li>
+        <li><span>43–63</span><div><b>Восстановление</b>Продолжай следить за питанием и двигаться.</div></li>
+      </ol>
+      <h3>Выбери темп на сезон</h3>
+      <ul>
+        <li>Лёгкий старт — 1 привычка.</li>
+        <li>Уверенный темп — 2 привычки.</li>
+        <li>Спортивный режим — 3 привычки.</li>
+      </ul>
+      <p>В зачёт идёт <b>одна основная привычка</b>. Дополнительные ты отслеживаешь для себя.</p>
+      <p>Перед стартом сезона выбери ежедневное действие из списка или придумай своё. Например, для цели «больше двигаться» подойдёт прогулка по 30 минут в день.</p>
+      <p>В конце сезона оцени, что получилось, и подстрой привычки и нагрузку под себя.</p>
+    </details>
+    <details>
+      <summary><span>02</span>Твой день</summary>
+      <p>Каждый день отмечай результат в личном кабинете. Выбирай «Выполнено», если сделал то, что запланировал, или «Не получилось», если пропустил. Обе отметки входят в статистику.</p>
+      <p>В <b>18:00</b> приложение напомнит о привычках без отметки. Если забудешь внести результат, у тебя есть <b>7 календарных дней</b>, чтобы сделать это задним числом.</p>
+      <h3>Сколько дней можно пропустить?</h3>
+      <p>Чтобы получить шанс в розыгрыше, выполняй основную привычку не менее чем в <b>75% дней</b> за соответствующий период.</p>
+      <figure class="rules-example">
+        <figcaption>Пример за сезон · <b>16 из 21</b> (76,2%)</figcaption>
+        <div aria-hidden="true">${days}</div>
+        <p>16 успешных дней и 5 пропусков. Порог достигнут!</p>
+      </figure>
+      <p>Пропустил день? Продолжай на следующий. В личном кабинете ты увидишь календарь, число успешных дней, процент выполнения и свои достижения.</p>
+    </details>
+    <details>
+      <summary><span>03</span>Твоя команда</summary>
+      <p>Организаторы распределяют участников по <b>10 командам</b> с учётом целей и интересов.</p>
+      <p>В разделе «Команда» познакомься с коллегами и их целями, следи за общим прогрессом, делись опытом и поддерживай других.</p>
+      <p>В разделе «Рейтинг» доступны личные и командные результаты. Место команды не влияет на твои шансы выиграть главный приз.</p>
+    </details>
+    <details>
+      <summary><span>04</span>Твои возможности</summary>
+      <p><b>Трекеры.</b> По желанию записывай вес и количество шагов, загружай фотоотчёты и следи за изменениями.</p>
+      <p><b>Эксперты BGP.</b> Познакомься с коллегами, которые разбираются в питании, движении и восстановлении. Хочешь поделиться своим опытом или увлечением? Заполни анкету «Стать экспертом».</p>
+      <p><b>Открытый микрофон.</b> Расскажи коллегам, что ты попробовал за время полумарафона, что открыл для себя и каких результатов достиг.</p>
+    </details>
+    <details>
+      <summary><span>05</span>Твой финиш</summary>
+      <p>За полумарафон можно получить <b>до 7 шансов</b> выиграть главный приз. Каждый шанс — один билет в финальном розыгрыше.</p>
+      <h3>Как получить билеты</h3>
+      <ul>
+        <li>Выполняй основные привычки не менее чем в 75% дней каждого зачётного периода.</li>
+        <li>Участвуй в проекте как эксперт.</li>
+        <li>Представь свои достижения коллегам.</li>
+      </ul>
+      <p>Чем больше билетов, тем выше вероятность выигрыша. Главный приз получит один участник.</p>
+      <p>На финише сравни результаты со своими целями и реши, какие привычки хочешь сохранить.</p>
+    </details>
+  </div>`, 'Правила понятны');
 }
 
 function showPreparationPrize() {
-  preparationDialog('prize', 'Главный приз', `<p>В розыгрыше авиабилетов у каждого участника может быть до 7 шансов.</p>
-    <p><b>Твои шансы — ${state.me.chances} из 7</b></p>
-    <p>${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' :
-      'Пока это предварительное число. Правила дополнительных начислений утверждают организаторы.'}</p>`, 'Условия понятны');
+  preparationDialog('prize', 'Главный приз', `<div class="prize-rules">
+    <p tabindex="-1" autofocus>Выиграть авиабилеты может каждый участник «Будь в форме». Уровень подготовки, физические возможности и выбор привычек не ограничивают твои шансы.</p>
+    <div class="prize-score">
+      <strong>Твои шансы — ${state.me.chances} из 7</strong>
+      <p class="small">${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' :
+        'Пока это предварительное число.'}</p>
+    </div>
+    <h3>Как заработать шансы</h3>
+    <ul>
+      <li><b>Личный прогресс.</b> Выполняй выбранные привычки в течение трёх сезонов.</li>
+      <li><b>Экспертный вклад.</b> Участвуй в проекте как эксперт и делись знаниями и опытом с коллегами.</li>
+      <li><b>Личные достижения.</b> Представь свои результаты в конце полумарафона.</li>
+    </ul>
+    <h3>Как проходит розыгрыш</h3>
+    <p>За каждый шанс ты получаешь один билет в финальном розыгрыше. Всего можно собрать до семи билетов. У каждого билета одинаковая вероятность выиграть.</p>
+    <details>
+      <summary>Пример розыгрыша</summary>
+      ${[1, 3, 5, 7].map((count, i) => `<div class="prize-example">
+        <span>Участник ${'АБВГ'[i]}</span><meter aria-label="Шансы участника ${'АБВГ'[i]}" value="${count}" max="7"></meter>
+        <b>${count} из 7</b></div>`).join('')}
+      <p>Участник А может выиграть даже с одним билетом. У участника Г семь билетов, поэтому его вероятность победы в семь раз выше.</p>
+    </details>
+    <details>
+      <summary>Почему учитываются разные достижения</summary>
+      <p>Так у людей с разной подготовкой равные условия. Важны регулярность и последовательность, а спортивные рекорды необязательны. Ты сам выбираешь, насколько активно участвовать. Делиться опытом и поддерживать коллег тоже ценно. Зарабатывать шансы можно на протяжении всего полумарафона.</p>
+    </details>
+    ${state.draw.finalized ? '' : `<p class="small">Организаторам ещё предстоит уточнить, как распределяются семь шансов, за что и когда их начисляют, сколько дней можно пропустить, как подтвердить экспертный вклад и личные достижения и в каком порядке пройдёт розыгрыш.</p>`}
+  </div>`, 'Условия понятны');
+}
+
+const expertTopics = qKeys.map((key, i) => [key, qStages[i]]);
+const expertFormats = [
+  ['questions', 'Отвечать на вопросы коллег'],
+  ['materials', 'Делиться полезными материалами'],
+  ['mic', 'Выступить в формате открытого микрофона'],
+  ['workshop', 'Провести мастер-класс'],
+  ['activity', 'Организовать совместную активность'],
+  ['community', 'Создать сообщество по интересам'],
+  ['discuss', 'Пока не определился, готов обсудить'],
+];
+
+function expertApplicationRows() {
+  const people = new Map(state.users.map(person => [String(person.id), person]));
+  const entries = Object.entries(state.expert_applications || {})
+    .sort(([,a], [,b]) => b.updated_at.localeCompare(a.updated_at));
+  const labels = (options, values) => options.filter(([key]) => values.includes(key)).map(([,label]) => label).join(', ');
+  return entries.map(([id, entry]) => {
+    const person = people.get(id);
+    return {...entry, id, name: person?.name || '', login: person?.login || '',
+      topics: labels(expertTopics, entry.topics), formats: labels(expertFormats, entry.formats)};
+  });
+}
+
+async function exportExpertApplications(button) {
+  const rows = expertApplicationRows();
+  if (!rows.length) return;
+  button.disabled = true;
+  try {
+    // Load the local write-excel-file 2.3.10 bundle only on demand.
+    if (!window.writeXlsxFile) await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'assets/write-excel-file/write-excel-file.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+    const headers = ['ID участника', 'Имя', 'Логин', 'Направления', 'Опыт и достижения',
+      'Форматы участия', 'Рекомендации коллег', 'Дата обновления (МСК)'];
+    const header = headers.map(value => ({value, type: String, fontWeight: 'bold', color: '#FFFFFF',
+      backgroundColor: '#20564E', height: 24, alignVertical: 'center'}));
+    const data = rows.map(row => {
+      const cells = [row.id, row.name, row.login, row.topics, row.experience, row.formats, row.recommendations]
+        .map(value => ({type: String, value: String(value ?? ''), wrap: true, alignVertical: 'top'}));
+      const date = new Date(row.updated_at);
+      // Excel stores local clock values without a time zone.
+      const moscow = new Date(date.getTime() + 3 * 3600000);
+      cells.push({type: Date, value: moscow, format: 'dd.mm.yyyy hh:mm', alignVertical: 'top'});
+      return cells;
+    });
+    const blob = await window.writeXlsxFile([header, ...data], {
+      sheet: 'Анкеты экспертов', stickyRowsCount: 1, fontSize: 10,
+      columns: [22, 32, 28, 26, 60, 44, 48, 28].map(width => ({width}))
+    });
+    downloadBlob(blob, 'bgp_experts_' + state.today + '.xlsx');
+  } catch (error) {
+    showModal('Не удалось выгрузить анкеты', '<p>Обнови страницу и попробуй ещё раз.</p>');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function expertApplicationsAdmin() {
+  const rows = expertApplicationRows();
+  if (!rows.length) return card('Анкеты экспертов', '<p class="muted">Заявок пока нет.</p>');
+  return card('Анкеты экспертов', `
+    <button class="btn-secondary" type="button" id="export-experts" onclick="return exportExpertApplications(this)">Скачать в Excel (.xlsx)</button>
+    ` + rows.map(entry => {
+    return `<details class="item expert-response">
+      <summary><strong>${esc(entry.name || entry.id)}</strong> · ${entry.topics} · ${new Date(entry.updated_at).toLocaleDateString('ru-RU')}</summary>
+      <p>Участник · ${esc(entry.login || entry.id)}</p>
+      <b>Опыт и достижения</b><p>${esc(entry.experience)}</p>
+      <b>Форматы участия</b><p>${entry.formats}</p>
+      <b>Рекомендации коллег</b><p>${esc(entry.recommendations || 'Нет рекомендаций')}</p>
+    </details>`;
+  }).join(''));
+}
+
+let expertDraftTimer;
+let unsavedExpertDraft;
+window.addEventListener('online', syncExpertDraft);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) syncExpertDraft();
+});
+
+function expertDraftContext() {
+  const owner = state.me.id;
+  const generation = state.questionnaire.draft_generation;
+  const key = `keepfit:expert:${basePath}:${owner}`;
+  // Editing the main questionnaire changes its revision, but only a reset starts a new round.
+  const round = generation?.split(':')[0];
+  const submittedAt = state.expert_application?.updated_at;
+  let draft;
+  try {
+    const item = JSON.parse(localStorage.getItem(key));
+    if (item && item.round === round && item.submittedAt === submittedAt &&
+        Array.isArray(item.topics) && Array.isArray(item.formats) &&
+        typeof item.experience === 'string' && typeof item.recommendations === 'string' &&
+        Number.isInteger(item.step) && item.step >= 0 && item.step < 4) {
+      // Older local drafts predate server sync. Prefer a server copy when available.
+      if (!item.changed_at && !state.expert_draft) {
+        item.changed_at = Date.now();
+        localStorage.setItem(key, JSON.stringify(item));
+      }
+      if (item.changed_at > (state.expert_draft?.changed_at ?? 0)) draft = item;
+    } else if (item) localStorage.removeItem(key);
+  } catch {}
+  if (unsavedExpertDraft?.key === key && unsavedExpertDraft.round === round &&
+      unsavedExpertDraft.submittedAt === submittedAt &&
+      unsavedExpertDraft.changed_at > (draft?.changed_at ?? state.expert_draft?.changed_at ?? 0)) {
+    draft = unsavedExpertDraft;
+  }
+  return {owner, generation, round, submittedAt, key, draft: draft || state.expert_draft};
+}
+
+async function syncExpertDraft() {
+  clearTimeout(expertDraftTimer);
+  if (!state?.me || !bgpSectionsLocked() || !navigator.onLine) return;
+  const {owner, generation, submittedAt, draft} = expertDraftContext();
+  if (!draft || draft === state.expert_draft) return;
+  const current = () => state?.me?.id === owner && state.questionnaire.draft_generation === generation &&
+    state.expert_application?.updated_at === submittedAt && draft.changed_at > (state.expert_draft?.changed_at ?? 0);
+  const status = document.querySelector('.expert-survey[open] [role=status]');
+  try {
+    const result = await api('questionnaire_expert_draft', {...draft, owner, generation}, {
+      keepalive: true, signal: AbortSignal.timeout?.(8000)
+    });
+    if (!current()) return;
+    state.expert_draft = result.expert_draft;
+    if (unsavedExpertDraft === draft) unsavedExpertDraft = null;
+    if (status?.dataset.version === String(draft.changed_at)) {
+      status.textContent = 'Черновик сохранён на сервере. Можно продолжить на другом устройстве.';
+    }
+  } catch (error) {
+    if (!current() || expertDraftContext().draft?.changed_at !== draft.changed_at) return;
+    const retry = !error.status || error.status >= 500;
+    if (retry) expertDraftTimer = setTimeout(syncExpertDraft, 15000);
+    if (status?.dataset.version === String(draft.changed_at)) {
+      status.textContent = retry ? 'Пока нет связи с сервером. Повторим сохранение автоматически.' : error.message;
+    }
+  }
 }
 
 function showPreparationExpert() {
-  const {answers, can_edit, draft_generation} = state.questionnaire;
-  const intro = '<p>Эксперты отвечают на вопросы коллег. Организаторы выбирают экспертов по анкетам.</p>';
-  if (!can_edit) return showModal('Стать экспертом', intro + '<p>Срок редактирования анкеты истёк.</p>');
-  if (!answers.garage_scenes) {
-    location.href = questionnaireEditPath + '&section=experience';
-    return;
-  }
-  const dialog = showModal('Стать экспертом', intro + `
-    <form class="form prep-expert">
-      <fieldset><legend>В чём ты можешь помочь?</legend>
-        ${qKeys.map((key, i) => `<label><input type="checkbox" name="topics" value="${key}" ${answers.achievement_categories?.includes(key) ? 'checked' : ''}> ${qStages[i]}</label>`).join('')}
+  const {owner, generation, key, round, submittedAt, draft} = expertDraftContext();
+  const saved = draft || state.expert_application || {};
+  const dialog = showModal('Анкета эксперта «Будь в форме»', `
+    <form class="prep-expert">
+      <progress max="4" value="1" aria-label="Прогресс анкеты"></progress>
+      <fieldset>
+        <legend>1. В каком направлении ты готов поделиться опытом?</legend>
+        <p class="muted">Можно выбрать несколько направлений.</p>
+        ${qChoices(expertTopics, saved.topics, true, 'topics')}
       </fieldset>
-      <label>Твой опыт и достижения<textarea class="field-input" name="experience" maxlength="1000">${esc(answers.achievement_description)}</textarea></label>
-      <label>Хочешь стать экспертом?<select class="field-input" name="willingness" required>
-        <option value="" disabled ${answers.expert_willingness ? '' : 'selected'}>Выбери ответ</option>
-        ${qExpert.map(([id, label]) => `<option value="${id}" ${answers.expert_willingness === id ? 'selected' : ''}>${label}</option>`).join('')}
-      </select></label>
-      <span role="alert"></span><button class="btn-primary">Сохранить ответ</button>
-    </form>`, 'Отмена');
+      <fieldset hidden>
+        <legend>2. Расскажи о своем увлечении, опыте и достижениях.</legend>
+        <label><span>Чем ты занимаешься, как давно, каких результатов удалось достичь?</span>
+          <textarea class="field-input" name="experience" rows="6" maxlength="2000" aria-required="true">${esc(saved.experience)}</textarea>
+        </label>
+      </fieldset>
+      <fieldset hidden>
+        <legend>3. В каком формате ты готов делиться опытом?</legend>
+        <p class="muted">Можно выбрать несколько форматов.</p>
+        ${qChoices(expertFormats, saved.formats, true, 'formats')}
+      </fieldset>
+      <fieldset hidden>
+        <legend>4. Кого из коллег ты мог бы порекомендовать в качестве эксперта?</legend>
+        <label><span>Возможно, ты знаешь коллег с интересными увлечениями, знаниями или достижениями в области питания, движения или восстановления.</span>
+          <em class="muted">Необязательный вопрос.</em>
+          <textarea class="field-input" name="recommendations" rows="4" maxlength="2000">${esc(saved.recommendations)}</textarea>
+        </label>
+      </fieldset>
+      <p class="muted small" role="status"></p>
+      <p role="alert"></p>
+      <div class="expert-actions"><button type="button" class="btn-secondary">Назад</button>
+        <button class="btn-primary">Далее →</button></div>
+    </form>`, 'Закрыть', 'expert-survey');
   const form = dialog.querySelector('.prep-expert');
+  const intro = document.createElement('p');
+  intro.textContent = 'У тебя есть интересное увлечение, знания или достижения в области здорового образа жизни? Поделись своим опытом с коллегами!';
+  form.before(intro);
+  const cancel = dialog.querySelector('form[method="dialog"] button');
+  cancel.className = 'btn-secondary';
+  const steps = form.querySelectorAll('fieldset');
+  const back = form.querySelector('.btn-secondary');
+  const next = form.querySelector('.btn-primary');
+  const error = form.querySelector('[role=alert]');
+  const status = form.querySelector('[role=status]');
+  let version = draft?.changed_at ?? 0;
+  if (draft) {
+    status.dataset.version = String(version);
+    status.textContent = draft === state.expert_draft ? 'Черновик восстановлен с сервера.' : 'Черновик восстановлен на этом устройстве.';
+  }
+  let step = draft?.step ?? 0;
+  function answers() {
+    const data = new FormData(form);
+    return {topics: data.getAll('topics'), experience: data.get('experience'),
+      formats: data.getAll('formats'), recommendations: data.get('recommendations')};
+  }
+  function saveDraft(values = answers()) {
+    version = Math.max(Date.now(), version + 1);
+    const item = {round, submittedAt, step, changed_at: version, ...values};
+    const snapshot = JSON.stringify(item);
+    status.dataset.version = String(version);
+    clearTimeout(expertDraftTimer);
+    expertDraftTimer = setTimeout(syncExpertDraft, 600);
+    try {
+      localStorage.setItem(key, snapshot);
+      unsavedExpertDraft = null;
+      status.textContent = navigator.onLine ? 'Черновик на устройстве. Сохраняем на сервере…'
+        : 'Черновик на устройстве. Сохраним на сервере при подключении.';
+      return snapshot;
+    } catch {
+      unsavedExpertDraft = {...item, key};
+      status.textContent = 'Хранилище браузера недоступно. Не закрывай страницу до сохранения на сервере.';
+    }
+  }
+  form.oninput = () => saveDraft();
+  function showStep(index) {
+    const changed = step !== index;
+    step = index;
+    if (changed) saveDraft();
+    steps.forEach((field, i) => field.hidden = i !== index);
+    intro.hidden = index !== 0;
+    form.querySelector('progress').value = index + 1;
+    error.textContent = '';
+    back.hidden = !index;
+    next.textContent = index === steps.length - 1 ? 'Отправить анкету' : 'Далее →';
+    const legend = steps[index].querySelector('legend');
+    legend.tabIndex = -1;
+    legend.focus();
+    dialog.scrollTop = 0;
+  }
+  showStep(step);
+  back.onclick = () => showStep(step - 1);
+  dialog.oncancel = event => {
+    if (next.disabled) event.preventDefault();
+  };
   form.onsubmit = async event => {
     event.preventDefault();
-    const data = new FormData(form);
-    const submit = form.querySelector('button.btn-primary');
-    submit.disabled = true;
+    const values = answers();
+    const {topics, formats} = values;
+    const experience = values.experience.trim();
+    if (!topics.length) return error.textContent = 'Выбери хотя бы одно направление.';
+    if (step === 1 && !experience) return error.textContent = 'Расскажи о своём опыте.';
+    if (step === 2 && !formats.length) return error.textContent = 'Выбери хотя бы один формат.';
+    if (step < steps.length - 1) return showStep(step + 1);
+    const snapshot = saveDraft(values);
+    clearTimeout(expertDraftTimer);
+    next.disabled = back.disabled = cancel.disabled = true;
+    steps[step].disabled = true;
     try {
-      state = await api('questionnaire_expert', {owner: state.me.id, generation: draft_generation, topics: data.getAll('topics'),
-        experience: data.get('experience'), willingness: data.get('willingness')});
-      dialog.close();
-      render();
-    } catch (error) {
-      form.querySelector('[role=alert]').textContent = error.message;
-      submit.disabled = false;
+      state = await api('questionnaire_expert', {owner, generation, submittedAt, changed_at: version, ...values, experience});
+    } catch (e) {
+      expertDraftTimer = setTimeout(syncExpertDraft, 600);
+      error.textContent = e instanceof TypeError || !navigator.onLine
+        ? 'Анкета не отправлена. Проверь подключение к интернету и попробуй ещё раз.' : e.message;
+      steps[step].disabled = false;
+      next.disabled = back.disabled = cancel.disabled = false;
+      return;
     }
+    unsavedExpertDraft = null;
+    try {
+      if (localStorage.getItem(key) === snapshot) localStorage.removeItem(key);
+    } catch {}
+    dialog.close();
+    render();
+    showModal('Спасибо, что готов поделиться своим опытом!',
+      '<p>Организаторы проекта свяжутся с тобой, чтобы обсудить комфортный для тебя формат участия.</p>');
   };
 }
 
@@ -3141,13 +3462,13 @@ function homeWeekCard(today) {
     let count = 0;
     const cells = dates.map(date => {
       const day = homeDay(date);
-      const editable = available(day);
-      const done = editable && checks.get(String(habit.id))?.get(day) === true;
-      if (editable && done) count++;
+      const editable = available(day) && !closed && day >= state.habit_edit_start;
+      const done = available(day) && checks.get(String(habit.id))?.get(day) === true;
+      if (done) count++;
       return `<button type="button" class="home-cell" data-habit="${esc(habit.id)}" data-day="${day}"
         aria-label="${esc(habit.name + ' · ' + homeDateLabel.format(date))}" aria-pressed="${done}"
-        ${day === today ? 'aria-current="date"' : ''} ${savingHabit || closed || !editable ? 'disabled' : ''}
-        onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')">${done ? '✓' : editable && !closed ? '+' : '·'}</button>`;
+        ${day === today ? 'aria-current="date"' : ''} ${savingHabit || !editable ? 'disabled' : ''}
+        onclick="botMark(this.dataset.habit,this.dataset.day,this.getAttribute('aria-pressed') === 'false')">${done ? '✓' : editable ? '+' : '·'}</button>`;
     }).join('');
     const role = habit.scored === false ? 'Дополнительная' : habit.scored === true || habits.length === 1 ? 'Основная' : 'Зачетная';
     return `<div class="home-habit"><div class="home-row">
@@ -3175,7 +3496,7 @@ function homeWeekCard(today) {
     </div>
     ${rows ? `<div class="home-week-labels">${headings}</div>${rows}` : '<p>Пока нет привычек для этого сезона.</p>'}
     ${closed ? '<p class="home-tracker-help">Сезон завершён. Отметки доступны только для просмотра.</p>' :
-      rows && availableCount ? '<p class="home-tracker-help">Нажмите на ячейку, чтобы отметить выполнение.</p>' : ''}
+      rows && availableCount ? '<p class="home-tracker-help">Можно менять отметки за сегодня и 7 предыдущих календарных дней.</p>' : ''}
   </section>`;
 }
 

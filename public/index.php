@@ -112,6 +112,7 @@ function seasonWindow(array $data, string $season): array {
     return [
         'configured' => $configured !== null,
         'start' => array_key_first($dates),
+        'edit_start' => max($start, $today->modify('-7 days'))->format('Y-m-d'),
         'end' => array_key_last($dates),
         'closed' => $today > $end,
         'day' => max(0, min(21, (int)$start->diff($today)->format('%r%a') + 1)),
@@ -267,11 +268,13 @@ function questionnaireVisit(array $data, string $id): array {
     ];
 }
 
+const QUESTIONNAIRE_EDIT_DEADLINES_ENABLED = false;
+
 function questionnaireStatus(array $d,array $u):array {
     $q=$d['questionnaires'][$u['id']]??null;
     $draft=$d['questionnaire_drafts'][$u['id']]??null;
     $cfg=questionnaireConfig($d);
-    $deadline=$q ? strtotime($q['submitted_at'])+72*3600 : null;
+    $deadline=$q && QUESTIONNAIRE_EDIT_DEADLINES_ENABLED ? strtotime($q['submitted_at'])+72*3600 : null;
     $now=time();
     $registrationDeadline=empty($cfg['closes_at']) ? false : strtotime($cfg['closes_at']);
     $global=$registrationDeadline!==false&&$registrationDeadline<=$now;
@@ -298,7 +301,7 @@ function questionnaireStatus(array $d,array $u):array {
         'draft_changed_at'=>$draft['changed_at']??0,
         'draft_generation'=>($cfg['draft_generation']??'initial').':'.($q['revision']??$q['updated_at']??'new'),
         'locked_seasons'=>$locked,
-        'can_edit'=>!$global&&($deadline===null||$now<$deadline),
+        'can_edit'=>$q ? ($deadline===null || $now<$deadline) : !$global,
         'globally_closed'=>$global,
         'edit_deadline'=>$deadline===null ? null : date(DATE_ATOM,$deadline)
     ];
@@ -408,6 +411,7 @@ function view(array $data): array {
         'season_start_date' => $window['configured'] ? $window['start'] : null,
         'season_day' => $seasonDay,
         'habit_check_start' => $window['start'],
+        'habit_edit_start' => $window['edit_start'],
         'habit_check_end' => $window['end'],
         'checks' => $checks,
         'habits' => $currentHabits,
@@ -419,6 +423,8 @@ function view(array $data): array {
         'season' => $data['season'],
         'draw' => $data['draw'],
         'questionnaire' => questionnaireStatus($data, $user),
+        'expert_application' => $data['expert_applications'][$user['id']] ?? null,
+        'expert_draft' => $data['expert_drafts'][$user['id']] ?? null,
         'team_names' => teamNames(),
         'pit_stop_teams' => $admin ? [] : pitStopTeams(),
         'distribution' => $admin ? distributionView($data) : [
@@ -433,6 +439,7 @@ function view(array $data): array {
     ];
     if ($admin) {
         $response['season_reports'] = array_keys($data['season_results'] ?? []);
+        $response['expert_applications'] = $data['expert_applications'] ?? [];
         $response['questionnaire_config'] = questionnaireConfig($data);
         $response['questionnaire_statuses'] = array_map(fn($person) => [
             'id' => $person['id'],
@@ -622,34 +629,64 @@ elseif ($action === 'preparation_confirm') {
     if (!in_array($task, ['goal', 'rules', 'prize'], true)) reply(['error'=>'Неизвестное задание.'], 422);
     $d['questionnaires'][$me['id']]['preparation'][$task] = true;
 }
-elseif ($action === 'questionnaire_expert') {
+elseif (in_array($action, ['questionnaire_expert', 'questionnaire_expert_draft'], true)) {
+    $isDraft = $action === 'questionnaire_expert_draft';
+    $id = $me['id'];
     $status = questionnaireStatus($d, $me);
-    if ($me['role'] === 'admin' || !$status['completed'] || !$status['can_edit'] ||
-        empty($status['answers']['garage_scenes']) ||
+    if ($me['role'] === 'admin' || !$status['completed'] ||
         (($d['distribution']['status'] ?? '') === 'approved' && !empty($me['team']))) {
         reply(['error' => 'Приём заявок закрыт.'], 403);
     }
     if (($input['owner'] ?? null) !== $me['id'] || ($input['generation'] ?? null) !== $status['draft_generation']) {
         reply(['error' => 'Анкета изменилась. Обнови страницу.'], 409);
     }
-    $topics = $input['topics'] ?? null;
-    $experience = is_string($input['experience'] ?? null) ? trim($input['experience']) : '';
-    $willingness = $input['willingness'] ?? null;
-    if (!is_array($topics) || count($topics) > 3 ||
-        array_filter($topics, fn($key) => !in_array($key, ['nutrition','movement','recovery'], true)) ||
-        count(array_unique($topics)) !== count($topics) || !in_array($willingness, ['yes','no','depends'], true)) {
-        reply(['error' => 'Проверь ответы.'], 422);
+    $submittedAt = $d['expert_applications'][$id]['updated_at'] ?? null;
+    if (($isDraft || array_key_exists('submittedAt', $input)) && ($input['submittedAt'] ?? null) !== $submittedAt) {
+        reply(['error'=>'Заявка уже изменена. Обнови страницу.'], 409);
     }
-    if ($willingness === 'yes' && !$topics) reply(['error' => 'Выбери хотя бы одно направление.'], 422);
-    if (($topics && $experience === '') || mb_strlen($experience) > 1000) {
-        reply(['error' => 'Опиши свой опыт в пределах 1000 символов.'], 422);
+    $previous = $d['expert_drafts'][$id] ?? null;
+    if ($isDraft || isset($input['changed_at'])) {
+        $changed = $input['changed_at'] ?? null;
+        if (!is_int($changed) || $changed < 1 || $changed > 9007199254740991) {
+            reply(['error'=>'Некорректная версия черновика.'], 422);
+        }
+        if ($changed < ($previous['changed_at'] ?? 0)) {
+            reply(['error'=>'На сервере есть более свежий черновик. Обнови страницу.'], 409);
+        }
     }
-    // Keep the goal draft and distribution revision intact, as with the main garage form.
-    $d['questionnaires'][$me['id']]['answers'] = array_replace($status['answers'], [
-        'achievement_categories' => array_values($topics),
-        'achievement_description' => $experience,
-        'expert_willingness' => $willingness,
-    ]);
+    $application = [];
+    foreach ([
+        'topics' => ['nutrition', 'movement', 'recovery'],
+        'formats' => ['questions', 'materials', 'mic', 'workshop', 'activity', 'community', 'discuss'],
+    ] as $field => $allowed) {
+        $values = $input[$field] ?? null;
+        if (!is_array($values) || (!$isDraft && !$values) || count($values) > count($allowed) ||
+            array_filter($values, fn($v) => !in_array($v, $allowed, true)) ||
+            count(array_unique($values)) !== count($values)) {
+            reply(['error' => 'Проверь выбранные направления и форматы.'], 422);
+        }
+        $application[$field] = array_values($values);
+    }
+    foreach (['experience', 'recommendations'] as $field) {
+        $value = $input[$field] ?? '';
+        if (!is_string($value) || mb_strlen($value) > 2000) reply(['error' => 'Ответ должен быть текстом до 2000 символов.'], 422);
+        $application[$field] = $isDraft ? $value : trim($value);
+    }
+    if ($isDraft) {
+        $step = $input['step'] ?? null;
+        if (!is_int($step) || $step < 0 || $step > 3) reply(['error'=>'Некорректный шаг анкеты.'], 422);
+        $draft = $application + ['step'=>$step, 'changed_at'=>$changed];
+        if ($changed === ($previous['changed_at'] ?? null) && $previous !== $draft) {
+            reply(['error'=>'Черновик изменился. Обнови страницу.'], 409);
+        }
+        $d['expert_drafts'][$id] = $draft;
+        save($d);
+        reply(['expert_draft'=>$draft]);
+    }
+    if ($application['experience'] === '') reply(['error' => 'Расскажи о своём опыте.'], 422);
+    $application['updated_at'] = (new DateTimeImmutable())->format('Y-m-d\TH:i:s.uP');
+    $d['expert_applications'][$id] = $application;
+    unset($d['expert_drafts'][$id]);
 }
 elseif ($action === 'distribution_reveal_seen') {
     $assignment = $me['role'] === 'admin' ? null : pitStopAssignment($d, $me);
@@ -793,9 +830,11 @@ elseif ($action === 'check' || $action === 'bot_check') {
     $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     $window = seasonWindow($d, seasonKey($d));
     if (!$parsed || $parsed->format('Y-m-d') !== $date || $window['closed']
-        || ($window['dates'][$date]['future'] ?? true)
-        || ($action === 'check' && $date < date('Y-m-d', strtotime('-1 day')))) {
+        || ($window['dates'][$date]['future'] ?? true)) {
         reply(['error'=>'Эту дату нельзя выбрать для отметки'], 422);
+    }
+    if ($date < $window['edit_start']) {
+        reply(['error'=>'Отметки можно менять только за сегодня и 7 предыдущих календарных дней.'], 422);
     }
     $season = seasonKey($d);
     $habits = habits($d, $me['id'], $season);
@@ -823,7 +862,7 @@ elseif($action==='expert_self'){$id=(string)($input['id']??'');$found=false;fore
 elseif($action==='expert_admin'&&$me['role']==='admin'){$op=$input['operation']??'';$name=trim((string)($input['name']??''));$cat=$input['category']??'';$help=trim((string)($input['help']??''));$uid=(string)($input['user_id']??'');$basis=$input['basis']??'';if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);$record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];if($op==='create'){$record['id']='expert-'.bin2hex(random_bytes(5));$d['experts'][]=$record;}elseif($op==='update'){$found=false;foreach($d['experts'] as &$x)if($x['id']===($input['id']??'')){$x=array_merge($x,$record);$found=true;}unset($x);if(!$found)reply(['error'=>'Эксперт не найден'],404);}else reply(['error'=>'Неизвестная операция'],422);}
 elseif($action==='notice'&&$me['role']==='admin'){$text=trim($input['text']??'');if(!$text)reply(['error'=>'Введите текст'],422);array_unshift($d['notices'],['text'=>mb_substr($text,0,500),'date'=>date('d.m.Y')]);}
 else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);
-if ($action === 'questionnaire_reset') unset($d['questionnaire_visits']);
+if ($action === 'questionnaire_reset') unset($d['questionnaire_visits'], $d['expert_drafts']);
 if (in_array($action, ['questionnaire_draft', 'questionnaire_save'], true) && !$status['completed']) {
     recordQuestionnaireVisit($d, $me['id'], $input, $action === 'questionnaire_save');
 }
