@@ -112,11 +112,42 @@ async function fixture(screen, pattern) {
     return;
   }
   if(screen==='login'){state=null;render();return;}
-  if(screen==='pit'){
-    state.distribution.team_id=1;
+  if(screen==='pit'||(screen==='preparation' && variant==='assigned')){
+    tab='home';
+    state.questionnaire.answers=answers;
+    state.distribution={status:'approved',team_id:1,revision:'test',reveal_seen:false};
     state.pit_stop_teams=state.teams.map((t,i)=>({...t,id:i+1,color:'#88ccaa'}));
-    renderPitStop();
-    if(variant==='result')document.querySelector('[data-skip]').click();
+    if(screen==='pit')state.questionnaire.plan_habits={nutrition:[{id:'fruit',name:'Есть фрукты'}]};
+    api=async(action,data)=>{
+      if(action==='preparation_confirm' && data.task==='goal' && data.plan.nutrition.fruit.action)
+        return {...state,questionnaire:{...state.questionnaire,preparation:{goal:true}}};
+      if(action==='distribution_reveal_seen')return {distribution:{...state.distribution,reveal_seen:true}};
+      throw Error('Unexpected team reveal request');
+    };
+    render();
+    const reveal=document.querySelector('.prep-team .prep-reveal');
+    if(!reveal || document.querySelector('.prep-team a, .prep-status, .pit-scene, .side'))
+      throw Error('Expected team reveal button on preparation page');
+    if(screen==='preparation')return;
+    reveal.click();
+    const warning=document.querySelector('dialog[open]');
+    if(!warning?.textContent.includes('сначала настрой') || document.querySelector('.pit-scene'))
+      throw Error('Expected plan reminder before team reveal');
+    warning.querySelector('[data-open-plan]').click();
+    const plan=document.querySelector('dialog[open].plan-dialog');
+    if(!plan)throw Error('Missing plan editor from team reminder');
+    plan.querySelector('.habit-plan .btn-primary').click();
+    await Promise.resolve();
+    if(plan.open || !state.questionnaire.preparation?.goal)throw Error('Plan was not saved');
+    document.querySelector('.prep-reveal').click();
+    if(!document.querySelector('.pit-scene') || document.querySelector('[data-start]'))
+      throw Error('Expected one-click team reveal');
+    if(variant==='result'){
+      document.querySelector('[data-skip]').click();
+      await Promise.resolve();
+      if(!state.distribution.reveal_seen || document.querySelector('.pit-result').hidden)
+        throw Error('Expected saved team result');
+    }
     return;
   }
   if(screen==='welcome'||screen==='diagnostics'){
@@ -151,15 +182,15 @@ async function fixture(screen, pattern) {
     tab='home';
     if(variant==='ready'){
       state.season_day=0;
-      state.questionnaire.preparation={goal:true,rules:true,prize:true};
-      state.expert_application={topics:['movement']};
+      state.questionnaire.preparation={goal:true,rules:true};
       render();
-      if(!document.querySelector('.home-day-badge')?.textContent.includes('4 из 4'))
+      if(!document.querySelector('.home-day-badge')?.textContent.includes('3 из 3'))
         throw Error('Missing completed preparation');
       return;
     }
     me.team='';
     state.season_start_date=variant==='closed' ? null : variant==='unassigned' ? state.today : '2027-01-06';
+    if(!variant) state.marathon={items:{nutrition:{title:'Питание',status:'planned',start:state.season_start_date}}};
     state.distribution={status:({closed:'draft',unassigned:'approved'})[variant] || 'not_started'};
     if(variant==='closed'){
       state.questionnaire.can_edit=false;
@@ -178,17 +209,18 @@ async function fixture(screen, pattern) {
         throw Error('Expected pending start date');
       if(document.querySelector('a.prep-tile, .prep-survey a') ||
          !document.querySelector('.prep-survey')?.textContent.includes('истёк') ||
-         !['Без трекера',questionnaireGoals.movement[0],'Ходить пешком','Делать разминку','Ложиться в 23:00'].every(s=>route.includes(s)))
+         route.includes(questionnaireGoals.movement[0]) || route.includes('Цель не выбрана') ||
+         !['Без трекера','Ходить пешком','Делать разминку','Ложиться в 23:00'].every(s=>route.includes(s)))
         throw Error('Incorrect read-only route');
-      document.querySelector('#prep-start + .prep-grid .prep-tile').click();
+      document.querySelector('.prep-action').click();
       const goals = document.querySelector('dialog[open]');
       if (!goals?.textContent.includes(questionnaireGoals.movement[0]))
         throw Error('Missing saved goal');
       goals.close();
       state.questionnaire.preparation={goal:true};
       render();
-      if(!document.querySelector('.prep-tile-rules .prep-recommendation'))
-        throw Error('Expected rules next');
+      if(document.querySelector('.prep-action') || !document.querySelector('.prep-next').textContent.includes('До старта больше ничего'))
+        throw Error('Optional rules must not block readiness');
       document.querySelector('.prep-tile-expert').click();
       if(!document.querySelector('dialog[open] .prep-expert'))throw Error('Expert application locked');
       document.querySelector('dialog[open]').close();
@@ -205,54 +237,33 @@ async function fixture(screen, pattern) {
     if(startDate?.querySelector('time')?.dateTime!==state.season_start_date ||
        startDate.querySelector('strong').textContent!==(variant==='unassigned' ? 'Старт сегодня' : 'До старта 21 день'))
       throw Error('Incorrect preparation start date or countdown');
-    const waiting=document.querySelector('.prep-waiting[role="status"]');
-    if(variant==='unassigned' ? waiting : waiting?.textContent.trim() !== 'Пока мы формируем твою команду, подготовься к старту полумарафона.')
+    const [start,route,team,info]=document.querySelectorAll('.prep > section');
+    if(start.querySelector('h1')?.textContent!=='Остался один шаг до готовности!' ||
+       route.querySelector('h2')?.textContent!=='Мой маршрут' ||
+       stops.length!==3 || !team.matches('.prep-team') || !info.matches('.prep-info') ||
+       info.querySelectorAll('.prep-tile').length!==3)
+      throw Error('Incorrect preparation structure');
+    const contact=team.querySelector('a[href^="mailto:ekaterina.solovyeva@bgplaw.com"]');
+    if(variant==='unassigned' ? !contact : contact || !team.textContent.includes('формируются'))
       throw Error('Incorrect team formation status');
-    if(variant==='unassigned' && !document.querySelector('.prep-status').textContent.includes('Свяжись'))
-      throw Error('Missing instructions for unassigned participant');
-    const steps=[...document.querySelectorAll('.prep-steps button')];
-    const taskTiles=()=>['goal','rules','prize','expert'].map(key=>document.querySelector('.prep-tile-'+key));
-    const tiles=taskTiles();
-    if(steps.length!==4 || steps.some((button,i)=>button.offsetWidth<44 || button.getBoundingClientRect().right>innerWidth ||
-       button.getBoundingClientRect().top!==steps[innerWidth<=560 && i>=2 ? 2 : 0].getBoundingClientRect().top ||
-       button.textContent.trim()!==tiles[i].querySelector('strong').textContent ||
-       button.querySelector('svg').outerHTML!==tiles[i].querySelector('svg').outerHTML ||
-       button.getAttribute('onclick')!==tiles[i].getAttribute('onclick') ||
-       !button.getAttribute('aria-label').endsWith(', не выполнено')) ||
-       !steps[0].matches('[aria-current="step"]') || document.querySelector('.prep-steps .is-done') ||
-       !document.querySelector('.prep-summary').textContent.includes('0 из 4'))
-      throw Error('Expected four pending tasks');
-    const banner=document.querySelector('.prep header');
-    const first=steps[0].querySelector('span').getBoundingClientRect();
-    const last=steps[3].querySelector('span').getBoundingClientRect();
-    if((innerWidth>560 && last.left-first.left<banner.clientWidth*.65) ||
-       steps.some(button=>button.querySelector('small').getBoundingClientRect().top <
-         button.querySelector('span').getBoundingClientRect().bottom))
-      throw Error('Expected a wide route with labels below the icons');
-    if(stops.length!==3) throw Error('Expected three seasons');
-    const groups = [...document.querySelectorAll('.prep-groups section')].map(section =>
-      [...section.querySelectorAll('h2, .prep-tile strong')].map(el => el.textContent).join('|'));
-    const [start,route]=document.querySelectorAll('.prep > section');
-    if(start.querySelector('h1')?.textContent!=='Подготовка к старту' ||
-       !start.querySelector('.prep-steps') || !start.querySelector('.prep-groups') ||
-       route.querySelector('h2')?.textContent!=='Мой маршрут полумарафона' ||
-       !route.querySelector('.prep-route') || !route.querySelector('.prep-survey'))
-      throw Error('Expected separate preparation and route sections');
-    if(getComputedStyle(start.querySelector('h1')).fontSize !== getComputedStyle(route.querySelector('h2')).fontSize)
-      throw Error('Expected equal preparation and route heading sizes');
+    if(document.querySelector('.prep-summary b').textContent!=='2 из 3' ||
+       !start.querySelector('.prep-summary progress')?.offsetWidth ||
+       !start.querySelector('.prep-next').textContent.includes('каждый день') ||
+       start.querySelector('.prep-action[onclick="showPreparationGoals()"]')?.textContent!=='Настроить ежедневные действия →')
+      throw Error('Expected completed route and pending plan');
     const edit = route.querySelector('.prep-route-heading a');
-    const deadline = route.querySelector('.prep-survey time');
+    const deadline = route.querySelector('.prep-survey small');
     if(edit?.getAttribute('href') !== questionnaireEditPath || edit.textContent !== 'Изменить маршрут' ||
-       deadline || edit.hasAttribute('aria-describedby') ||
+       !deadline?.textContent.includes('До начала каждого сезона') || edit.getAttribute('aria-describedby')!==deadline.id ||
+       (!variant && deadline.querySelector('time')?.dateTime!==state.season_start_date) ||
+       deadline.getBoundingClientRect().top < edit.getBoundingClientRect().bottom ||
+       parseFloat(getComputedStyle(deadline).fontSize)>=parseFloat(getComputedStyle(edit).fontSize) ||
        [...route.querySelectorAll('.read-text i')].some(icon=>icon.offsetWidth))
       throw Error('Incorrect route editing controls');
-    if(groups.length!==2 || groups[0]!=='Мои анкеты|Моя личная цель|Стать экспертом' ||
-       groups[1]!=='О полумарафоне|Правила игры|Главный приз')
-      throw Error('Incorrect preparation groups');
     stops.forEach((stop,i)=>{
       const key=qKeys[i];
-      if(!stop.textContent.includes(qHabitGoal(answers,key)) ||
-         !qHabitLabels(answers,key).every(h=>stop.textContent.includes(h.label)))
+      if(stop.textContent.includes(qHabitGoal(answers,key)) ||
+         !qHabitLabels(answers,key).every(h=>stop.textContent.includes(h.label.trimEnd().replace(/\.$/, ''))))
         throw Error('Missing personal route for '+key);
     });
     if(!variant){
@@ -268,9 +279,21 @@ async function fixture(screen, pattern) {
         return state;
       };
       const openTask=index=>{
-        document.querySelectorAll('.prep-steps button')[index].click();
+        const action=['Goals','Rules','Prize','Expert'][index];
+        document.querySelector('.prep [onclick="showPreparation'+action+'()"]').click();
         return document.querySelector('dialog[open]');
       };
+      const movement=[{id:'personal-movement-training-2',name:'Развивать гибкость и подвижность'}];
+      state.questionnaire.plan_habits={nutrition:[{id:'plate',name:'Собрать тарелку'}],movement:[...movement,{id:'walk',name:'Гулять',scored:false}]};
+      render();
+      const picks=document.querySelectorAll('.prep-pick');
+      if(picks.length!==3 || [...picks].some(p=>p.textContent!=='Действие не выбрано'))
+        throw Error('Expected a separate pending status for each habit');
+      picks[2].click();
+      if(document.activeElement.closest('fieldset')?.dataset.id!=='walk')
+        throw Error('Season action did not focus the selected plan');
+      document.querySelector('dialog[open]').close();
+      state.questionnaire.plan_habits={movement};
       const goals=openTask(0);
       if(goals.querySelector('a')?.getAttribute('href')!==questionnaireEditPath)
         throw Error('Missing questionnaire edit link');
@@ -278,28 +301,19 @@ async function fixture(screen, pattern) {
       await Promise.resolve();
       const order=pattern==='Ж' ? [0,1,2,3] : [2,0,3,1];
       for(let n=0;n<=4;n++){
-        const next=Math.min(...order.slice(n));
-        const current=[...document.querySelectorAll('.prep-steps button')];
         const done=order.slice(0,n);
-        const mint=getComputedStyle(document.querySelector('.prep-summary b')).color;
-        const colors=new Set(current.map(button=>getComputedStyle(button.querySelector('span')).backgroundColor));
-        if(colors.size!==new Set(current.map((_,i)=>done.includes(i)?'done':i===next?'current':'pending')).size)
-          throw Error('Indistinguishable preparation steps at '+n);
-        current.forEach((button,i)=>{
-          const filled=side=>getComputedStyle(button.parentElement,side).backgroundColor===mint;
-          if((i>0 && filled('::before')!==(done.includes(i) || (i===next && done.includes(i-1)))) ||
-             (i<3 && filled('::after')!==done.includes(i)))
-            throw Error('Incorrect connector at '+n+' tasks, step '+i);
-        });
-        const cards=taskTiles();
-        if(current.some((button,i)=>button.matches('[aria-current="step"]')!==(i===next) ||
-           Boolean(cards[i].querySelector('.prep-recommendation'))!==(i===next)))
-          throw Error('Incorrect recommended task at '+n);
-        if(document.querySelector('.prep-summary b').textContent!==n+' из 4' ||
-           document.querySelectorAll('.prep-steps .is-done').length!==n ||
-           [...document.querySelectorAll('.prep-steps li')].some((li,i)=>
-             !!li.querySelector('.is-done b')!==order.slice(0,n).includes(i)))
-          throw Error('Incorrect preparation progress at '+n);
+        const value=2+Number(done.includes(0));
+        const progress=document.querySelector('.prep-summary progress');
+        const next=!done.includes(0)?'Goals':null;
+        const action=document.querySelector('.prep-action');
+        if(progress.value!==value || progress.max!==3 ||
+           document.querySelector('.prep-summary b').textContent!==value+' из 3' ||
+           (next ? action?.getAttribute('onclick')!=='showPreparation'+next+'()' : action))
+          throw Error('Incorrect preparation progress or next step at '+n);
+        for(const [i,key] of ['rules','prize','expert'].entries()){
+          if(document.querySelector('.prep-tile-'+key).classList.contains('is-done')!==done.includes(i+1))
+            throw Error('Incorrect status for '+key);
+        }
         if(n===4)break;
         let dialog=order[n]===2
           ? (document.querySelector('.prep-tile-prize').click(), document.querySelector('dialog[open]'))
@@ -369,6 +383,25 @@ async function fixture(screen, pattern) {
           if(form.querySelector('progress').value!==4 || form.elements.recommendations.value!=='Иван' ||
              !form.querySelector('[name=formats]:checked'))throw Error('Lost offline expert application');
           advance();
+        }else if(order[n]===0){
+          const form=dialog.querySelector('.habit-plan');
+          const [first,second,custom]=form.querySelectorAll('textarea');
+          const preview=form.querySelector('output');
+          if(!form.checkValidity() || preview.textContent!=='Делать растяжку не менее 10 минут в день')
+            throw Error('Incorrect default action');
+          const change=(field,value)=>{
+            field.value=value;
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+            if(preview.textContent!==value.trim() || !field.closest('.plan-choice').querySelector(':checked'))
+              throw Error('Incorrect action preview or selection');
+          };
+          change(second,'Делать 3 упражнения');
+          change(first,'Растягиваться 5 минут');
+          change(custom,'   ');
+          if(form.checkValidity())throw Error('Accepted blank custom action');
+          change(custom,'Ходить пешком 20 минут');
+          if(!form.checkValidity() || dialog.scrollWidth>dialog.clientWidth)throw Error('Incorrect plan layout');
+          form.querySelector('.btn-primary').click();
         }else dialog.querySelector('.prep-confirm').click();
         await new Promise(resolve=>setTimeout(resolve,0));
         if(dialog.open)throw Error('Task dialog still open '+n+' '+dialog.querySelector('[role=alert]')?.textContent);
@@ -406,8 +439,8 @@ async function fixture(screen, pattern) {
           review.close();
         }
       }
-      if(document.querySelector('.prep-steps [aria-current]') ||
-         !document.querySelector('.prep-waiting').textContent.includes('Все задания выполнены'))
+      if(document.querySelector('.prep-action') ||
+         !document.querySelector('.prep-next').textContent.includes('Всё готово к старту'))
         throw Error('Expected team assignment after preparation');
     }
     return;
@@ -717,7 +750,7 @@ async function run(){
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
   await evaluate('window.fixture='+fixture.toString()+';window.checkLayout='+check.toString()+';true');
-  const screens='login banner intro service welcome diagnostics garage movement recovery habits-nutrition habits-movement habits-recovery nutrition experience description review extras workshop pit home team rename photo calendar team-chat experts expert question rating people avatars draw achievements admin answers'.split(' ');
+  const screens='login banner intro service welcome diagnostics garage movement recovery habits-nutrition habits-movement habits-recovery nutrition experience description review extras workshop pit preparation:assigned home team rename photo calendar team-chat experts expert question rating people avatars draw achievements admin answers'.split(' ');
   for(const key of ['nutrition','movement','recovery']){
     for(let i=0;i<4;i++)screens.push('habits-'+key+':'+i);
   }
@@ -746,6 +779,61 @@ async function run(){
         count++;
         if(errors.length){console.log(width,height,pattern[0],screen,errors);process.exitCode=1;}
       }
+    }
+  }
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='pit'){
+    await evaluate("fixture('pit','Ответ ')");
+    await evaluate(`(async()=>{
+      const deadline=performance.now()+4000;
+      while(!state.distribution.reveal_seen && performance.now()<deadline)
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(!state.distribution.reveal_seen)throw Error('Animation did not finish automatically');
+      await document.querySelector('[data-team]').onclick();
+      if(!document.querySelector('.team-shell'))throw Error('Expected team page');
+      go('home');
+      if(!document.querySelector('.side') || document.querySelector('.prep-reveal, .pit-scene'))
+        throw Error('Repeated reveal after viewing');
+      return true;
+    })()`);
+    count++;
+  }
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='preparation'){
+    await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    for(const width of [320,390,768]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height:844,mobile:false,deviceScaleFactor:1});
+      await evaluate("fixture('preparation:assigned','Ответ ')");
+      await evaluate(`(()=>{
+        const button=document.querySelector('.prep-reveal');
+        if(button.getBoundingClientRect().right>innerWidth || !button.offsetWidth)
+          throw Error('Missing or overflowing team button at '+innerWidth);
+        const action=document.querySelector('.prep-action')?.getBoundingClientRect();
+        if(!action || action.bottom>innerHeight || action.right>innerWidth ||
+           document.documentElement.scrollWidth>innerWidth)
+          throw Error('Preparation action or route outside mobile viewport at '+innerWidth);
+        const stops=[...document.querySelectorAll('.prep-season i')].map(el=>el.getBoundingClientRect());
+        if(stops.some((stop,i)=>i && stop.top<=stops[i-1].top))
+          throw Error('Mobile route should be vertical at '+innerWidth);
+        return true;
+      })()`);
+      count++;
+      await evaluate("fixture('preparation:closed','Ответ ')");
+      await evaluate(`(()=>{
+        state.questionnaire.plan_habits={movement:[{id:'walk',name:'Ш'.repeat(250)}]};
+        document.querySelector('.prep-link[onclick="showPreparationGoals()"]').click();
+        const dialog=document.querySelector('dialog[open]');
+        if(dialog.scrollWidth>dialog.clientWidth || document.documentElement.scrollWidth>innerWidth)
+          throw Error('Mobile plan overflow at '+innerWidth);
+        dialog.close();
+        state.questionnaire.plan_habits={nutrition:[],movement:[],recovery:[]};
+        state.questionnaire.preparation={rules:true};
+        render();
+        if(document.querySelector('.prep-summary b').textContent!=='2 из 3' ||
+           !document.querySelector('.prep-next').textContent.includes('без трекера') ||
+           document.documentElement.scrollWidth>innerWidth)
+          throw Error('Incorrect preparation without trackers at '+innerWidth);
+        return true;
+      })()`);
+      count++;
     }
   }
   console.log('Checked',count);

@@ -385,7 +385,6 @@
         </div>
         <p class="pit-error" role="status" hidden></p>
         <div class="pit-actions">
-          <button type="button" class="btn-primary" data-start>Узнать свою команду</button>
           <button type="button" class="btn-secondary" data-skip>Пропустить</button>
           <button type="button" class="btn-primary" data-team hidden>Познакомиться с командой</button>
           <button type="button" class="btn-secondary" data-replay hidden>Посмотреть снова</button>
@@ -400,7 +399,6 @@
     const speed = get('[data-speed]');
     const clock = get('[data-clock]');
     const lights = host.querySelectorAll('.pit-lights i');
-    const start = get('[data-start]');
     const skip = get('[data-skip]');
     const next = get('[data-team]');
     const replay = get('[data-replay]');
@@ -471,7 +469,7 @@
       outcome = 'skipped';
       phase = 'failed';
       host.querySelector('.pit-scene').hidden = true;
-      start.hidden = skip.hidden = replay.hidden = option.hidden = true;
+      skip.hidden = replay.hidden = option.hidden = true;
       next.hidden = false;
       report('Не удалось воспроизвести анимацию. Можно сразу открыть страницу команды.');
     }
@@ -506,7 +504,8 @@
       heading.textContent = team.name + ' команда';
       heading.style.color = team.color;
       result.hidden = next.hidden = replay.hidden = false;
-      start.hidden = skip.hidden = option.hidden = true;
+      skip.hidden = true;
+      option.hidden = false;
       heading.focus();
       replay.disabled = true;
       void persist().finally(() => { replay.disabled = false; });
@@ -515,8 +514,7 @@
     function play() {
       if (phase !== 'ready') return;
       phase = 'playing';
-      start.disabled = true;
-      option.querySelector('input').disabled = true;
+      option.hidden = true;
       const simplified = reduced.checked;
       const duration = simplified ? 850 : END;
       elapsed = 0;
@@ -539,13 +537,11 @@
     function reset() {
       phase = 'ready';
       result.hidden = next.hidden = replay.hidden = true;
-      start.hidden = skip.hidden = option.hidden = false;
-      start.disabled = reduced.disabled = false;
+      skip.hidden = false;
       canvas.setAttribute('aria-label', 'Пит-лейн с десятью командными гаражами');
       try { draw(0); } catch { failed(); }
     }
 
-    start.onclick = play;
     skip.onclick = () => {
       if (phase === 'ready' || phase === 'playing') finish('skipped');
     };
@@ -566,6 +562,7 @@
       background.height = HEIGHT;
       drawMap(background.getContext('2d'), teams);
       draw(0);
+      play();
     } catch { failed(); }
   }
 

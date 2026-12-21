@@ -314,7 +314,7 @@ function readable(value, title, threshold = 60) {
 
 function addTextPreviews(root) {
   for (const field of root.querySelectorAll('textarea.field-input, input.field-input:not([type]), input.field-input[type=text]')) {
-    if (field.closest('.text-entry')) continue;
+    if (field.closest('.text-entry, .plan-choice')) continue;
     const wrapper = document.createElement('span');
     wrapper.className = 'text-entry';
     const open = document.createElement('button');
@@ -1091,7 +1091,12 @@ function renderProductIntro(courtImages, reveal) {
   scrollTo({top: 0, left: 0, behavior: 'instant'});
   return next;
 }
-function render({skipTeamReveal = false} = {}) {
+function teamRevealPending() {
+  const d = state.distribution;
+  return d?.status === 'approved' && d.revision && d.team_id && !d.reveal_seen;
+}
+
+function render() {
   stopIntroSound?.();
   stopIntroSound = undefined;
   teamCleanup?.();
@@ -1164,11 +1169,25 @@ function render({skipTeamReveal = false} = {}) {
     return;
   }
   if (isQuestionnairePath && questionnaire.completed) history.replaceState(null, '', dashboardPath);
-  if (!skipTeamReveal && state.distribution?.revision && (tab === 'pit-stop' || (tab === 'home' && !state.distribution.reveal_seen))) {
-    renderPitStop();
-    return;
+  if (teamRevealPending() && ['pit-stop', 'team', 'team-chat'].includes(tab)) {
+    const {ready, hasActions} = preparationProgress();
+    if (!ready) {
+      tab = 'home';
+      const message = hasActions
+        ? 'Чтобы узнать, в какой ты команде, сначала настрой и сохрани ежедневные действия.'
+        : 'Чтобы узнать, в какой ты команде, открой план без трекера и нажми «Готово».';
+      const dialog = showModal('Моя команда', `<p>${message}</p>
+        <button type="button" class="btn-primary mt-4" data-open-plan>${hasActions ? 'Настроить ежедневные действия' : 'Открыть план'}</button>`);
+      dialog.querySelector('[data-open-plan]').onclick = () => {
+        dialog.close();
+        showPreparationGoals();
+      };
+    } else if (tab === 'pit-stop') {
+      renderPitStop();
+      return;
+    }
   }
-  const exitOnly = bgpSectionsLocked();
+  const exitOnly = bgpSectionsLocked() || (tab === 'home' && teamRevealPending());
   $('#app').innerHTML = `<div class="shell ${tab.startsWith('team') ? 'team-shell' : ''} ${tab === 'rating' ? 'rating-shell' : ''}">${header(user, exitOnly)}
     <div class="layout">
       ${exitOnly ? '' : `<aside class="side">${navigation(user)}${tab.startsWith('team') ? `<button class="team-theme-toggle icon-btn" type="button" aria-label="Светлая тема" aria-pressed="${document.documentElement.dataset.theme === 'light'}" onclick="toggleTheme(this)">☼</button>` : ''}</aside>`}
@@ -2669,7 +2688,7 @@ function bindQuestionnaire() {
     const showHome = () => {
       history.replaceState(null, '', dashboardPath);
       tab = 'home';
-      render({skipTeamReveal: hasHabitFilm});
+      render();
       scrollTo(0, 0);
       if (hasHabitFilm && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         $('#app').firstElementChild?.animate([{opacity: 0}, {opacity: 1}], {duration: 320});
@@ -2881,13 +2900,21 @@ function showHabitWeek(day, direction) {
   button?.focus({preventScroll: true});
 }
 
-const preparationTasks = {
-  goal: {title: 'Моя личная цель', action: 'showPreparationGoals', icon: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 12l9-9'},
-  expert: {title: 'Стать экспертом', action: 'showPreparationExpert', icon: 'M12 2l3.2 6.5 7.1 1-5.2 5 1.3 7-6.4-3.4-6.4 3.4 1.3-7-5.2-5 7.1-1z'},
-  rules: {title: 'Правила игры', action: 'showPreparationRules', icon: 'M4 22V4c6-5 10 4 16 0v11c-6 4-10-5-16 0'},
-  prize: {title: 'Главный приз', action: 'showPreparationPrize', icon: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6M18 5h4q0 6-5 6M12 14v6m-5 1h10'}
-};
-const preparationKeys = ['goal', 'rules', 'prize', 'expert'];
+function preparationProgress() {
+  // Submitting the questionnaire also saves the season route.
+  const {completed, plan_habits} = state.questionnaire;
+  const planned = preparationDone('goal');
+  const hasActions = !plan_habits || Object.values(plan_habits).some(items => items.length);
+  const steps = [
+    {done: completed, title: 'Анкета заполнена'},
+    {done: completed, title: 'Маршрут составлен'},
+    {done: planned, title: hasActions
+      ? (planned ? 'Ежедневные действия настроены' : 'Настроить ежедневные действия')
+      : (planned ? 'План подтверждён' : 'Подтвердить план')}
+  ];
+  const count = steps.filter(step => step.done).length;
+  return {steps, hasActions, label: count + ' из ' + steps.length, count, total: steps.length, ready: count === steps.length};
+}
 
 function preparationDone(key) {
   const {preparation} = state.questionnaire;
@@ -2909,95 +2936,102 @@ function preparationStart() {
   return `<strong>${label}</strong><time datetime="${esc(start)}">${formatted}</time>`;
 }
 
+function routeEditDeadline() {
+  if (state.questionnaire.edit_deadline) return `До ${editDeadline()}`;
+  const next = Object.entries(state.marathon?.items || {})
+    .find(([key, item]) => item.status === 'planned' && !state.questionnaire.locked_seasons?.includes(key))?.[1];
+  const rule = 'До начала каждого сезона';
+  if (!next) return rule;
+  const date = homeDate(next.start).toLocaleDateString('ru-RU', {
+    day: 'numeric', month: 'long', timeZone: 'UTC'
+  });
+  return `${rule}<br>«${esc(next.title)}» — до <time datetime="${esc(next.start)}">${esc(date)}</time>`;
+}
+
 function preparationPage() {
   const {answers = {}, can_edit: editable} = state.questionnaire;
-  const count = preparationKeys.filter(preparationDone).length;
-  const ready = count === preparationKeys.length;
-  const nextTask = preparationKeys.find(key => !preparationDone(key));
+  const {steps, hasActions, count, total, label, ready} = preparationProgress();
   const teamsApproved = state.distribution?.status === 'approved';
-  const waitingMessage = state.distribution?.status === 'draft'
-    ? '<strong>Формируем твою команду</strong> Организаторы проверяют составы команд.'
-    : ready ? '<strong>Все задания выполнены.</strong> Осталось дождаться распределения.'
-    : 'Пока мы формируем твою команду, <strong>подготовься к старту полумарафона.</strong>';
+  const teamStatus = teamsApproved ? 'Распределение завершено. Если команда ещё не появилась, организаторы помогут уточнить состав.'
+    : state.distribution?.status === 'draft' ? 'Организаторы проверяют составы команд. После распределения здесь появится твоя команда.'
+    : 'Команды формируются с учётом целей и интересов участников. После распределения здесь появится твоя команда.';
   const applied = preparationDone('expert');
-  const route = qReportRows(answers).map(({season, goal, primary, additional, tracker}, index) => {
+  const habitTitle = text => text.trimEnd().replace(/\.$/, '');
+  const route = qReportRows(answers).map(({season, primary, additional, tracker}, index) => {
     const key = qKeys[index];
-    const main = tracker === 'Нет' ? '' : primary || answers.daily_actions?.[key];
-    const habit = main ? readable(main, season + ' · Основная привычка', 38)
+    const items = state.questionnaire.plan_habits?.[key] || [];
+    const main = tracker === 'Нет' ? '' : primary || answers.daily_actions?.[key] || items[0]?.name;
+    const habit = main ? readable(habitTitle(main), season + ' · Основная привычка', 38)
       : tracker === 'Нет' ? 'Без трекера' : 'Привычка не выбрана';
-    const intent = answers[key + '_intent'];
-    const artwork = qGarageChoices[key].some(([id]) => id === intent)
-      ? `<div class="q-goal q-arch-art q-${key}-art" data-intent="${esc(intent)}" aria-hidden="true"></div>` : '';
-    return `<li>${artwork}
-      <div class="prep-season"><i aria-hidden="true">0${index + 1}</i><strong>${season}</strong><span>Дни ${index * 21 + 1}–${(index + 1) * 21}</span></div>
-      <h3>${main ? '<b>Основная привычка</b>' : ''}${habit}</h3>
-      ${additional ? `<p class="prep-additional"><b>Дополнительные привычки</b>${readable(additional, season + ' · Дополнительные привычки', 38)}</p>` : ''}
-      <p class="prep-goal">${goal ? 'Цель — ' + esc(goal) : 'Цель не выбрана'}</p>
+    const locked = state.questionnaire.locked_seasons?.includes(key);
+    const settings = items.map(({id, name}, position) => {
+      const action = state.questionnaire.plan?.[key]?.[id]?.action;
+      const status = locked ? 'Посмотреть план' : action ? 'Действие выбрано' : 'Действие не выбрано';
+      return `<div class="prep-setting">
+        ${position ? `<span>${readable(habitTitle(name), season + ' · Дополнительная привычка', 38)} · </span>` : ''}
+        <button class="prep-link prep-pick" onclick="showPreparationGoals('${key}', ${position})"
+          aria-label="${esc(season + ' · ' + name + ' · ' + status)}">${status}</button>
+        ${action ? `<div class="prep-saved">✓ ${readable(action, season + ' · Действие', 42)}</div>` : ''}
+      </div>`;
+    });
+    return `<li>
+      <div class="prep-season"><i aria-hidden="true"></i><span>${index + 1} сезон · ${season} · Дни ${index * 21 + 1}–${(index + 1) * 21}</span></div>
+      <h3 class="prep-habit">${habit}</h3>
+      ${settings[0] || ''}
+      ${items.length > 1 || additional ? `<div class="prep-additional"><b>Дополнительные привычки</b>${items.length > 1 ? settings.slice(1).join('') : readable(additional.split(' · ').map(habitTitle).join(' · '), season + ' · Дополнительные привычки', 38)}</div>` : ''}
     </li>`;
   });
-  function tile(key, copy, label) {
-    const {icon, title, action} = preparationTasks[key];
+  function tile(key, title, action, status) {
     return `<button type="button" class="prep-tile prep-tile-${key}${preparationDone(key) ? ' is-done' : ''}" onclick="${action}()">
-      ${key === nextTask ? `<span class="prep-recommendation">${count ? 'Следующий шаг' : 'Начни здесь'}</span>` : ''}
-      ${teamIcon(icon)}<strong>${title}</strong><span>${copy}</span><b>${label} →</b>
+      <strong>${title}</strong><span>${status}</span><b aria-hidden="true">→</b>
     </button>`;
   }
+  const waiting = !state.season_start_date || state.season_start_date > state.today;
+  const next = ready ? (waiting ? 'Всё готово к старту!' : 'План сохранён')
+    : hasActions ? 'Остался один шаг до готовности!' : 'Подтверди маршрут без трекера';
+  const description = ready
+    ? (waiting ? 'До старта больше ничего делать не нужно.' : 'Подготовка завершена.')
+    : hasActions ? 'Направления на 63 дня уже выбраны. Теперь определи, какие действия будешь выполнять и отмечать каждый день.'
+    : 'Открой план и нажми «Готово». Ежедневные отметки не нужны.';
   return `<div class="prep">
-  <section aria-labelledby="prep-title">
-    <header>
-      <div class="prep-heading">
-        <h1 id="prep-title">Подготовка к старту</h1>
-        <div class="prep-start-date">${preparationStart()}</div>
-        <div class="prep-summary" role="status"><span>Выполнено заданий</span><b>${count} из ${preparationKeys.length}</b></div>
+  <section class="prep-heading" aria-labelledby="prep-title">
+    <div class="prep-next">
+      <div class="prep-summary" role="status">
+        <span>Подготовка к старту</span><strong><b>${label}</b> шагов</strong>
+        <progress aria-label="Выполнено шагов" aria-valuetext="${label}. ${steps.filter(step => step.done).map(step => step.title).join('. ')}" value="${count}" max="${total}"></progress>
       </div>
-      <ol class="prep-steps" aria-label="Задания для подготовки к старту">
-        ${preparationKeys.map(key => {
-          const {title, action, icon} = preparationTasks[key];
-          const done = preparationDone(key);
-          return `<li class="${done ? 'is-done' : ''}">
-            <button type="button" onclick="${action}()" ${key === nextTask ? 'aria-current="step"' : ''} aria-label="${title}, ${done ? 'выполнено' : 'не выполнено'}">
-              <span>${teamIcon(icon)}${done ? '<b aria-hidden="true">✓</b>' : ''}</span>
-              <small>${title}</small>
-            </button>
-          </li>`;
-        }).join('')}
-      </ol>
-      ${teamsApproved
-        ? '<p class="prep-status">Команды уже сформированы, но тебя пока нет в составе. Свяжись с организаторами.</p>'
-        : `<p class="prep-status prep-waiting" role="status">
-            <span>${waitingMessage}</span>
-          </p>`}
-    </header>
-    <div class="prep-groups">
-      <section aria-labelledby="prep-start">
-        <h2 id="prep-start">Мои анкеты</h2>
-        <div class="prep-grid">
-          ${tile('goal', editable ? 'Проверь цели и привычки на каждый сезон.' : 'Твои цели на три сезона.',
-            preparationDone('goal') ? 'Посмотреть цели' : 'Проверить цели')}
-          ${tile('expert', applied ? 'Твоя заявка на участие в роли эксперта сохранена.' : 'Поделись опытом в питании, движении или восстановлении.',
-            applied ? 'Изменить заявку' : 'Подробнее')}
-        </div>
-      </section>
-      <section aria-labelledby="prep-info">
-        <h2 id="prep-info">О полумарафоне</h2>
-        <div class="prep-grid">
-          ${tile('rules',
-            'Как отмечать привычки и следить за прогрессом.', 'Изучить правила')}
-          ${tile('prize', 'Твои шансы выиграть авиабилеты.', 'Узнать условия')}
-        </div>
-      </section>
+      <h1 id="prep-title">${next}</h1>
+      <p>${description}</p>
+      ${ready ? '<button class="prep-link" onclick="showPreparationGoals()">Открыть план действий →</button>' : `<button class="prep-action" onclick="showPreparationGoals()">${hasActions ? 'Настроить ежедневные действия' : 'Открыть план'} →</button>`}
+      ${!ready && hasActions ? '<small>После этого твоя подготовка к полумарафону будет завершена.</small>' : ''}
     </div>
+    <div class="prep-start-date">${preparationStart()}</div>
   </section>
   <section aria-labelledby="prep-route-title">
     <div class="prep-route-heading">
-      <h2 id="prep-route-title">Мой маршрут полумарафона</h2>
+      <div><h2 id="prep-route-title">Мой маршрут</h2><span>63 дня · 3 сезона</span>
+        <p>В новом сезоне продолжай поддерживать прежние привычки.</p></div>
       <div class="prep-survey">
-        ${editable && !state.questionnaire.edit_deadline ? `<a href="${questionnaireEditPath}">Изменить маршрут</a>` :
-          editable ? `<a href="${questionnaireEditPath}" aria-describedby="prep-deadline">Изменить маршрут</a>
-          <span id="prep-deadline">До ${editDeadline()}</span>` : 'Срок редактирования анкеты истёк.'}
+        ${editable ? `<a href="${questionnaireEditPath}" aria-describedby="prep-deadline">Изменить маршрут</a>
+          <small id="prep-deadline">${routeEditDeadline()}</small>` : 'Срок редактирования анкеты истёк.'}
       </div>
     </div>
-    <ol class="prep-grid prep-route" aria-label="Цели и привычки по сезонам">${route.join('')}</ol>
+    <ol class="prep-grid prep-route" aria-label="Привычки по сезонам">${route.join('')}</ol>
+  </section>
+  <section class="prep-team" aria-labelledby="prep-team-title">
+    <h2 id="prep-team-title">Моя команда</h2>
+    ${teamRevealPending() ? `<button type="button" class="prep-link prep-reveal" onclick="go('pit-stop')">Узнать, в какой я команде</button>` : `
+    <p class="prep-status" role="status">${teamStatus}</p>
+    ${teamsApproved ? '<a class="prep-link" href="mailto:ekaterina.solovyeva@bgplaw.com?subject=Полумарафон%20—%20распределение%20по%20командам">Связаться с организаторами →</a>' : ''}
+    `}
+  </section>
+  <section class="prep-info" aria-labelledby="prep-info-title">
+    <h2 id="prep-info-title">Всё о полумарафоне</h2>
+    <div class="prep-grid">
+      ${tile('rules', 'Правила участия', 'showPreparationRules', preparationDone('rules') ? 'Изучено' : 'Открыть')}
+      ${tile('prize', 'Призы и система шансов', 'showPreparationPrize', preparationDone('prize') ? 'Изучено' : 'Подробнее')}
+      ${tile('expert', 'Участие в роли эксперта', 'showPreparationExpert', applied ? 'Заявка подана' : 'Подать заявку')}
+    </div>
   </section>
   </div>`;
 }
@@ -3021,10 +3055,99 @@ function preparationDialog(task, title, body, label) {
   };
 }
 
-function showPreparationGoals() {
-  const edit = state.questionnaire.can_edit ? `<p><a href="${questionnaireEditPath}">Изменить анкету</a></p>` : '';
-  preparationDialog('goal', 'Моя личная цель', qReportRows(state.questionnaire.answers).map(({season, goal}) =>
-    `<p><b>${season}</b><br>${esc(goal || 'Цель не выбрана')}</p>`).join('') + edit, 'Подтверждаю цели');
+function showPreparationGoals(seasonKey, position = 0) {
+  const {answers, plan_habits, plan, locked_seasons = [], can_edit, draft_generation: generation} = state.questionnaire;
+  const owner = state.me.id;
+  const sections = qReportRows(answers).map(({season, goal}, index) => {
+    const key = qKeys[index];
+    const locked = locked_seasons.includes(key);
+    const options = Object.values(qHabitCatalog[key] || {}).flat();
+    const cards = (plan_habits?.[key] || []).map(({id, name, scored}, position) => {
+      const saved = plan?.[key]?.[id];
+      const previous = saved && [saved.action, saved.amount, saved.when].filter(Boolean).join(' · ');
+      const suggestions = options.find(h => 'personal-' + h.id === id)?.actions || [];
+      const group = 'choice-' + key + '-' + position;
+      const selected = previous ? suggestions.indexOf(previous) : suggestions.length ? 0 : -1;
+      const custom = selected < 0 ? previous || name : '';
+      const choice = (value, text, isCustom) => `<div class="plan-choice">
+        <input type="radio" name="${group}" id="${group}-${value}" value="${value}" ${value === selected ? 'checked' : ''}
+          aria-label="${isCustom ? 'Свой вариант' : esc(text)}">
+        <div>${isCustom ? `<label for="${group}-${value}">Свой вариант</label>` : ''}
+          <textarea class="field-input" rows="${isCustom ? 2 : 1}" maxlength="266"
+            aria-label="${isCustom ? 'Своё действие' : 'Изменить вариант ' + (value + 1)}"
+            placeholder="Напиши, что именно ты будешь делать каждый день">${esc(text)}</textarea>
+        </div></div>`;
+      return `<fieldset data-season="${key}" data-id="${esc(id)}" ${locked ? 'disabled' : ''}>
+        <legend>${season} · ${scored === false ? 'Дополнительная' : 'Основная'} привычка</legend>
+        <h3>${esc(name)}</h3>
+        ${locked ? '<small>Сезон уже начался. План доступен для просмотра.</small>' : `
+          <p>Определи действие, которое ты будешь выполнять и отмечать каждый день в течение сезона.</p>
+          <div class="plan-tip"><strong>Как описать ежедневное действие?</strong>
+            <p>Конкретное действие + измеримый объём + удобный момент дня (по желанию).</p>
+            <small>Выбирай нагрузку, с которой сможешь справиться даже в загруженный день.</small>
+          </div>
+          <strong>Что именно ты будешь делать?</strong>
+          ${suggestions.map((text, i) => choice(i, text, false)).join('')}
+          ${choice(-1, custom, true)}`}
+        <div class="plan-preview">Так будет выглядеть действие в твоём трекере<output>${esc(previous || name)}</output></div>
+      </fieldset>`;
+    }).join('');
+    return cards || `<p>${season} · ${esc(goal)} · Без трекера</p>`;
+  }).join('');
+  const dialog = showModal('План ежедневных действий', `
+    <p>Менять действия можно до начала соответствующего сезона.</p>
+    <form class="habit-plan">${sections}
+      ${can_edit ? `<a href="${questionnaireEditPath}">Изменить анкету</a>` : ''}
+      <p role="alert"></p><button class="btn-primary">Сохранить план</button>
+    </form>`, 'Назад', 'plan-dialog');
+  const form = dialog.querySelector('.habit-plan');
+  const cards = [...form.querySelectorAll('fieldset:not(:disabled)')];
+  const read = card => ({action: card.querySelector('.plan-choice:has(:checked) textarea').value.trim()});
+  for (const card of cards) {
+    const update = event => {
+      if (event?.target.matches('textarea')) {
+        const radio = event.target.closest('.plan-choice').querySelector('input');
+        radio.checked = true;
+        if (radio.value !== '-1') radio.setAttribute('aria-label', event.target.value || 'Вариант действия');
+      }
+      for (const field of card.querySelectorAll('textarea')) {
+        const active = field.closest('.plan-choice').querySelector('input').checked;
+        field.setCustomValidity(active && !field.value.trim() ? 'Укажи действие для этой привычки.' : '');
+        field.style.height = 'auto';
+        field.style.height = field.scrollHeight + 2 + 'px';
+      }
+      card.querySelector('output').textContent = read(card).action;
+    };
+    card.oninput = update;
+    update();
+  }
+  if (seasonKey) {
+    const target = [...form.querySelectorAll('fieldset')].filter(card => card.dataset.season === seasonKey)[position];
+    target?.scrollIntoView({block: 'start'});
+    target?.querySelector('input:checked')?.focus({preventScroll: true});
+  }
+  const button = form.querySelector('.btn-primary');
+  if (!cards.length) {
+    button.hidden = preparationDone('goal');
+    button.textContent = 'Готово';
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const updates = {};
+    for (const card of cards) {
+      const {season,id} = card.dataset;
+      (updates[season] ??= {})[id] = read(card);
+    }
+    button.disabled = true;
+    try {
+      state = await api('preparation_confirm', {owner, generation, task:'goal', plan:updates});
+      dialog.close();
+      render();
+    } catch (error) {
+      form.querySelector('[role=alert]').textContent = error.message;
+      button.disabled = false;
+    }
+  };
 }
 
 function showPreparationRules() {
@@ -3395,16 +3518,18 @@ function showPreparationExpert() {
 
 function homePage() {
   const {me, questionnaire, today, season, season_key, season_day, successful_days, teams, habits} = state;
-  if (bgpSectionsLocked()) return preparationPage();
+  if (bgpSectionsLocked() || teamRevealPending()) return preparationPage();
+  const progress = questionnaire.completed && !season_day ? preparationProgress() : null;
   const rank = me.team ? teams.findIndex(team => team.name === me.team) : -1;
   const teamName = state.team_display_name || teams[rank]?.display_name || me.team;
   const scored = habits.filter(habit => habit.scored !== false).length;
   return `<div class="home-dashboard">
     <header class="home-heading">
       <div><p>Сезон ${homeSeasonKeys[season_key] || ''} · ${esc(season)}</p><h1>Мои привычки</h1></div>
+      ${questionnaire.completed && me.role !== 'admin' ? '<button class="home-link" onclick="showPreparationGoals()">Мой план действий →</button>' : ''}
       <span class="home-day-badge">${seasonStatus() || (season_day ? `День ${season_day} / 21` :
         season_key === 'nutrition' && me.role !== 'admin' && questionnaire.completed
-          ? (preparationKeys.every(preparationDone) ? 'К старту всё готово · 4 из 4' : 'Команда сформирована') : 'Сезон еще не начался')}</span>
+          ? (progress?.ready ? 'К старту всё готово · ' + progress.label : 'Команда сформирована') : 'Сезон еще не начался')}</span>
     </header>
     ${habits.length ? `${homeWeekCard(today)}
     <section class="home-panel home-result" aria-labelledby="home-result-title">

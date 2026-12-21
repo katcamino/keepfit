@@ -280,9 +280,14 @@ function questionnaireStatus(array $d,array $u):array {
     $global=$registrationDeadline!==false&&$registrationDeadline<=$now;
     if (!$q && ($d['distribution']['status'] ?? '') === 'approved') $global = true;
     $locked = [];
+    $planHabits = [];
+    $preparation = $q['preparation'] ?? [];
     if ($q) {
         foreach (marathonCalendar($d)['items'] as $key => $item) {
+            $planHabits[$key] = habits($d, $u['id'], $key);
             if (in_array($item['status'], ['active','finished'], true) || isset($d['season_results'][$key])) $locked[] = $key;
+            // Older confirmations covered goals only, before participants could set daily actions.
+            elseif ($planHabits[$key] && !isset($q['plan'])) unset($preparation['goal']);
         }
     }
     if ($deadline!==null&&$registrationDeadline!==false) {
@@ -290,7 +295,9 @@ function questionnaireStatus(array $d,array $u):array {
     }
     return [
         'completed'=>(bool)$q,
-        'preparation'=>$q['preparation']??[],
+        'preparation'=>$preparation,
+        'plan_habits'=>$planHabits,
+        'plan'=>$q['plan']??[],
         'submitted_at'=>$q['submitted_at']??null,
         'answers'=>$q['answers']??($draft['answers']??null),
         'draft'=>!$q&&!!$draft,
@@ -384,6 +391,12 @@ function view(array $data): array {
         $seasonDay = $first ? (new DateTimeImmutable($first))->diff(new DateTimeImmutable('today'))->days + 1 : 0;
     }
     $currentHabits = habits($data, $uid);
+    foreach ($currentHabits as $index => $habit) {
+        $entry = $data['questionnaires'][$uid]['plan'][seasonKey($data)][$habit['id']] ?? null;
+        if ($entry) $currentHabits[$index]['name'] = implode(' · ', array_filter(
+            [$entry['action'], $entry['amount'] ?? '', $entry['when'] ?? ''], 'strlen'
+        ));
+    }
     $metrics = array_values(array_filter($data['metrics'], fn($metric) => $metric['user'] === $uid));
     $assignment = $admin ? null : pitStopAssignment($data, $user);
     $view = $user['pit_stop_view'] ?? [];
@@ -627,6 +640,34 @@ elseif ($action === 'preparation_confirm') {
     }
     $task = $input['task'] ?? null;
     if (!in_array($task, ['goal', 'rules', 'prize'], true)) reply(['error'=>'Неизвестное задание.'], 422);
+    if ($task === 'goal') {
+        $plan = $status['plan'];
+        $submitted = $input['plan'] ?? [];
+        if (!is_array($submitted)) reply(['error'=>'Проверь план действий.'],422);
+        foreach ($status['plan_habits'] as $season => $items) {
+            if (in_array($season, $status['locked_seasons'], true)) {
+                if (isset($submitted[$season])) reply(['error'=>'Сезон уже начался. Обнови страницу.'],409);
+                continue;
+            }
+            foreach ($items as $item) {
+                $id = $item['id'];
+                $entry = $submitted[$season][$id] ?? null;
+                if (!is_array($entry)) reply(['error'=>'Укажи действие для каждой привычки.'],422);
+                // Older clients send a separate amount and optional time.
+                $fields = array_key_exists('amount', $entry)
+                    ? ['action'=>120, 'amount'=>60, 'when'=>80] : ['action'=>266];
+                $plan[$season][$id] = [];
+                foreach ($fields as $field => $limit) {
+                    $value = $submitted[$season][$id][$field] ?? '';
+                    if (!is_string($value) || mb_strlen($value) > $limit || ($field !== 'when' && !preg_match('/\S/u',$value))) {
+                        reply(['error'=>'Укажи действие для каждой привычки.'],422);
+                    }
+                    $plan[$season][$id][$field] = trim($value);
+                }
+            }
+        }
+        $d['questionnaires'][$me['id']]['plan'] = $plan;
+    }
     $d['questionnaires'][$me['id']]['preparation'][$task] = true;
 }
 elseif (in_array($action, ['questionnaire_expert', 'questionnaire_expert_draft'], true)) {
@@ -691,6 +732,9 @@ elseif (in_array($action, ['questionnaire_expert', 'questionnaire_expert_draft']
 elseif ($action === 'distribution_reveal_seen') {
     $assignment = $me['role'] === 'admin' ? null : pitStopAssignment($d, $me);
     if (!$assignment) reply(['error' => 'Команда еще не назначена'], 422);
+    if (empty(questionnaireStatus($d, $me)['preparation']['goal'])) {
+        reply(['error' => 'Сначала подтверди план ежедневных действий.'], 422);
+    }
     if (($input['revision'] ?? null) !== $assignment['revision'] || ($input['team_id'] ?? null) !== $assignment['team_id']) {
         reply(['error' => 'Распределение изменилось. Открой актуальный результат.'], 409);
     }
@@ -878,7 +922,21 @@ if ($action === 'questionnaire_save') {
         if ($changed) reply(['error'=>'Сезон «'.MARATHON_SEASONS[$key].'» уже начался. Обновите страницу, чтобы изменить будущие сезоны.'],409);
     }
     if ($status['completed']) {
-        $d['questionnaires'][$me['id']]['preparation'] = ['goal'=>true] + $status['preparation'];
+        $record = &$d['questionnaires'][$me['id']];
+        $record['preparation'] = $status['preparation'];
+        $record['plan'] = [];
+        foreach ($status['plan_habits'] as $season => $previous) {
+            $labels = array_column($previous, 'name', 'id');
+            foreach (habits($d, $me['id'], $season) as $item) {
+                $id = $item['id'];
+                if (($labels[$id] ?? null) === $item['name'] && isset($status['plan'][$season][$id])) {
+                    $record['plan'][$season][$id] = $status['plan'][$season][$id];
+                } elseif (!in_array($season, $status['locked_seasons'], true)) {
+                    unset($record['preparation']['goal']);
+                }
+            }
+        }
+        unset($record);
     }
 }
 if($action==='questionnaire_reset')$d['questionnaire_config']['draft_generation']=bin2hex(random_bytes(12));

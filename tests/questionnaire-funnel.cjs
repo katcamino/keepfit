@@ -81,7 +81,20 @@ async function test() {
     await api('member','preparation_confirm',{...confirmation,owner:'admin'},409);
     for (const task of ['rules','rules','prize']) await api('member','preparation_confirm',{...confirmation,task});
     assert.deepEqual((await api('member','state')).questionnaire.preparation,{rules:true,prize:true});
+    const goalTask = {...confirmation,task:'goal'};
+    await api('member','preparation_confirm',goalTask,422);
+    const daily = {action:'Добавлять овощи',amount:'2 порции',when:'За обедом'};
+    const plan = {nutrition:{1:daily},movement:{1:{action:'Гулять',amount:'15 минут'}},recovery:{1:{action:'Читать',amount:'10 минут'}}};
+    await api('member','preparation_confirm',{...goalTask,plan});
+    assert.equal((await api('member','state')).habits[0].name,'Добавлять овощи · 2 порции · За обедом');
+    const action = 'Добавлять 2 порции овощей за обедом';
+    for (const invalid of ['   ', 'я'.repeat(267)]) {
+      await api('member','preparation_confirm',{...goalTask,plan:{...plan,nutrition:{1:{action:invalid}}}},422);
+    }
+    await api('member','preparation_confirm',{...goalTask,plan:{...plan,nutrition:{1:{action}}}});
+    assert.equal((await api('member','state')).habits[0].name,action);
     await api('member','questionnaire_save',{...draft,generation:confirmation.generation,answers});
+    assert.deepEqual((await api('member','state')).questionnaire.plan.nutrition[1],{action});
     assert.deepEqual((await api('member','state')).questionnaire.preparation,{rules:true,prize:true,goal:true});
     const saved = JSON.parse(fs.readFileSync(store));
     saved.questionnaires.member.answers.garage_scenes = true;
@@ -243,6 +256,13 @@ async function testTracker(api, store) {
   assert.equal(saved.successful_days, 0);
   assert.deepEqual((await read()).habits, saved.habits);
   const [main,extra] = saved.habits;
+  const setup = {owner:'member', generation:saved.questionnaire.draft_generation, task:'goal',
+    plan:Object.fromEntries(Object.entries(saved.questionnaire.plan_habits)
+      .filter(([,items])=>items.length)
+      .map(([key,items])=>[key,Object.fromEntries(items.map(h=>[h.id,{action:h.name,amount:'1 раз'}]))]))};
+  const configured = await api('member','preparation_confirm',setup);
+  assert.deepEqual(configured.habits.map(h=>h.id),saved.habits.map(h=>h.id));
+  assert.equal(configured.habits[1].name,extra.name+' · 1 раз');
   await mark('legacy',true,422);
   const optional = await mark(extra.id);
   assert.equal(optional.successful_days, 0);
@@ -265,10 +285,13 @@ async function testTracker(api, store) {
   nutrition.custom = 'Планировать меню';
   const changed = await save();
   assert.notEqual(changed.habits[1].id, main.id);
+  assert.equal(changed.habits[1].name,nutrition.custom);
+  assert.equal(changed.habits[0].name,extra.name+' · 1 раз');
+  assert.ok(!changed.questionnaire.preparation.goal);
   await mark(main.id,true,422);
   update(data => {data.season = 'Движение';});
   const movement = await read();
-  assert.equal(movement.habits[0].name, catalog.movement['movement-daily'][1].label);
+  assert.equal(movement.habits[0].name, catalog.movement['movement-daily'][1].label+' · 1 раз');
   assert.equal(movement.successful_days, 0);
   update(data => {data.season = 'Восстановление';});
   const recovery = await read();
@@ -283,6 +306,7 @@ async function testTracker(api, store) {
     owner:'member',generation:beforeStart.draft_generation,answers
   },code);
   assert.deepEqual((await read()).questionnaire.locked_seasons,['nutrition']);
+  await api('member','preparation_confirm',{...setup,generation:beforeStart.draft_generation},409);
   for (const patch of [{primary:'custom'},{custom:'Другая привычка'}]) {
     const invalid = structuredClone(answers);
     Object.assign(invalid.habit_route.nutrition,patch);

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 235" aria-hidden="true">
+<rect width="480" height="235" fill="#baf3dc"/>
+<circle cx="278" cy="127" r="103" fill="#ffda76"/>
+<path d="M0 235Q113 222 196 160T480 72V235" fill="#7ddcba"/>
+<path d="M26 235Q178 211 235 173C313 120 448 158 480 26V235" fill="#168a77"/>
+<g fill="none" stroke="#90eed1" stroke-width="2.2">
+<path d="M85 241C268 210 214 183 362 157Q467 139 490 78"/>
+<path d="M152 241C268 218 250 193 375 175Q460 163 490 122"/>
+<path d="M215 242C300 214 297 210 391 196Q461 185 492 164"/>
+<path d="M301 242Q321 232 405 219L490 205"/></g>
+<path d="M50 115l-25 5M53 126l-43 8M56 137l-20 4" fill="none" stroke="#103332" stroke-width="2.5" stroke-linecap="round"/>
+<g transform="rotate(-11 245 143)">
+  <ellipse cx="250" cy="188" rx="174" ry="5" fill="#103332" opacity=".35"/>
+  <path fill="#103332" d="M110 146L82 91h16l14 40 95-14 102 13 73 19 29 10-7 12H110Z"/>
+  <path fill="#fa593a" d="M68 79h42l9 29H80Q76 108 75 104Z"/>
+  <path fill="#fffbed" d="M72 92h42l2 7H74Z"/>
+  <path fill="#103332" d="M242 126v-19a22 22 0 0 1 44 0v19Z"/>
+  <path fill="#fffbed" d="M246 114v-8a19 19 0 0 1 38 0v7Z"/>
+  <path fill="#103332" d="M263 99h22l2 10h-18q-6 0-6-10"/>
+  <path fill="#ff7047" d="M248 98q7-14 23-10l-13 10Z"/>
+  <path fill="#fa593a" d="M106 146L195 83Q201 79 209 79h17q7 0 9 8l7 25h45l11-9 101 34q12 4 14 17l-52 3-68 8H110Z"/>
+  <path fill="#ff7047" d="M134 120l61-37q6-4 14-4h17q7 0 9 8l-29 1Z"/>
+  <path fill="#103332" d="M213 86h15l4 14h-14Z"/>
+  <path fill="#fffbed" d="M159 128h98l34-13 40 14-37-4-32 19H148Z"/>
+  <path fill="#fa593a" d="M158 134h116l-20 29H152Z"/>
+  <path fill="#103332" d="M163 160h101l25-26h21l-22 33H160ZM384 161h48v10h-53Z"/>
+  <path fill="#ff7047" d="M399 149h30l6 17h-42Z"/>
+  <path fill="#fffbed" d="M201 119h12l-15 33h-12Zm19 0h7l-15 33h-7Z"/>
+  <g id="wheel">
+    <circle cx="131" cy="150" r="39" fill="#103332"/>
+    <circle cx="131" cy="150" r="24" fill="#fffbed"/>
+    <circle cx="131" cy="150" r="18" fill="#168a77"/>
+    <circle cx="131" cy="150" r="7" fill="#ffda76"/>
+  </g>
+  <use href="#wheel" transform="translate(238 9) scale(.94)"/>
+</g>
+<path fill="#fffef0" d="M395 21Q396 41 413 42Q396 44 395 63Q393 44 377 42Q394 40 395 21M145 28Q147 40 158 41Q146 42 145 54Q143 42 132 41Q144 40 145 28"/>
+</svg>
+
