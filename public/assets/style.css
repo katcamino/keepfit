@@ -3104,6 +3104,7 @@
 }
 .race-heading {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   display: grid;
   grid-template-columns: auto 1fr minmax(150px, 31%);
@@ -3139,6 +3140,21 @@
   mask-image: linear-gradient(90deg, #0005, #000);
 }
 .race-season { justify-self: center; margin: 0; color: #d1d2d7; }
+.race-seasons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.race-seasons button {
+  padding: .5rem .75rem;
+  border: 1px solid #626970;
+  border-radius: .6rem;
+  background: #1b2025;
+  color: #eff2f5;
+  font-size: .94rem;
+}
+.race-seasons button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  border-color: var(--race-accent);
+  color: var(--race-accent);
+  background: #123737;
+}
+.race-people > .race-person-board:only-child { grid-column: 1 / -1; }
 .race-day { font: italic 600 1.12rem/1.35 system-ui, sans-serif; }
 .race-day strong { font-size: 1.4em; color: var(--race-accent); }
 .race-segments { display: flex; gap: .28rem; margin: .35rem .25rem 0; }

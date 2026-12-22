@@ -377,6 +377,28 @@ function view(array $data): array {
     }
 
     $teams = ($admin || $approved) ? ($snapshot['teams'] ?? teamStandings($data, $results)) : [];
+    $ratingHistory = [];
+    if ($admin || $approved) {
+        $avatars = array_column($data['users'], null, 'id');
+        foreach (MARATHON_SEASONS as $key => $title) {
+            $past = $data['season_results'][$key] ?? null;
+            if (!$past || $key === $season) continue;
+            // Only the viewer needs an identity in the anonymous standings.
+            $rows = [];
+            foreach ($past['members'] as $member) {
+                if (!$member['tracking_count']) continue;
+                $rows[] = [
+                    'id' => $member['id'] === $uid ? $uid : null,
+                    'progress' => $member['progress'],
+                    'rating_avatar' => $avatars[$member['id']]['rating_avatar'] ?? null,
+                ];
+            }
+            $ratingHistory[$key] = [
+                'title' => $title, 'teams' => $past['teams'], 'users' => $rows,
+                'my_team' => $past['members'][$uid]['team'] ?? '',
+            ];
+        }
+    }
     $today = date('Y-m-d');
     $mine = $results[$uid];
     $checks = $checksByUser[$uid] ?? [];
@@ -420,6 +442,7 @@ function view(array $data): array {
         'season_key' => $season,
         'marathon' => marathonCalendar($data),
         'season_history' => personalSeasonHistory($data, $uid),
+        'rating_history' => $ratingHistory,
         'seconds_to_midnight' => max(1, strtotime('tomorrow') - time()),
         'season_start_date' => $window['configured'] ? $window['start'] : null,
         'season_day' => $seasonDay,

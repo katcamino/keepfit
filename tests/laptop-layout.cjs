@@ -467,6 +467,13 @@ async function fixture(screen, pattern) {
   expertSelected=screen==='expert'?'1':null;
   tab=({calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
   ratingView=screen==='people'||screen==='avatars'?'people':'teams';
+  ratingSeason=null;
+  if(screen==='rating' && variant==='history'){
+    state.season='Движение';
+    state.rating_history={nutrition:{title:'Питание',my_team:'Синяя',
+      teams:[{name:'Синяя',progress:57,place:1},{name:'Бирюзовая',progress:43,place:2}],
+      users:[{id:me.id,progress:86},{id:null,progress:71}]}};
+  }
   if(screen==='achievements' && variant==='history'){
     state.season_history=[...qStages.slice(0,3),'Весь марафон'].map((title,i)=>({
       title,days:12,progress:57,tracking_count:i===3?3:1,place:2
@@ -489,6 +496,20 @@ async function fixture(screen, pattern) {
     state.questionnaire_config={};
   }
   render();
+  if(screen==='rating' && variant==='history'){
+    const live=$('.race-score').textContent;
+    $('.race-seasons button').click();
+    if([...document.querySelectorAll('.race-score')].map(el=>el.textContent).join()!=='57%,43%')
+      throw Error('Missing archived team standings');
+    $('.race-switch button:last-child').click();
+    if(!$('.race-person-total')?.textContent.includes('86%') || $('.race-person-chances'))
+      throw Error('Incorrect archived participant standings');
+    $('.race-seasons button:last-child').click();
+    if(!$('.race-person-chances'))throw Error('Missing current chances');
+    $('.race-switch button').click();
+    if($('.race-score').textContent!==live)throw Error('Incorrect current team standings');
+    $('.race-seasons button').click();
+  }
   if(screen==='rating' && variant==='tie'){
     const places=[...document.querySelectorAll('.race-place')].map(el=>el.textContent);
     if(places.length!==9 || places.slice(0,3).join()!=='P01,P01,P03') throw Error('Incorrect team places');
@@ -757,6 +778,7 @@ async function run(){
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
   screens.push('registration:closed','registration:assign','registration:active','registration:finished');
   screens.push('admin:report','achievements:history','home:disabled','home:closed','rating:tie','people:disabled','pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
+  screens.push('rating:history');
   const desktopScreens=[...screens,'legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
   for(const key of ['nutrition','movement','recovery']){
@@ -779,6 +801,20 @@ async function run(){
         count++;
         if(errors.length){console.log(width,height,pattern[0],screen,errors);process.exitCode=1;}
       }
+    }
+  }
+  if(!process.env.LAYOUT_SCREEN || 'rating:history'.startsWith(process.env.LAYOUT_SCREEN)){
+    for(const width of [320,390]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height:844,mobile:true,deviceScaleFactor:1});
+      await evaluate(`(async()=>{
+        await fixture('rating:history','Ж');
+        for(const button of document.querySelectorAll('.race-seasons button')){
+          const box=button.getBoundingClientRect();
+          if(!box.width || box.left<0 || box.right>innerWidth)throw Error('Season control overflow at '+innerWidth);
+        }
+        return true;
+      })()`);
+      count++;
     }
   }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='pit'){

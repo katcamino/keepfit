@@ -13,6 +13,7 @@ if (pulseToken !== null) {
 }
 let bgpTeamCount = 2;
 let ratingView = 'teams';
+let ratingSeason = null;
 let showParticipantQuestionnaireStatus = true;
 let participantQuestionnaireFilter = '';
 let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data,options={}){let r=await fetch(basePath+'api/'+path,{...options,method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Ошибка'),{status:r.status});if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
@@ -1218,6 +1219,7 @@ function openDashboard(data) {
   state = data;
   syncExpertDraft();
   ratingView = 'teams';
+  ratingSeason = null;
   tab = 'home';
 }
 
@@ -1229,15 +1231,27 @@ function showRatingView(view) {
   $('.race-switch [aria-pressed="true"]').focus({preventScroll: true});
 }
 
+function showRatingSeason(key) {
+  ratingSeason = key || null;
+  $('.race-rating').outerHTML = ratingPage();
+  pageStandings();
+  $('.race-seasons [aria-pressed="true"]').focus({preventScroll: true});
+}
+
 function ratingPage() {
   const teamsView = ratingView === 'teams';
-  const day = state.season_day || 0;
+  const history = Object.entries(state.rating_history || {});
+  const past = state.rating_history?.[ratingSeason];
+  const day = past ? 21 : state.season_day || 0;
   return `<section class="race-rating" aria-labelledby="race-title">
     <header class="race-heading">
       <h1 id="race-title">Рейтинг</h1>
-      <p class="race-season">Полумарафон / ${esc(state.season)}</p>
+      ${history.length ? `<div class="race-season race-seasons" role="group" aria-label="Сезон рейтинга">
+        ${history.map(([key, item]) => `<button type="button" aria-pressed="${ratingSeason === key}" onclick="showRatingSeason('${key}')">Итоги · ${esc(item.title)}</button>`).join('')}
+        <button type="button" aria-pressed="${!past}" onclick="showRatingSeason(null)">${esc(state.season)}</button>
+      </div>` : `<p class="race-season">Полумарафон / ${esc(state.season)}</p>`}
       <div class="race-day">
-        ${seasonStatus() || (day ? `День <strong>${day}</strong> из 21` : 'Полумарафон еще не начался')}
+        ${past ? 'Сезон завершён' : seasonStatus() || (day ? `День <strong>${day}</strong> из 21` : 'Полумарафон еще не начался')}
         <div class="race-segments" aria-hidden="true">${Array.from({length: 9}, (_, index) =>
           `<i style="--filled:${Math.max(0, Math.min(1, day * 9 / 21 - index)) * 100}%"></i>`).join('')}</div>
       </div>
@@ -1246,17 +1260,18 @@ function ratingPage() {
       <button type="button" aria-pressed="${teamsView}" onclick="showRatingView('teams')"><span aria-hidden="true">🏁</span> Команды</button>
       <button type="button" aria-pressed="${!teamsView}" onclick="showRatingView('people')">${teamIcon('M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 4a4 4 0 0 1 0 7')} Участники</button>
     </div>
-    ${teamsView ? teamRating() : `
+    ${teamsView ? teamRating(past) : `
       <svg class="race-avatar-source" aria-hidden="true"><defs><image id="race-avatar-sheet" href="${raceAvatarSheet}" width="1536" height="1024"/></defs></svg>
       ${state.me.role !== 'admin' ? '<div class="race-avatar-actions"><button type="button" class="race-avatar-choose" onclick="openRaceAvatarPicker()">Выбрать аватар</button></div>' : ''}
-      ${participantRatings()}`}
+      ${participantRatings(past)}`}
   </section>`;
 }
 
-function teamRating() {
-  const teams = state.teams.filter(team => team.tracking_count !== 0);
+function teamRating(past) {
+  const entries = past?.teams ?? state.teams;
+  const teams = entries.filter(team => team.tracking_count !== 0);
   const [leader] = teams;
-  if (!leader && state.teams.length) return '<p class="race-empty">В этом сезоне нет команд с трекером.</p>';
+  if (!leader && entries.length) return '<p class="race-empty">В этом сезоне нет команд с трекером.</p>';
   const tied = teams.filter(team => team.progress === leader.progress).length;
   if (!leader) return '<p class="race-empty">Команды еще не сформированы</p>';
   const legacyNames = ['Красная', 'Синяя', 'Бирюзовая', 'Фиолетовая', 'Оранжевая', 'Желтая', 'Розовая', 'Белая', 'Серая', 'Черная'];
@@ -1302,7 +1317,7 @@ function teamRating() {
   </div>
   <ol class="race-positions" aria-label="Рейтинг команд" role="list">
     ${teams.map((team, index) => {
-      const mine = team.name === state.me.team;
+      const mine = team.name === (past?.my_team ?? state.me.team);
       const progress = Math.max(0, Math.min(100, Number(team.progress) || 0));
       return `<li class="race-position ${mine ? 'race-my-team' : ''}" style="${liveryStyle(team)};--team-progress:${progress}%">
         <strong class="race-place">P${String(team.place ?? index + 1).padStart(2, '0')}</strong>
@@ -1364,8 +1379,8 @@ async function saveRaceAvatar(index, button) {
   }
 }
 
-function participantRatings() {
-  const people = state.users.filter(user => user.role !== 'admin').map((user, position) => {
+function participantRatings(past) {
+  const people = (past?.users ?? state.users).filter(user => user.role !== 'admin').map((user, position) => {
     let index = user.id == null ? position % raceAvatars.length : 0;
     for (const character of String(user.id ?? '')) index = (index * 31 + character.codePointAt(0)) % raceAvatars.length;
     const saved = user.id === state.me.id ? state.me.rating_avatar : user.rating_avatar;
@@ -1376,6 +1391,8 @@ function participantRatings() {
     {key: 'progress', title: 'Общий рейтинг', max: 100, suffix: '%', emptyLabel: 'Выполнение привычек'},
     {key: 'chances', title: 'Рейтинг шансов', max: 7, suffix: '', emptyLabel: 'Шансы на главный приз'}
   ];
+  // Prize chances are live and are not part of a season snapshot.
+  if (past) boards.pop();
   return `<div class="race-people">${boards.map(({key, title, max, suffix, emptyLabel}) => {
     let previous = null;
     let place = 0;
