@@ -444,7 +444,7 @@ function finalizeDraw() {
 function questionnaireAdmin() {
   return card('Прием анкет',`<p><a href="${questionnairePath}">Ссылка на анкету</a></p>
     <form data-api="questionnaire_settings" class="form">
-      <label class="field-wrap"><span class="field-label">Закрыть анкеты с даты</span>
+      <label class="field-wrap"><span class="field-label">Закрыть анкеты с даты (МСК)</span>
       <input class="field-input" name="closes_at" type="datetime-local" value="${esc(state.questionnaire_config.closes_at||'')}"></label>
       <button class="btn-secondary">Сохранить</button>
     </form><p><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button></p>`) + adminParticipants();
@@ -709,6 +709,33 @@ function paginate(container, items, size, label, initial = 0) {
   return select;
 }
 
+function registrationClosed() {
+  return state.me.role !== 'admin' && !state.questionnaire.completed && state.questionnaire.globally_closed;
+}
+
+function renderClosedRegistration() {
+  if (location.hash === '#intro') return renderWelcomeBanners(esc(new URL('#cartoon', location.href).href));
+  if (location.hash === '#cartoon') return renderProductIntro();
+  const finished = location.hash === '#thanks';
+  const status = state.distribution?.status === 'approved' ? 'Команды уже сформированы.' : 'Срок подачи анкет истёк.';
+  $('#app').innerHTML = `<main class="login-shell mx-auto">${header(state.me,true)}
+    <section class="login adm-card adm-card-accent">
+      <h1>${finished ? 'Спасибо!' : 'Регистрация завершена'}</h1>
+      ${finished ? '<p>Для заполнения анкеты свяжись с организатором.</p>' : `
+        <p>${status} Если хочешь присоединиться к марафону, свяжись с организатором.</p>
+        <p>А пока предлагаем посмотреть интро — баннеры и анимацию о программе.</p>`}
+      <div class="registration-actions">
+        <button class="btn-${finished ? 'secondary' : 'primary'}" type="button" id="watch-intro">${finished ? 'Посмотреть ещё раз' : 'Посмотреть интро'}</button>
+        <a class="btn-${finished ? 'primary' : 'secondary'}" href="mailto:ekaterina.solovyeva@bgplaw.com?subject=Будь%20в%20форме%20—%20участие%20в%20марафоне">Связаться с организатором</a>
+      </div>
+    </section></main>`;
+  $('#watch-intro').onclick = () => {
+    history.pushState(null, '', new URL('#intro', location.href));
+    render();
+    scrollTo(0, 0);
+  };
+}
+
 function renderWelcomeBanners(startPath = questionnairePath) {
   const benefits = [
     ['Знакомства по интересам', 'Найдешь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
@@ -759,10 +786,10 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       <div class="welcome-banners__goal-light" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__race">
-      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит полумарафон: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни программы.">
+      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит программа: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни сообщества.">
       <svg class="welcome-banners__caption" viewBox="0 0 1572 885" aria-hidden="true">
         <rect x="26" y="57" width="887" height="157" rx="35" fill="#0d181e" style="filter:blur(12px)"/>
-        <text x="80" y="171" fill="white" font-family="Hoves Welcome, sans-serif" font-size="55" font-weight="600" textLength="820" lengthAdjust="spacingAndGlyphs">Как проходит полумарафон</text>
+        <text x="80" y="171" fill="white" font-family="Hoves Welcome, sans-serif" font-size="55" font-weight="600" textLength="732" lengthAdjust="spacingAndGlyphs">Как проходит программа</text>
       </svg>
       <span class="welcome-banners__car-cover" aria-hidden="true"></span>
       <span class="welcome-banners__car" aria-hidden="true"></span>
@@ -809,8 +836,8 @@ function renderWelcomeBanners(startPath = questionnairePath) {
     panel.before(button);
   });
   const finish = $('.welcome-banners__finish');
-  if (startPath === questionnairePath && state.me.role !== 'admin' &&
-      state.questionnaire.can_edit && !state.questionnaire.completed && !state.questionnaire.draft) {
+  if (registrationClosed() || (startPath === questionnairePath && state.me.role !== 'admin' &&
+      state.questionnaire.can_edit && !state.questionnaire.completed && !state.questionnaire.draft)) {
     bindStoryStart(finish);
   }
 
@@ -999,7 +1026,7 @@ function renderProductIntro(courtImages, reveal) {
         <path d="M8 3H5Q2 3 3 9C5 26 21 26 23 9Q24 3 21 3H18M8 2v3M18 2v3M13 21v6a8.5 8.5 0 0 0 17 0v-3"/>
         <circle cx="30" cy="19" r="4.3"/><circle cx="30" cy="19" r=".9" fill="currentColor" stroke="none"/>
       </svg>
-      <span class="product-intro__join-label">Запустить диагностику</span>
+      <span class="product-intro__join-label">${registrationClosed() ? 'Завершить просмотр' : 'Запустить диагностику'}</span>
       <svg viewBox="0 0 26 20" fill="currentColor" aria-hidden="true">
         <path d="M0 1h6l9 9-9 9H0l9-9Zm11 0h6l9 9-9 9h-6l9-9Z"/>
       </svg>
@@ -1309,6 +1336,11 @@ function renderProductIntro(courtImages, reveal) {
   const skip = $('.product-intro__skip');
   skip.addEventListener('click', () => moveFrame(scenes.length - 1 - index));
   join.addEventListener('click', async () => {
+    if (registrationClosed()) {
+      history.pushState(null, '', new URL('#thanks', location.href));
+      render();
+      return;
+    }
     if (join.getAttribute('aria-disabled') === 'true') return;
     ignition.play().catch(() => {});
     skip.disabled = true;
@@ -1372,8 +1404,9 @@ function renderProductIntro(courtImages, reveal) {
     if (history.state?.fromWelcome) {
       history.back();
     } else {
-      history.replaceState(null, '', basePath);
-      renderWelcomeBanners();
+      history.replaceState(null, '', registrationClosed() ? new URL('#intro', location.href) : basePath);
+      if (registrationClosed()) render();
+      else renderWelcomeBanners();
     }
   });
   next.addEventListener('click', () => {
@@ -1389,6 +1422,7 @@ function teamRevealPending() {
 }
 
 function render() {
+  watchRegistration();
   if (state?.me.role === 'admin') rememberAdminForms();
   else {
     adminSection = 'overview';
@@ -1429,16 +1463,7 @@ function render() {
   }
   const user = state.me;
   const questionnaire = state.questionnaire;
-  if (user.role !== 'admin' && !questionnaire.completed && questionnaire.globally_closed) {
-    $('#app').innerHTML = `<main class="login-shell mx-auto">${header(user,true)}
-      <section class="login adm-card adm-card-accent">
-        <h1>Регистрация завершена</h1>
-        <p>${state.distribution?.status === 'approved' ? 'Команды уже сформированы.' : 'Срок подачи анкет истек.'}
-        Чтобы узнать, можно ли присоединиться, обратитесь к организаторам марафона.</p>
-        <button class="btn-secondary" onclick="location.reload()">Проверить статус</button>
-      </section></main>`;
-    return;
-  }
+  if (registrationClosed()) return renderClosedRegistration();
   const localDraft = user.role !== 'admin' && qReadLocalDraft(user.id, questionnaire);
   const hasDraft = questionnaire.draft || localDraft;
   if (pulseMode && location.pathname === basePath && hasDraft && !questionnaire.completed && questionnaire.can_edit) {
@@ -2272,6 +2297,66 @@ const qDiagnosticPrompts = {
   'recovery-rest': 'Какие занятия помогают вам восстановить силы?'
 };
 let questionnaire = null;
+let registrationWatch = null;
+
+function watchRegistration() {
+  const status = state?.questionnaire;
+  const editing = location.pathname === questionnairePath &&
+    new URLSearchParams(location.search).get('edit') === '1';
+  const owner = status?.can_edit && state.me.role !== 'admin' && (!status.completed || editing)
+    ? state.me.id : null;
+  if (registrationWatch?.owner === owner) return;
+  clearTimeout(registrationWatch?.timer);
+  registrationWatch = null;
+  if (owner === null) return;
+  registrationWatch = {owner};
+  scheduleRegistrationCheck(status.seconds_to_close);
+}
+
+function scheduleRegistrationCheck(seconds) {
+  const watch = registrationWatch;
+  if (!watch) return;
+  clearTimeout(watch.timer);
+  const delay = Math.min(10, seconds ?? 10) * 1000;
+  watch.timer = setTimeout(checkRegistration, delay);
+}
+
+async function checkRegistration() {
+  const watch = registrationWatch;
+  if (!watch || watch.pending || document.hidden) return;
+  watch.pending = true;
+  let seconds;
+  try {
+    const status = await api('questionnaire_status', null, {cache:'no-store'});
+    if (registrationWatch !== watch || state?.me.id !== watch.owner || questionnaire?.submitting) return;
+    if (status.owner !== watch.owner || status.completed !== state.questionnaire.completed) {
+      location.reload();
+      return;
+    }
+    if (!status.globally_closed) {
+      seconds = status.seconds_to_close;
+      return;
+    }
+    if (status.completed) {
+      location.reload();
+      return;
+    }
+    clearTimeout(questionnaire?.timer);
+    questionnaire = null;
+    Object.assign(state.questionnaire, {globally_closed:true, can_edit:false});
+    state.distribution = {...state.distribution, status:status.distribution_status};
+    render();
+  } catch {
+    // A temporary connection failure must leave the participant's draft intact.
+  } finally {
+    watch.pending = false;
+    if (registrationWatch === watch) scheduleRegistrationCheck(seconds);
+  }
+}
+
+window.addEventListener('pageshow', event => {
+  if (event.persisted) checkRegistration();
+});
 
 function qDraftKey(owner) {
   return `keepfit:questionnaire:${basePath}:${owner}`;
@@ -2296,6 +2381,7 @@ window.addEventListener('online', () => {
 });
 
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) checkRegistration();
   if (document.visibilityState === 'hidden' && questionnaire?.timer) qSaveDraft(questionnaire);
   const flow = questionnaire;
   if (document.visibilityState === 'visible' && flow && !flow.submitting && !state.questionnaire.completed &&
@@ -2805,6 +2891,9 @@ function qSaveDraft(flow) {
       if (questionnaire !== flow || state?.me.id !== flow.owner) return;
       const previousLocks = state.questionnaire.locked_seasons || [];
       state.questionnaire = result.questionnaire;
+      if (result.questionnaire.seconds_to_close != null && result.questionnaire.seconds_to_close < 10) {
+        scheduleRegistrationCheck(result.questionnaire.seconds_to_close);
+      }
       if (!flow.submitting && (result.questionnaire.locked_seasons || []).some(key => !previousLocks.includes(key))) {
         questionnaire = null;
         render();
@@ -2814,6 +2903,7 @@ function qSaveDraft(flow) {
       flow.unsynced = false;
       if (!flow.submitting) qSaveStatus(flow, 'Черновик сохранен');
     } catch (error) {
+      if (error.status === 403 && questionnaire === flow) checkRegistration();
       if (payload.changed_at !== flow.changedAt || flow.submitting) return;
       const message = flow.savedLocally ? 'Черновик сохранен в браузере. ' : '';
       qSaveStatus(flow, message + 'Не удалось синхронизировать. ' + error.message, true);
@@ -2991,6 +3081,7 @@ function bindQuestionnaire() {
       } catch {}
     } catch (error) {
       flow.submitting = false;
+      if (error.status === 403) checkRegistration();
       buttons.forEach(button => { button.disabled = false; });
       qSaveStatus(flow, '');
       if (flow.unsynced) qSaveDraft(flow);
@@ -3246,7 +3337,7 @@ function preparationStart() {
   const date = homeDate(start);
   const days = (date - homeDate(today)) / 86400000;
   const unit = {one: 'день', few: 'дня', many: 'дней'}[new Intl.PluralRules('ru').select(days)];
-  const label = days < 0 ? 'Полумарафон стартовал' : days === 0 ? 'Старт сегодня'
+  const label = days < 0 ? 'Сезон стартовал' : days === 0 ? 'Старт сегодня'
     : days === 1 ? 'Старт завтра' : `До старта ${days} ${unit}`;
   const formatted = date.toLocaleDateString('ru-RU', {
     day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
@@ -3259,6 +3350,7 @@ const planPencil = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 </svg>`;
 
 function actionEditDeadline(key) {
+  if (key === 'nutrition') return 'закрытия сбора анкет или начала сезона';
   const start = state.marathon?.items?.[key]?.start;
   if (!start) return 'начала сезона';
   const zone = state.marathon.timezone;
@@ -3441,7 +3533,7 @@ function preparationPage() {
       <h1 id="prep-title">${next}</h1>
       <p>${description}</p>
       ${ready ? '<button class="prep-link" onclick="showPreparationGoals()">Открыть план действий →</button>' : `<button class="prep-action" onclick="showPreparationGoals()">${hasActions ? 'Настроить ежедневные действия' : 'Открыть план'} →</button>`}
-      ${!ready && hasActions ? '<small>После этого твоя подготовка к полумарафону будет завершена.</small>' : ''}
+      ${!ready && hasActions ? '<small>После этого твоя подготовка к программе будет завершена.</small>' : ''}
     </div>
     <div class="prep-start-date">${preparationStart()}</div>
   </section>
@@ -3455,15 +3547,14 @@ function preparationPage() {
     <h2 id="prep-team-title">Моя команда</h2>
     ${teamRevealPending() ? `<button type="button" class="prep-link prep-reveal" onclick="go('pit-stop')">Узнать, в какой я команде</button>` : `
     <p class="prep-status" role="status">${teamStatus}</p>
-    ${teamsApproved ? '<a class="prep-link" href="mailto:ekaterina.solovyeva@bgplaw.com?subject=Полумарафон%20—%20распределение%20по%20командам">Связаться с организаторами →</a>' : ''}
+    ${teamsApproved ? '<a class="prep-link" href="mailto:ekaterina.solovyeva@bgplaw.com?subject=Будь%20в%20форме%20—%20распределение%20по%20командам">Связаться с организаторами →</a>' : ''}
     `}
   </section>
   <section class="prep-info" aria-labelledby="prep-info-title">
-    <h2 id="prep-info-title">Все о полумарафоне</h2>
+    <h2 id="prep-info-title">Узнать больше</h2>
     <div class="prep-grid">
-      ${tile('rules', 'Правила участия', 'showPreparationRules', preparationDone('rules') ? 'Изучено' : 'Открыть')}
-      ${tile('prize', 'Призы и система шансов', 'showPreparationPrize', preparationDone('prize') ? 'Изучено' : 'Подробнее')}
-      ${tile('expert', 'Участие в роли эксперта', 'showPreparationExpert', applied ? 'Заявка подана' : 'Подать заявку')}
+      ${tile('rules', 'Как всё устроено', 'showPreparationRules', preparationDone('rules') ? 'Изучено' : 'Подробнее')}
+      ${tile('expert', 'Стать экспертом', 'showPreparationExpert', applied ? 'Заявка подана' : 'Подать заявку')}
     </div>
   </section>
   </div>`;
@@ -3536,7 +3627,7 @@ function showPreparationGoals(seasonKey, position = 0) {
           <h3 id="${group}-title">${planIcon(key, position)}${esc(name.replace(/\.$/, ''))}</h3>
           ${locked ? '' : `<button type="button" class="plan-edit" aria-label="Изменить выбранное действие">${planPencil}</button>`}
           <div class="plan-options">
-            ${locked ? '<p>Сезон уже начался. План доступен для просмотра.</p>' : `
+            ${locked ? '' : `
               <strong>Что именно ты будешь делать каждый день?</strong>
               ${suggestions.map((text, i) => choice(i, text, false)).join('')}
               ${choice(-1, custom, true)}
@@ -3551,13 +3642,18 @@ function showPreparationGoals(seasonKey, position = 0) {
     }).join('');
     return `<div class="plan-season">${cards}</div>`;
   }).join('');
-  const dialog = showModal('Настрой свои ежедневные <em>действия</em>', `
-    <p class="plan-intro">Для каждой привычки выбери действие на каждый день или напиши своё.</p>
+  const readOnly = locked_seasons.includes(current);
+  const dialog = showModal(readOnly ? 'Мои ежедневные <em>действия</em>' : 'Настрой свои ежедневные <em>действия</em>', `
+    <p class="plan-intro">${readOnly
+      ? (current === 'nutrition' && state.questionnaire.globally_closed
+        ? 'Сбор анкет завершён. Действия первого сезона изменить нельзя.'
+        : 'Сезон уже начался. Изменить действия нельзя.')
+      : 'Для каждой привычки выбери действие на каждый день или напиши своё.'}</p>
     <div class="plan-tips">
       <details class="plan-tip">
         <summary>Как сформулировать действие?</summary>
         <p>Напиши, что и сколько будешь делать. Укажи, как часто или в какой момент дня. Например, «Гулять 15 минут после обеда».</p>
-        <p>Выбирай нагрузку, с которой справишься даже в загруженный день. Менять действия можно до начала соответствующего сезона.</p>
+        <p>Менять действия можно до начала соответствующего сезона. Для первого сезона редактирование также закрывается при завершении сбора анкет.</p>
       </details>
       <button type="button" aria-haspopup="dialog">А если я хочу выполнять действие не каждый день?</button>
     </div>
@@ -3683,11 +3779,11 @@ function showPreparationRules() {
   const missed = [4, 9, 13, 18, 20];
   const days = Array.from({length: 21}, (_, i) =>
     `<span class="${missed.includes(i + 1) ? 'missed' : ''}">${i + 1}</span>`).join('');
-  preparationDialog('rules', 'Правила игры', `<div class="game-rules">
+  preparationDialog('rules', 'Как всё устроено', `<div class="game-rules">
     <p tabindex="-1" autofocus>«Будь в форме» — это <b>63 дня</b> работы над привычками вместе с коллегами. Ты выбираешь цели и темп, а каждый день отмечаешь результат.</p>
     <details open>
-      <summary><span>01</span>Как устроен полумарафон?</summary>
-      <p>Полумарафон состоит из <b>3 сезонов по 21 дню</b>. В каждом сезоне ты осваиваешь новые привычки и поддерживаешь предыдущие.</p>
+      <summary><span>01</span>Как устроена программа?</summary>
+      <p>Программа состоит из <b>3 сезонов по 21 дню</b>. В каждом сезоне ты осваиваешь новые привычки и закрепляешь предыдущие.</p>
       <ol class="rules-seasons">
         <li><span>1–21</span><div><b>Питание</b>Выбери, что хочешь изменить в своем рационе.</div></li>
         <li><span>22–42</span><div><b>Движение</b>Сохраняй привычки в питании.</div></li>
@@ -3715,7 +3811,7 @@ function showPreparationRules() {
     </details>
     <details>
       <summary><span>05</span>Что делать, если я забыл поставить отметку?</summary>
-      <p>Внеси результат в личном кабинете задним числом. На это есть <b>7 календарных дней</b>.</p>
+      <p>В личном кабинете можно менять отметки за <b>сегодня, вчера и позавчера</b>.</p>
     </details>
     <details>
       <summary><span>06</span>Сколько дней можно пропустить за сезон?</summary>
@@ -3746,52 +3842,43 @@ function showPreparationRules() {
       <p>Заполни анкету «Стать экспертом», если хочешь поделиться опытом или увлечением. В разделе «Эксперты BGP» можно познакомиться с коллегами, которые разбираются в питании, движении и восстановлении.</p>
     </details>
     <details>
-      <summary><span>11</span>Как получить билеты на розыгрыш главного приза?</summary>
-      <p>За полумарафон можно получить <b>до 7 шансов</b> выиграть главный приз. Каждый шанс — 1 билет в финальном розыгрыше.</p>
+      <summary><span>11</span>Какой главный приз и кто может его выиграть?</summary>
+      <p>Главный приз — <b>авиабилеты</b>. Их может выиграть любой участник «Будь в форме» независимо от уровня подготовки, физических возможностей и выбранных привычек.</p>
+    </details>
+    <details>
+      <summary><span>12</span>Как заработать шансы на выигрыш?</summary>
+      <p>За 3 сезона можно заработать <b>до 7 шансов</b>.</p>
       <ul>
         <li>Выполняй основные привычки не менее чем в 75% дней каждого зачетного периода.</li>
-        <li>Участвуй в проекте как эксперт.</li>
-        <li>Представь свои достижения коллегам.</li>
+        <li>Участвуй в проекте как эксперт и делись опытом с коллегами.</li>
+        <li>В конце программы представь коллегам свои результаты.</li>
       </ul>
-      <p>Чем больше билетов, тем выше вероятность выигрыша. Главный приз получит 1 участник.</p>
+      ${state.draw.finalized ? '' : '<p class="small">Организаторы еще уточнят, сколько шансов и когда начислят за каждое достижение, как подтвердить свой вклад и в каком порядке пройдет розыгрыш.</p>'}
     </details>
     <details>
-      <summary><span>12</span>Как подвести итоги полумарафона?</summary>
-      <p>Сравни результаты со своими целями и реши, какие привычки хочешь сохранить.</p>
-      <p>На «Открытом микрофоне» расскажи коллегам, что ты попробовал за время полумарафона, что открыл для себя и каких результатов достиг.</p>
+      <summary><span>13</span>Почему учитываются разные достижения?</summary>
+      <p>У каждого свой уровень подготовки. Чтобы заработать шансы, не обязательно ставить спортивные рекорды. Важны и регулярная работа над привычками, и помощь коллегам.</p>
     </details>
-  </div>`, 'Правила понятны');
-}
-
-function showPreparationPrize() {
-  preparationDialog('prize', 'Главный приз', `<div class="prize-rules">
-    <p tabindex="-1" autofocus>Выиграть авиабилеты может каждый участник «Будь в форме». Уровень подготовки, физические возможности и выбор привычек не ограничивают твои шансы.</p>
-    <div class="prize-score">
-      <strong>Твои шансы — ${state.me.chances} из 7</strong>
-      <p class="small">${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' :
-        'Пока это предварительное число.'}</p>
-    </div>
-    <h3>Как заработать шансы</h3>
-    <ul>
-      <li><b>Личный прогресс.</b> Выполняй выбранные привычки в течение 3 сезонов.</li>
-      <li><b>Экспертный вклад.</b> Участвуй в проекте как эксперт и делись знаниями и опытом с коллегами.</li>
-      <li><b>Личные достижения.</b> Представь свои результаты в конце полумарафона.</li>
-    </ul>
-    <h3>Как проходит розыгрыш</h3>
-    <p>За каждый шанс ты получаешь 1 билет в финальном розыгрыше. Всего можно собрать до семи билетов. У каждого билета одинаковая вероятность выиграть.</p>
     <details>
-      <summary>Пример розыгрыша</summary>
+      <summary><span>14</span>Сколько шансов у меня сейчас?</summary>
+      <p class="prize-score"><strong>Твои шансы — ${state.me.chances} из 7</strong><br>
+        ${state.draw.finalized ? 'Организаторы подтвердили итоговое количество шансов.' : 'Пока это предварительное число.'}</p>
+    </details>
+    <details>
+      <summary><span>15</span>Как проходит розыгрыш главного приза?</summary>
+      <p>Каждый шанс дает <b>1 билет</b> в финальном розыгрыше. Все билеты имеют одинаковую вероятность выиграть. Победитель будет один.</p>
+      <p>Например, у четырех участников разное количество билетов.</p>
       ${[1, 3, 5, 7].map((count, i) => `<div class="prize-example">
         <span>Участник ${'АБВГ'[i]}</span><meter aria-label="Шансы участника ${'АБВГ'[i]}" value="${count}" max="7"></meter>
         <b>${count} из 7</b></div>`).join('')}
       <p>Участник А может выиграть даже с 1 билетом. У участника Г 7 билетов, поэтому его вероятность победы в 7 раз выше.</p>
     </details>
     <details>
-      <summary>Почему учитываются разные достижения</summary>
-      <p>Так у людей с разной подготовкой равные условия. Важны регулярность и последовательность, а спортивные рекорды необязательны. Ты сам выбираешь, насколько активно участвовать. Делиться опытом и поддерживать коллег тоже ценно. Зарабатывать шансы можно на протяжении всего полумарафона.</p>
+      <summary><span>16</span>Как подвести итоги программы?</summary>
+      <p>Сравни результаты со своими целями и реши, какие привычки хочешь сохранить.</p>
+      <p>На «Открытом микрофоне» расскажи коллегам, что ты попробовал за время программы, что открыл для себя и каких результатов достиг.</p>
     </details>
-    ${state.draw.finalized ? '' : `<p class="small">Организаторам еще предстоит уточнить, как распределяются 7 шансов, за что и когда их начисляют, сколько дней можно пропустить, как подтвердить экспертный вклад и личные достижения и в каком порядке пройдет розыгрыш.</p>`}
-  </div>`, 'Условия понятны');
+  </div>`, 'Правила понятны');
 }
 
 const expertTopics = qKeys.map((key, i) => [key, qStages[i]]);
@@ -4173,7 +4260,7 @@ function homeWeekCard(today) {
     </div>
     ${rows ? `<div class="home-week-labels">${headings}</div>${rows}` : '<p>Пока нет привычек для этого сезона.</p>'}
     ${closed ? '<p class="home-tracker-help">Сезон завершен. Отметки доступны только для просмотра.</p>' :
-      rows && availableCount ? '<p class="home-tracker-help">Можно менять отметки за сегодня и 7 предыдущих календарных дней.</p>' : ''}
+      rows && availableCount ? '<p class="home-tracker-help">Можно менять отметки за сегодня и 2 предыдущих календарных дня.</p>' : ''}
   </section>`;
 }
 

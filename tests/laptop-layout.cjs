@@ -66,9 +66,24 @@ async function fixture(screen, pattern) {
   api=async()=>({answers,completed:true,messages:state.users.map(u=>({name:u.name,date:'2026-12-01',text:fill(1000)}))});
   const step=qRoute(answers).find(s=>s.id===(screen==='extras'?'review':screen));
   if(screen==='registration'){
-    if(variant==='closed'){
-      state.questionnaire={completed:false,globally_closed:true,can_edit:false};
-      render();
+    if(variant==='closed' || variant==='started'){
+      if(variant==='started'){
+        me.id='registration-test';
+        state.distribution.status='draft';
+        state.questionnaire={completed:false,can_edit:true,draft:true,draft_position:'nutrition',
+          answers:{},seconds_to_close:0.01};
+        api=async action=>action==='questionnaire_status'
+          ? {owner:me.id,completed:false,globally_closed:true}
+          : {questionnaire:state.questionnaire};
+        render();
+        if(!$('#questionnaire-form'))throw Error('Missing open questionnaire');
+        await new Promise(resolve=>setTimeout(resolve,60));
+        localStorage.removeItem(qDraftKey(me.id));
+        if(questionnaire || registrationWatch)throw Error('Active questionnaire after deadline');
+      }else{
+        state.questionnaire={completed:false,globally_closed:true,can_edit:false};
+        render();
+      }
       if(!$('#app').textContent.includes('Регистрация завершена') || $('.home-cell,.nav,#questionnaire-form'))
         throw Error('Closed registration leaked dashboard or form');
     }else if(variant==='assign'){
@@ -253,7 +268,7 @@ async function fixture(screen, pattern) {
        route.querySelector('thead th:first-child h2')?.textContent!=='Мой маршрут регулярных действий' ||
        route.textContent.includes('Мои привычки') ||
        stops.length!==3 || !team.matches('.prep-team') || !info.matches('.prep-info') ||
-       info.querySelectorAll('.prep-tile').length!==3)
+       info.querySelectorAll('.prep-tile').length!==2 || info.querySelector('.prep-tile-prize'))
       throw Error('Incorrect preparation structure');
     const contact=team.querySelector('a[href^="mailto:ekaterina.solovyeva@bgplaw.com"]');
     if(variant==='unassigned' ? !contact : contact || !team.textContent.includes('формируются'))
@@ -299,7 +314,7 @@ async function fixture(screen, pattern) {
         return state;
       };
       const openTask=index=>{
-        const action=['Goals','Rules','Prize','Expert'][index];
+        const action=['Goals','Rules','Expert'][index];
         document.querySelector('.prep [onclick="showPreparation'+action+'()"]').click();
         return document.querySelector('dialog[open]');
       };
@@ -423,8 +438,8 @@ async function fixture(screen, pattern) {
         throw Error('Unexpected questionnaire edit link in daily actions');
       goals.querySelector('form[method="dialog"] button').click();
       await Promise.resolve();
-      const order=pattern==='Ж' ? [0,1,2,3] : [2,0,3,1];
-      for(let n=0;n<=4;n++){
+      const order=pattern==='Ж' ? [0,1,2] : [2,0,1];
+      for(let n=0;n<=order.length;n++){
         const done=order.slice(0,n);
         const value=2+Number(done.includes(0));
         const progress=document.querySelector('.prep-summary progress');
@@ -434,22 +449,18 @@ async function fixture(screen, pattern) {
            document.querySelector('.prep-summary b').textContent!==value+' из 3' ||
            (next ? action?.getAttribute('onclick')!=='showPreparation'+next+'()' : action))
           throw Error('Incorrect preparation progress or next step at '+n);
-        for(const [i,key] of ['rules','prize','expert'].entries()){
+        for(const [i,key] of ['rules','expert'].entries()){
           if(document.querySelector('.prep-tile-'+key).classList.contains('is-done')!==done.includes(i+1))
             throw Error('Incorrect status for '+key);
         }
-        if(n===4)break;
-        let dialog=order[n]===2
-          ? (document.querySelector('.prep-tile-prize').click(), document.querySelector('dialog[open]'))
-          : openTask(order[n]);
-        if(order[n]===1 || order[n]===2){
-          const items=dialog.querySelectorAll('.game-rules ul li, .prize-rules ul li');
+        if(n===order.length)break;
+        let dialog=openTask(order[n]);
+        if(order[n]===1){
+          const items=dialog.querySelectorAll('.game-rules ul li');
           if(!items.length || [...items].some(item=>getComputedStyle(item).listStyleType!=='square'))
             throw Error('Expected square list markers');
-        }
-        if(order[n]===1){
           const sections=dialog.querySelectorAll('.game-rules details');
-          if(sections.length!==12 || !sections[0].open || dialog.scrollTop>0)
+          if(sections.length!==16 || !sections[0].open || dialog.scrollTop>0)
             throw Error('Incorrect rules overview');
           for(const section of sections){
             const question=section.querySelector('summary');
@@ -462,17 +473,14 @@ async function fixture(screen, pattern) {
           if(dialog.querySelectorAll('.rules-example span:not(.missed)').length!==16 ||
              dialog.querySelectorAll('.rules-example .missed').length!==5)
             throw Error('Incorrect 21-day example');
-        }
-        if(order[n]===2){
           if(!dialog.querySelector('.prize-score').textContent.includes(state.me.chances+' из 7') ||
-             dialog.querySelectorAll('.prize-rules li').length!==3 || dialog.scrollTop>0)
-            throw Error('Incorrect prize conditions or initial scroll');
-          dialog.querySelector('.prize-rules summary').click();
+             !dialog.querySelector('.game-rules').textContent.includes('авиабилеты'))
+            throw Error('Missing prize or personal chances');
           if([...dialog.querySelectorAll('details[open] meter')].map(m=>m.value).join()!=='1,3,5,7' ||
              dialog.scrollWidth>dialog.clientWidth)
             throw Error('Incorrect prize example');
         }
-        if(order[n]===3){
+        if(order[n]===2){
           let form=dialog.querySelector('.prep-expert');
           const advance=()=>form.querySelector('button.btn-primary').click();
           advance();
@@ -484,12 +492,12 @@ async function fixture(screen, pattern) {
           dialog.close();
           const owner=state.me.id;
           state.me.id='another-member';
-          const other=openTask(3);
+          const other=openTask(2);
           if(other.querySelector('textarea').value || other.querySelector('input:checked'))
             throw Error('Expert draft leaked to another account');
           other.close();
           state.me.id=owner;
-          dialog=openTask(3);
+          dialog=openTask(2);
           form=dialog.querySelector('.prep-expert');
           if(form.querySelector('progress').value!==2 || form.elements.experience.value!=='Бег' ||
              !form.querySelector('[name=topics]:checked'))throw Error('Missing unfinished expert draft');
@@ -510,7 +518,7 @@ async function fixture(screen, pattern) {
           if(state.expert_draft?.experience!=='Бег' || state.expert_application)
             throw Error('Expected only a draft after reconnecting');
           localStorage.removeItem(expertDraftContext().key);
-          dialog=openTask(3);
+          dialog=openTask(2);
           form=dialog.querySelector('.prep-expert');
           if(form.querySelector('progress').value!==4 || form.elements.recommendations.value!=='Иван' ||
              !form.querySelector('[name=formats]:checked'))throw Error('Lost offline expert application');
@@ -537,12 +545,12 @@ async function fixture(screen, pattern) {
         }else dialog.querySelector('.prep-confirm').click();
         await new Promise(resolve=>setTimeout(resolve,0));
         if(dialog.open)throw Error('Task dialog still open '+n+' '+dialog.querySelector('[role=alert]')?.textContent);
-        if(order[n]===3){
+        if(order[n]===2){
           const thanks=document.querySelector('dialog[open]');
           if(!thanks?.textContent.includes('Спасибо, что готов'))throw Error('Missing expert confirmation');
           thanks.close();
           state.expert_application.updated_at='2026-12-16T10:00:00Z';
-          const submitted=openTask(3);
+          const submitted=openTask(2);
           if(submitted.querySelector('progress').value!==1 || submitted.querySelector('[name=recommendations]').value!=='Иван')
             throw Error('Expected submitted application without draft');
           submitted.querySelector('.prep-expert .btn-primary').click();
@@ -550,7 +558,7 @@ async function fixture(screen, pattern) {
           edit.value='Бег и плавание';
           edit.dispatchEvent(new Event('input',{bubbles:true}));
           submitted.close();
-          const resumed=openTask(3);
+          const resumed=openTask(2);
           if(resumed.querySelector('[name=experience]').value!==edit.value || state.expert_application.experience!=='Бег')
             throw Error('Expected separate draft for edited expert application');
           resumed.close();
@@ -561,7 +569,7 @@ async function fixture(screen, pattern) {
           if(state.expert_draft?.experience!==edit.value)throw Error('Missing expert sync at login');
           state.expert_draft=null;
           state.expert_application.updated_at='2026-12-16T11:00:00Z';
-          const latest=openTask(3);
+          const latest=openTask(2);
           if(latest.querySelector('[name=experience]').value!=='Бег')throw Error('Stale expert draft');
           latest.close();
         }
@@ -963,6 +971,7 @@ function check() {
 async function run(){
   const {targetId}=await call('Target.createTarget',{url:'about:blank'});
   sessionId=(await call('Target.attachToTarget',{targetId,flatten:true})).sessionId;
+  await call('Page.bringToFront');
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
@@ -1003,7 +1012,7 @@ async function run(){
     for(let i=0;i<4;i++)screens.push('habits-'+key+':'+i);
   }
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
-  screens.push('registration:closed','registration:assign','registration:active','registration:finished');
+  screens.push('registration:closed','registration:started','registration:assign','registration:active','registration:finished');
   screens.push('admin:report','achievements:history','home:disabled','home:closed','rating:tie','people:disabled','pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
   screens.push('rating:history');
   const desktopScreens=[...screens,'legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
@@ -1029,6 +1038,21 @@ async function run(){
         if(errors.length){console.log(width,height,pattern[0],screen,errors);process.exitCode=1;}
       }
     }
+  }
+  if(!process.env.LAYOUT_SCREEN || 'registration:closed'.startsWith(process.env.LAYOUT_SCREEN)){
+    await evaluate(`(async()=>{
+      await fixture('registration:closed','Ответ ');
+      const contact='.registration-actions a[href^="mailto:ekaterina.solovyeva@bgplaw.com"]';
+      if(!$(contact))throw Error('Missing organizer contact');
+      $('#watch-intro').click();
+      $('.welcome-banners__cta').click();
+      for(let i=0;i<100 && !$('.product-intro');i++)await new Promise(r=>setTimeout(r,50));
+      $('.product-intro__skip').click();
+      $('.product-intro__join').click();
+      if(!$(contact) || $('.login h1')?.textContent!=='Спасибо!' || $('#questionnaire-form'))
+        throw Error('Expected organizer contact after intro');
+      history.replaceState(null,'',location.href.split('#')[0]);
+    })()`);
   }
   if(!process.env.LAYOUT_SCREEN || 'admin'.startsWith(process.env.LAYOUT_SCREEN)){
     for(const width of [320,390]){
@@ -1118,6 +1142,20 @@ async function run(){
            !document.querySelector('.prep-next').textContent.includes('без трекера') ||
            document.documentElement.scrollWidth>innerWidth)
           throw Error('Incorrect preparation without trackers at '+innerWidth);
+        Object.assign(state.questionnaire,{
+          globally_closed:true,can_edit:false,locked_seasons:['nutrition'],
+          plan_habits:{nutrition:[{id:'meal',name:'Ужин'}],movement:[{id:'walk',name:'Прогулка'}]},
+          plan:{nutrition:{meal:{action:'Ужинать без телефона'}}}
+        });
+        render();
+        showPreparationGoals('nutrition');
+        const view=document.querySelector('dialog[open].plan-dialog');
+        if(document.querySelector('.prep-survey a') || !view.querySelector('.plan-intro').textContent.includes('Сбор анкет завершён') ||
+           view.textContent.includes('План доступен только для просмотра') ||
+           !view.textContent.includes('Ужинать без телефона') || view.querySelector('textarea,.plan-edit,.plan-save') ||
+           !view.querySelector('button[value=next]'))
+          throw Error('Closed collection must keep season one read-only and preserve navigation');
+        view.close();
         return true;
       })()`);
       count++;

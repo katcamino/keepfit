@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+date_default_timezone_set('Europe/Moscow');
 require __DIR__ . '/../storage.php';
 require __DIR__ . '/../pulse.php';
 require __DIR__ . '/../habit-route.php';
@@ -128,7 +129,7 @@ function seasonWindow(array $data, string $season): array {
     return [
         'configured' => $configured !== null,
         'start' => array_key_first($dates),
-        'edit_start' => max($start, $today->modify('-7 days'))->format('Y-m-d'),
+        'edit_start' => max($start, $today->modify('-2 days'))->format('Y-m-d'),
         'end' => array_key_last($dates),
         'closed' => $today > $end,
         'day' => max(0, min(21, (int)$start->diff($today)->format('%r%a') + 1)),
@@ -294,14 +295,16 @@ function questionnaireStatus(array $d,array $u):array {
     $now=time();
     $registrationDeadline=empty($cfg['closes_at']) ? false : strtotime($cfg['closes_at']);
     $global=$registrationDeadline!==false&&$registrationDeadline<=$now;
-    if (!$q && ($d['distribution']['status'] ?? '') === 'approved') $global = true;
+    if (($d['distribution']['status'] ?? '') === 'approved') $global = true;
     $locked = [];
     $planHabits = [];
     $preparation = $q['preparation'] ?? [];
     if ($q) {
         foreach (marathonCalendar($d)['items'] as $key => $item) {
             $planHabits[$key] = habits($d, $u['id'], $key);
-            if (in_array($item['status'], ['active','finished'], true) || isset($d['season_results'][$key])) $locked[] = $key;
+            if (($global && $key === array_key_first(MARATHON_SEASONS))
+                || in_array($item['status'], ['active','finished'], true)
+                || isset($d['season_results'][$key])) $locked[] = $key;
             // Older confirmations covered goals only, before participants could set daily actions.
             elseif ($planHabits[$key] && !isset($q['plan'])) unset($preparation['goal']);
         }
@@ -325,8 +328,9 @@ function questionnaireStatus(array $d,array $u):array {
         'draft_changed_at'=>$draft['changed_at']??0,
         'draft_generation'=>($cfg['draft_generation']??'initial').':'.($q['revision']??$q['updated_at']??'new'),
         'locked_seasons'=>$locked,
-        'can_edit'=>$q ? ($deadline===null || $now<$deadline) : !$global,
+        'can_edit'=>!$global && ($deadline===null || $now<$deadline),
         'globally_closed'=>$global,
+        'seconds_to_close'=>$registrationDeadline===false ? null : max(0, $registrationDeadline-$now),
         'edit_deadline'=>$deadline===null ? null : date(DATE_ATOM,$deadline)
     ];
 }
@@ -560,6 +564,16 @@ if (str_starts_with($path, '/api/')) {
     if ($action === 'state') {
         reply(view($d));
     }
+    if ($action === 'questionnaire_status' && !$post) {
+        $status = questionnaireStatus($d, $me);
+        reply([
+            'owner' => $me['id'],
+            'completed' => $status['completed'],
+            'globally_closed' => $status['globally_closed'],
+            'seconds_to_close' => $status['seconds_to_close'],
+            'distribution_status' => $d['distribution']['status'] ?? null,
+        ]);
+    }
     if ($action === 'season_report' && !$post) {
         if ($me['role'] !== 'admin') reply(['error'=>'Итоги доступны только организаторам.'], 403);
         $key = $_GET['season'] ?? '';
@@ -707,7 +721,7 @@ elseif ($action === 'preparation_confirm') {
         $savedSeason = false;
         foreach ($status['plan_habits'] as $season => $items) {
             if (in_array($season, $status['locked_seasons'], true)) {
-                if (isset($submitted[$season])) reply(['error'=>'Сезон уже начался. Обнови страницу.'],409);
+                if (isset($submitted[$season])) reply(['error'=>'Редактирование действий этого сезона закрыто. Обнови страницу.'],409);
                 continue;
             }
             if (!$items) continue;
@@ -953,7 +967,7 @@ elseif ($action === 'check' || $action === 'bot_check') {
         reply(['error'=>'Эту дату нельзя выбрать для отметки'], 422);
     }
     if ($date < $window['edit_start']) {
-        reply(['error'=>'Отметки можно менять только за сегодня и 7 предыдущих календарных дней.'], 422);
+        reply(['error'=>'Отметки можно менять только за сегодня и 2 предыдущих календарных дня.'], 422);
     }
     $season = seasonKey($d);
     $habits = activeTrackerHabits($d, $me['id'], $season);

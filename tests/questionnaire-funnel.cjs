@@ -40,6 +40,17 @@ async function test() {
     const visit = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').visit;
     const draft = {owner:'member', generation:'initial:new', answers:{}, position:'nutrition', changed_at:1};
     const baseline = fs.readFileSync(store);
+    assert.equal((await api('member','state')).marathon.timezone, 'Europe/Moscow');
+    const moscowMinute = offset => new Date(Date.now()+10800000+offset*60000).toISOString().slice(0,16);
+    await api('admin','questionnaire_settings',{closes_at:moscowMinute(2)});
+    const open = await api('member','questionnaire_status');
+    assert.equal(open.globally_closed,false);
+    assert.ok(open.seconds_to_close > 0 && open.seconds_to_close <= 120);
+    await api('member','questionnaire_draft',draft);
+    await api('admin','questionnaire_settings',{closes_at:moscowMinute(-1)});
+    assert.equal((await api('member','questionnaire_status')).globally_closed,true);
+    await api('member','questionnaire_save',draft,403);
+    await api('member','questionnaire_draft',draft,403);
     const closed = JSON.parse(baseline);
     closed.season = 'Питание';
     closed.season_start_date = (await api('member','state')).today;
@@ -51,6 +62,7 @@ async function test() {
       }
       fs.writeFileSync(store,JSON.stringify(closed));
       const blocked = await api('member','state');
+      assert.equal((await api('member','questionnaire_status')).globally_closed,true);
       assert.equal(blocked.questionnaire.can_edit,false);
       assert.equal(blocked.questionnaire.globally_closed,true);
       assert.deepEqual(blocked.habits,[]);
@@ -154,23 +166,38 @@ async function test() {
     assert.deepEqual(result.goals,answers.goals);
     assert.equal(result.expert_willingness,'no');
     await testDistribution(api, store);
-    await testTracker(api, store);
-    await testSeasons(api, store);
     const expired = JSON.parse(fs.readFileSync(store));
     expired.questionnaires.member.submitted_at = '2020-01-01T00:00:00Z';
-    fs.writeFileSync(store, JSON.stringify(expired));
-    await api('member','questionnaire_expert',application,403);
-    expired.users.find(u=>u.id==='member').team='';
     fs.writeFileSync(store, JSON.stringify(expired));
     const expiredStatus = (await api('member','state')).questionnaire;
     assert.equal(expiredStatus.can_edit,true);
     assert.equal(expiredStatus.edit_deadline,null);
-    await api('member','questionnaire_expert',{...application,generation:expiredStatus.draft_generation});
-    expired.questionnaire_config.closes_at = '2020-01-02';
-    fs.writeFileSync(store, JSON.stringify(expired));
+    goalTask.generation = expiredStatus.draft_generation;
+    await api('admin','questionnaire_settings',{closes_at:'2020-01-02T00:00'});
     const edit = {...draft,answers,generation:expiredStatus.draft_generation};
+    const closedStatus = (await api('member','state')).questionnaire;
+    assert.equal(closedStatus.can_edit,false);
+    assert.deepEqual(closedStatus.locked_seasons,['nutrition']);
+    await api('member','questionnaire_draft',edit,403);
+    await api('member','questionnaire_save',edit,403);
+    await api('member','preparation_confirm',{...goalTask,plan},409);
+    await api('member','preparation_confirm',{...goalTask,single:true,plan:{nutrition:plan.nutrition}},409);
+    const later = await api('member','preparation_confirm',{...goalTask,plan:{
+      movement:{1:{action:'Гулять вечером'}}, recovery:{1:{action:'Читать перед сном'}}
+    }});
+    assert.deepEqual(later.questionnaire.plan.nutrition,expiredStatus.plan.nutrition);
+    assert.equal(later.questionnaire.plan.movement[1].action,'Гулять вечером');
+    assert.equal(later.questionnaire.plan.recovery[1].action,'Читать перед сном');
+    await api('admin','questionnaire_settings',{closes_at:''});
     await api('member','questionnaire_draft',edit);
     await api('member','questionnaire_save',edit);
+    await testTracker(api, store);
+    await testSeasons(api, store);
+    await api('member','questionnaire_expert',application,403);
+    const unassigned = JSON.parse(fs.readFileSync(store));
+    unassigned.users.find(u=>u.id==='member').team='';
+    fs.writeFileSync(store, JSON.stringify(unassigned));
+    await api('member','questionnaire_expert',{...application,generation:(await api('member','state')).questionnaire.draft_generation});
     await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
     assert.deepEqual((await api('member','state')).questionnaire.preparation,[]);
     assert.equal((await visit()).last,null);
@@ -198,7 +225,8 @@ async function testDistribution(api, store) {
     const registered = await api('member','state');
     assert.ok(registered.me.team);
     assert.ok(registered.distribution.revision);
-    assert.ok(registered.questionnaire.can_edit);
+    assert.equal(registered.questionnaire.can_edit,false);
+    assert.deepEqual(registered.questionnaire.locked_seasons,['nutrition']);
     const late = await api('late','state');
     assert.equal(late.questionnaire.can_edit,false);
     assert.equal(late.questionnaire.draft,true);
@@ -206,6 +234,7 @@ async function testDistribution(api, store) {
     await api('late','bot_check',{done:true},403);
     await api('admin','questionnaire_add_member',{id:'late',team_id:1},422);
     await api('admin','questionnaire_cancel',{});
+    assert.equal((await api('member','state')).questionnaire.can_edit,true);
     assert.equal((await api('late','state')).questionnaire.can_edit,true);
     assert.equal((await api('member','state')).me.team,'');
   } finally { fs.writeFileSync(store,snapshot); }
@@ -250,6 +279,8 @@ async function testTracker(api, store) {
   await api('member','team_chat',{text:'Привет!'});
   assert.equal((await api('member','team_chat')).messages.at(-1).text,'Привет!');
   assert.equal((await read()).successful_days, 1);
+  // Exercise route changes before registration closes, with a test team.
+  update(data => {data.distribution.status = 'draft';});
   const nutrition = {goal:'weight', ids:['weight-1','custom','weight-3'], primary:'custom', custom:'Готовить дома'};
   const answers = {
     goals:{}, nutrition_flow:'garage', garage_scenes:true,
@@ -263,7 +294,12 @@ async function testTracker(api, store) {
   const save = async () => api('member','questionnaire_save',{
     owner:'member', generation:(await read()).questionnaire.draft_generation, answers
   });
-  const mark = (habit, done=true, status=200) => api('member','bot_check',{habit,done},status);
+  const mark = async (habit, done=true, status=200) => {
+    // Marks require approved teams. Reopen collection for the trial edits between marks.
+    update(data => {data.distribution.status = 'approved';});
+    try { return await api('member','bot_check',{habit,done},status); }
+    finally { update(data => {data.distribution.status = 'draft';}); }
+  };
   const saved = await save();
   assert.deepEqual(saved.habits.map(h => h.name), [nutrition.custom, ...['weight-1','weight-3'].map(
     id => catalog.nutrition.weight.find(h => h.id === id).label
@@ -352,6 +388,7 @@ async function testTracker(api, store) {
   const revised = await edit(answers,200);
   assert.equal(revised.questionnaire.answers.habit_route.movement.primary,movementId);
   assert.equal(revised.successful_days,1);
+  update(data => {data.distribution.status = 'approved';});
   await testScores(api, update, initial.today, extra.id);
 }
 
