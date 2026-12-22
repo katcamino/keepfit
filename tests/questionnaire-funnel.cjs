@@ -85,6 +85,16 @@ async function test() {
     await api('member','preparation_confirm',goalTask,422);
     const daily = {action:'Добавлять овощи',amount:'2 порции',when:'За обедом'};
     const plan = {nutrition:{1:daily},movement:{1:{action:'Гулять',amount:'15 минут'}},recovery:{1:{action:'Читать',amount:'10 минут'}}};
+    const nutritionStep = await api('member','preparation_confirm',{...goalTask,plan:{nutrition:plan.nutrition}});
+    assert.equal(nutritionStep.questionnaire.preparation.goal,true);
+    assert.deepEqual(nutritionStep.questionnaire.plan,{nutrition:plan.nutrition});
+    const resaved = await api('member','questionnaire_save',{...draft,generation:confirmation.generation,answers});
+    assert.equal(resaved.questionnaire.preparation.goal,true);
+    confirmation.generation = goalTask.generation = resaved.questionnaire.draft_generation;
+    const movementStep = await api('member','preparation_confirm',{...goalTask,plan:{movement:plan.movement}});
+    assert.deepEqual(movementStep.questionnaire.plan.nutrition,plan.nutrition);
+    assert.equal(movementStep.questionnaire.plan.movement[1].action,'Гулять');
+    assert.equal(movementStep.questionnaire.plan.recovery,undefined);
     await api('member','preparation_confirm',{...goalTask,plan});
     assert.equal((await api('member','state')).habits[0].name,'Добавлять овощи · 2 порции · За обедом');
     const action = 'Добавлять 2 порции овощей за обедом';
@@ -228,6 +238,12 @@ async function testTracker(api, store) {
   await api('member','expert_question',{id:'expert',question:'Как выбрать привычку?'});
   assert.equal(JSON.parse(fs.readFileSync(store)).expert_questions.at(-1).from_user,'member');
   await api('admin','chances',{id:'member',value:3});
+  await api('admin','chances',{id:'member',value:2.5},422);
+  await api('admin','draw',{});
+  await api('admin','chances',{id:'member',value:1},409);
+  assert.equal((await api('admin','state')).users.find(u=>u.id==='member').chances,3);
+  await api('admin','draw_cancel',{});
+  await api('admin','chances',{id:'member',value:'3'});
   assert.equal((await read()).me.chances,3);
   const renamed = await api('member','team_name',{name:'Команда теста'});
   assert.equal(renamed.team_display_name,'Команда теста');
@@ -260,9 +276,19 @@ async function testTracker(api, store) {
     plan:Object.fromEntries(Object.entries(saved.questionnaire.plan_habits)
       .filter(([,items])=>items.length)
       .map(([key,items])=>[key,Object.fromEntries(items.map(h=>[h.id,{action:h.name,amount:'1 раз'}]))]))};
+  const single = {...setup,single:true,plan:{nutrition:{[extra.id]:{action:'Готовить обед дома'}}}};
+  await api('member','preparation_confirm',single);
+  const partial = (await api('member','state')).questionnaire;
+  assert.deepEqual(partial.plan.nutrition,single.plan.nutrition);
+  assert.ok(!partial.preparation.goal);
+  await api('member','preparation_confirm',{...single,plan:{nutrition:{unknown:{action:'Ошибка'}}}},422);
   const configured = await api('member','preparation_confirm',setup);
   assert.deepEqual(configured.habits.map(h=>h.id),saved.habits.map(h=>h.id));
   assert.equal(configured.habits[1].name,extra.name+' · 1 раз');
+  const maintenance = {owner:'member', generation:setup.generation, task:'maintenance',
+    habit:extra.id, origin:'nutrition', season:'movement', enabled:false};
+  await api('member','preparation_confirm',{...maintenance,season:'nutrition'},422);
+  await api('member','preparation_confirm',maintenance);
   await mark('legacy',true,422);
   const optional = await mark(extra.id);
   assert.equal(optional.successful_days, 0);
@@ -291,6 +317,13 @@ async function testTracker(api, store) {
   await mark(main.id,true,422);
   update(data => {data.season = 'Движение';});
   const movement = await read();
+  const keptId = 'keep-nutrition-'+extra.id;
+  assert.ok(!movement.habits.some(h=>h.id===keptId));
+  await mark(keptId,true,422);
+  const restore = {...maintenance,enabled:true,generation:movement.questionnaire.draft_generation};
+  const restored = await api('member','preparation_confirm',restore);
+  assert.equal(restored.habits.find(h=>h.id===keptId).name,extra.name+' · 1 раз');
+  assert.equal((await mark(keptId)).successful_days,0);
   assert.equal(movement.habits[0].name, catalog.movement['movement-daily'][1].label+' · 1 раз');
   assert.equal(movement.successful_days, 0);
   update(data => {data.season = 'Восстановление';});

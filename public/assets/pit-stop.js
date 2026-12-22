@@ -374,7 +374,7 @@
             <div class="pit-lights">${'<i></i>'.repeat(5)}</div>
             <div><small>Время</small><b data-clock>0.00</b> с</div>
           </div>
-          <canvas width="${WIDTH}" height="${HEIGHT}" role="img" aria-label="Пит-лейн с десятью командными гаражами"></canvas>
+          <canvas width="${WIDTH}" height="${HEIGHT}" role="img" aria-label="Пит-лейн с 10 командными гаражами"></canvas>
         </div>
         <h1 id="pit-title">Твой <em>пит-стоп</em></h1>
         <p class="pit-intro">Твоя гоночная команда уже готовится к старту. Мы учли твои цели и подобрали команду с похожими интересами.</p>
@@ -538,7 +538,7 @@
       phase = 'ready';
       result.hidden = next.hidden = replay.hidden = true;
       skip.hidden = false;
-      canvas.setAttribute('aria-label', 'Пит-лейн с десятью командными гаражами');
+      canvas.setAttribute('aria-label', 'Пит-лейн с 10 командными гаражами');
       try { draw(0); } catch { failed(); }
     }
 

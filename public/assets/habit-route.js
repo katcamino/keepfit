@@ -1,9 +1,9 @@
 const qHabitCatalog = JSON.parse(document.getElementById('habit-route-catalog')?.textContent || '{}');
 const qHabitModes = [
-  ['Выбери свой темп', 'Одной привычки достаточно, чтобы начать.'],
-  ['Легкий старт', 'Одна привычка – полноценный старт. Сосредоточимся на одном действии.'],
-  ['Уверенный темп', 'Одна основная привычка идет в зачет, вторая – для личного прогресса.'],
-  ['Спортивный режим', 'Одна привычка идет в зачет, две – для себя. Убедись, что нагрузка тебе подходит. Начать с одной тоже хороший вариант.'],
+  ['Выбери свой темп', '1 направления достаточно, чтобы начать.'],
+  ['Легкий старт', '1 направление – полноценный старт. Сосредоточимся на 1 действии.'],
+  ['Уверенный темп', 'Основное направление идет в зачет, дополнительное – для личного прогресса.'],
+  ['Спортивный режим', 'Основное направление идет в зачет, 2 дополнительных – для себя. Убедись, что нагрузка тебе подходит. Начать с 1 направления тоже хороший вариант.'],
 ];
 function qHabitFocus(answers, key) {
   const [id, title, description] = qGarageChoices[key].find(([id]) => id === answers[key + '_intent']);
@@ -37,7 +37,7 @@ function qHabitError(answers, key) {
   const {ids, primary, custom} = qHabitSelection(answers, key);
   const options = qHabitOptions(answers, key);
   if (!ids.length || ids.length > 3 || new Set(ids).size !== ids.length ||
-      ids.some(id => !options.some(option => option.id === id))) return 'Выбери от одной до трех привычек.';
+      ids.some(id => !options.some(option => option.id === id))) return 'Выбери от 1 до 3 привычек.';
   if (ids.includes('no-tracker')) return ids.length === 1 && primary === null ? '' : 'Проверь выбор трекера.';
   if (!ids.includes(primary)) return 'Выбери основную привычку.';
   if (ids.includes('custom') && (!custom?.trim() || [...custom.trim()].length > 250)) return 'Введите свою привычку (до 250 символов).';
@@ -60,12 +60,12 @@ function qHabitChange(answers, key, id, action) {
   } else if (id === 'no-tracker') {
     ids = [id];
   } else if (ids.length >= 3) {
-    return 'Ты уже выбрал три привычки. Чтобы добавить новую, сначала убери одну из выбранных.';
+    return 'Ты уже выбрал 3 привычки. Чтобы добавить новую, сначала убери 1 из выбранных.';
   } else {
     ids = [...ids.filter(value => value !== 'no-tracker'), id];
   }
   if (!ids.includes(primary)) primary = ids.find(value => value !== 'no-tracker') ?? null;
-  qHabitStore(answers, key, {...choice, ids, primary});
+  qHabitStore(answers, key, {...choice, ids, primary, custom: ids.includes('custom') ? choice.custom : ''});
   return '';
 }
 
@@ -73,7 +73,7 @@ function qHabitGoal(answers, key) {
   return qGarageChoices[key].find(([id]) => id === answers[key + '_intent'])?.[1] || '';
 }
 
-function qHabitChoices(answers, key) {
+function qHabitChoices(answers, key, draft = null) {
   const choice = qHabitSelection(answers, key);
   const options = qHabitOptions(answers, key);
   const satisfied = choice.goal?.endsWith('satisfied');
@@ -81,21 +81,24 @@ function qHabitChoices(answers, key) {
   const [mode, advice] = qHabitModes[Math.min(count, 3)];
   const customAvailable = options.some(({id}) => id === 'custom');
   const customSelected = choice.ids.includes('custom');
+  if (customSelected && !choice.custom?.trim()) draft ??= '';
   const suggestions = options.filter(({id}) => id !== 'custom');
+  if (customSelected && draft === null) suggestions.push({id:'custom', label:choice.custom});
   return `${qHabitFocus(answers, key)}
-    <div class="q-habit-line"><h1 id="q-title" tabindex="-1">${satisfied ? 'Как будем поддерживать результат?' : 'Выбери привычки'}</h1>
+    <div class="q-habit-line"><h1 id="q-title" tabindex="-1">${satisfied ? 'Как будем поддерживать результат?' : 'Над чем хочешь поработать?'}</h1>
       ${satisfied ? '' : `<span class="q-habit-count" aria-live="polite">Выбрано ${count} из 3</span>`}</div>
     <div class="q-habit-grid q-habit-list">${suggestions.map(option => {
       const {id, label} = option;
       const selected = choice.ids.includes(id);
       const main = choice.primary === id;
-      const role = selected && id !== 'no-tracker' ? (main ? 'Основная' : 'Дополнительная') : '';
+      const role = selected && id !== 'no-tracker' ? (main ? 'Основное' : 'Дополнительное') : '';
       const [title, subtitle] = qHabitCardCopy[id] || [label];
-      return `<article class="q-habit-card ${selected ? 'is-selected' : ''} ${main ? 'is-primary' : ''}">
-        <button type="button" class="q-habit-pick" data-habit-pick="${esc(id)}" aria-pressed="${selected}">
-          <span class="q-habit-card-art">
+      const custom = id === 'custom';
+      return `<article class="q-habit-card ${custom ? 'q-own-card' : ''} ${selected ? 'is-selected' : ''} ${main ? 'is-primary' : ''}">
+        <button type="button" class="q-habit-pick" ${custom ? 'data-custom-edit' : `data-habit-pick="${esc(id)}" aria-pressed="${selected}"`}>
+          ${custom ? '' : `<span class="q-habit-card-art">
             <img src="assets/habit-photos/${key}/${esc(id)}.jpg?v=2" alt="" width="313" height="313" decoding="async">
-          </span>
+          </span>`}
           <span class="q-habit-card-copy">
             <span class="q-habit-card-meta">${role}<span class="q-habit-check" aria-hidden="true">${selected ? '✓' : ''}</span></span>
             <strong class="q-habit-card-title">${esc(title)}</strong>
@@ -103,19 +106,22 @@ function qHabitChoices(answers, key) {
           </span>
         </button>
         <div class="q-habit-card-actions">
-          <button type="button" class="q-habit-info" data-habit-info="${esc(id)}" aria-label="Почему это важно? ${esc(label)}"><span aria-hidden="true">ⓘ</span> Почему это важно?</button>
-          ${role === 'Дополнительная' ? `<button class="q-habit-promote" type="button" data-habit-promote="${esc(id)}">Сделать основной</button>` : ''}
+          ${custom ? `<button type="button" data-custom-edit>Изменить</button>
+            <button type="button" data-habit-pick="custom">Удалить</button>` :
+          `<button type="button" class="q-habit-info" data-habit-info="${esc(id)}" aria-label="Почему это важно? ${esc(label)}"><span aria-hidden="true">ⓘ</span> Почему это важно?</button>`}
+          ${role && !main ? `<button class="q-habit-promote" type="button" data-habit-promote="${esc(id)}">Сделать основным</button>` : ''}
         </div>
       </article>`;
     }).join('')}</div>
-    ${customAvailable ? `<div class="q-habit-custom-actions">
-      <button class="btn-secondary q-habit-add" type="button" data-habit-pick="custom" aria-pressed="${customSelected}">${customSelected ? '− Убрать свою привычку' : '+ Добавить свою привычку'}</button>
-      ${customSelected && choice.primary !== 'custom' ? '<button class="btn-secondary" type="button" data-habit-promote="custom">Сделать основной</button>' : ''}
-      ${customSelected && choice.primary === 'custom' ? '<span class="q-habit-count">Основная</span>' : ''}
+    ${customAvailable && !customSelected && draft === null ? `<div class="q-habit-custom-actions">
+      <button class="btn-secondary q-habit-add" type="button" data-custom-edit>+ Добавить свой вариант</button>
     </div>` : ''}
-    ${customSelected ? `<label class="field-wrap q-habit-custom"><span class="field-label">Твоя привычка</span>
-      <input class="field-input" data-habit-custom maxlength="250" value="${esc(choice.custom)}" placeholder="Какое конкретное действие ты хочешь выполнять?">
-      <span class="muted small">Сформулируй привычку так, чтобы было понятно, выполнена она или нет.</span></label>` : ''}
+    ${draft !== null ? `<div class="q-habit-custom">
+      <label class="field-label" for="q-custom">Твой вариант</label>
+      <input class="field-input" id="q-custom" data-habit-custom maxlength="250" value="${esc(draft)}" placeholder="Какое действие ты хочешь выполнять?">
+      <button type="button" class="btn-primary" data-custom-save ${draft.trim() ? '' : 'disabled'}>${customSelected ? 'Сохранить' : 'Добавить'}</button>
+      <button type="button" class="btn-secondary" data-custom-cancel>Отмена</button>
+      <span class="muted small">Сформулируй привычку так, чтобы было понятно, выполнена она или нет.</span></div>` : ''}
     ${count > 0 && !satisfied ? `<div class="q-habit-mode" aria-live="polite">
       <svg viewBox="0 0 100 56" class="q-habit-dial" aria-hidden="true"><path d="M8 48 A42 42 0 0 1 92 48" fill="none" stroke="#675f54" stroke-width="6"/>
       <path d="M13 44l5 1 M29 17l3 5 M50 9v6 M71 17l-3 5 M87 44l-5 1" stroke="currentColor" stroke-width="2"/>
@@ -138,7 +144,6 @@ function qHabitLabels(answers, key) {
 const qSeasonIcons = {
   nutrition: '<path d="M3 3v5a4 4 0 0 0 8 0V3M7 3v18M3 8h8M20 21V3c-4 0-5 4-5 8v3h5"/>',
   movement: '<path d="M2 10v4m3-7v10M8 5v14m0-7h8m0-7v14m3-12v10m3-7v4"/>',
-  check: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/>',
   recovery: '<path d="M20.8 14.3A9.3 9.3 0 0 1 9.7 3.2a9 9 0 1 0 11.1 11.1Z"/>',
 };
 
@@ -152,14 +157,10 @@ const qRouteTitles = {
   'recovery-rest': 'Больше от своего отдыха',
 };
 
-function qRouteHabit({key, main, skipped}, kept = false) {
-  const maintaining = kept || main?.id === 'keep-tracker';
-  const status = maintaining ? 'Поддержание' : key === 'nutrition' || !main ? '' : 'Новая';
-  const label = main?.id === 'custom' ? readable(main.label, 'Своя привычка', 24)
-    : esc((main?.label || skipped?.label || '').replace(/\.$/, ''));
-  return `<div class="q-route-habit ${maintaining ? 'is-kept' : main ? 'is-main' : ''}" data-origin="${key}">
-    ${qRouteIcon('check')}<div>${label}</div>${status ? `<b>${status}</b>` : ''}
-  </div>`;
+function qRouteHabit(key, item, role = '') {
+  const label = item?.id === 'custom' ? readable(item.label, 'Своя привычка', 24)
+    : esc((item?.label || '').replace(/\.$/, ''));
+  return `<li class="q-route-habit${role ? ' ' + role : ''}" data-origin="${key}">${label}</li>`;
 }
 
 function qHabitSummary(answers) {
@@ -174,7 +175,7 @@ function qHabitSummary(answers) {
   });
   return `<div class="q-map-heading">
     <h1 id="q-title" tabindex="-1">Твой персональный<br>маршрут <em>готов!</em></h1>
-    <p class="q-map-status">${qRouteIcon('check')}Диагностика завершена</p>
+    <p class="q-map-status">В личном кабинете ты сможешь добавить новые направления, изменить выбранные привычки или исключить их из режима поддержания.</p>
   </div>
   <q-route-map>
     <ol class="q-map" aria-label="Сезоны">${seasons.map((season, index) => {
@@ -189,9 +190,17 @@ function qHabitSummary(answers) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 6l4 4M4 20l5-1 11-11a2.8 2.8 0 0 0-4-4L5 15z"/></svg>
           </button>
         </div>
-        ${qRouteHabit(season)}
-        ${previous.reverse().map(source => qRouteHabit(source, true)).join('')}
-          ${extras.length ? `<details><summary>Для себя · ${extras.length}</summary><ul>${extras.map(item => `<li>${item.id === 'custom' ? readable(item.label,'Своя привычка',24) : esc(item.label)}</li>`).join('')}</ul></details>` : ''}
+        <section class="q-season-plan">
+          <h3>В этом сезоне</h3>
+          <ul>
+            ${qRouteHabit(key, main || season.skipped, main ? 'is-main' : '')}
+            ${extras.map(item => qRouteHabit(key, item)).join('')}
+          </ul>
+        </section>
+        ${previous.length ? `<section class="q-season-plan is-kept">
+          <h3>Поддерживаем из прошлых сезонов</h3>
+          <ul>${previous.reverse().map(source => qRouteHabit(source.key, source.main)).join('')}</ul>
+        </section>` : ''}
       </li>`;
     }).join('')}</ol>
     <svg class="q-map-line" aria-hidden="true">
@@ -284,7 +293,7 @@ function qHabitPage(flow, screen) {
     <div id="q-habit-body">${body}</div>
     <p class="error" role="alert" id="q-error" ${flow.error ? '' : 'hidden'}>${esc(flow.error)}</p>
     <div class="q-controls">
-      ${reviewing ? '<button type="button" id="q-reselect">←　Вернуться к выбору целей</button>' : ''}
+      ${reviewing ? '<button type="button" id="q-reselect">←　Вернуться к началу выбора целей</button>' : ''}
       <button class="btn-primary${previewRoute ? ' q-preview-route' : ''}" type="submit" ${picking && qHabitError(answers, screen.key) ? 'disabled' : ''}>${label}</button>
       <p class="muted small ${reviewing ? 'q-diagnostic-save' : ''}" role="status" id="q-save-status" ${reviewing && !flow.saveFailed ? 'hidden' : ''}>${esc(flow.status)}</p>
       <button class="btn-secondary" type="button" id="q-retry" ${flow.saveFailed ? '' : 'hidden'}>Повторить сохранение черновика</button></div>
@@ -318,7 +327,7 @@ function bindQHabitChoices(flow, screen, form, showError) {
   const body = $('#q-habit-body');
   const next = form.querySelector('[type=submit]');
   const {key} = screen;
-  const refresh = () => { next.disabled = Boolean(qHabitError(flow.answers, key)); };
+  const refresh = () => { next.disabled = Boolean(body.querySelector("[data-habit-custom]") || qHabitError(flow.answers, key)); };
   body.onclick = event => {
     if (flow.submitting) return;
     const button = event.target.closest('button');
@@ -337,34 +346,63 @@ function bindQHabitChoices(flow, screen, form, showError) {
       };
       return;
     }
-    const id = habitPick || habitPromote;
-    if (!id) return;
-    const error = qHabitChange(flow.answers, key, id, habitPromote ? 'promote' : 'pick');
-    showError(error);
-    if (error) return;
+
+    const choice = qHabitSelection(flow.answers, key);
+    const input = body.querySelector('[data-habit-custom]');
+    let draft = input?.value ?? null;
+    let id = habitPick || habitPromote;
+    let changed = true;
+    showError('');
+    if (button.hasAttribute('data-custom-edit')) {
+      draft = choice.ids.includes('custom') ? choice.custom : '';
+      changed = false;
+    } else if (button.hasAttribute('data-custom-cancel')) {
+      draft = null;
+      id = 'custom';
+      changed = choice.ids.includes(id) && !choice.custom?.trim();
+      if (changed) qHabitChange(flow.answers, key, id, 'pick');
+    } else if (button.hasAttribute('data-custom-save')) {
+      const custom = draft.trim();
+      if (!custom) return;
+      id = 'custom';
+      if (!choice.ids.includes(id)) {
+        const error = qHabitChange(flow.answers, key, id, 'pick');
+        if (error) return showError(error);
+      }
+      qHabitStore(flow.answers, key, {...qHabitSelection(flow.answers, key), custom});
+      draft = null;
+    } else {
+      if (!id) return;
+      const error = qHabitChange(flow.answers, key, id, habitPromote ? 'promote' : 'pick');
+      if (error) return showError(error);
+    }
     const oldNeedle = body.querySelector('.q-habit-needle');
     const previousAngle = oldNeedle && getComputedStyle(oldNeedle).transform;
-    body.innerHTML = qHabitChoices(flow.answers, key);
+    body.innerHTML = qHabitChoices(flow.answers, key, draft);
     addTextPreviews(body);
     const needle = body.querySelector('.q-habit-needle');
     if (needle && previousAngle && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       needle.animate([{transform: previousAngle}, {transform: getComputedStyle(needle).transform}], {duration: 260, easing:'ease-out'});
     }
-    const focusTarget = id === 'custom' && habitPick && qHabitSelection(flow.answers, key).ids.includes(id)
-      ? body.querySelector('[data-habit-custom]')
-      : body.querySelector(`[data-habit-pick="${id}"]`);
-    focusTarget?.focus({preventScroll: !focusTarget.matches('[data-habit-custom]')});
+    const focusTarget = !id ? body.querySelector('[data-habit-custom]')
+      : id === 'custom' ? body.querySelector('[data-custom-edit]')
+      : body.querySelector('[data-habit-pick="' + id + '"]');
+    focusTarget?.focus({preventScroll: !!id && id !== 'custom'});
     refresh();
-    qCacheDraft(flow);
-    qSaveDraft(flow);
+    if (changed) {
+      qCacheDraft(flow);
+      qSaveDraft(flow);
+    }
   };
   body.oninput = event => {
-    if (!event.target.matches('[data-habit-custom]') || flow.submitting) return;
-    qHabitStore(flow.answers, key, {...qHabitSelection(flow.answers, key), custom: event.target.value});
+    if (!event.target.matches('[data-habit-custom]')) return;
+    body.querySelector('[data-custom-save]').disabled = !event.target.value.trim();
     showError('');
-    refresh();
-    qCacheDraft(flow);
-    clearTimeout(flow.timer);
-    flow.timer = setTimeout(() => qSaveDraft(flow), 400);
+  };
+  body.onkeydown = event => {
+    if (!event.target.matches('[data-habit-custom]') || event.isComposing) return;
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.preventDefault();
+    body.querySelector(event.key === 'Enter' ? '[data-custom-save]' : '[data-custom-cancel]').click();
   };
 }
