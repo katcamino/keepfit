@@ -42,11 +42,19 @@ function pulseIdentity(mixed $token): array {
 }
 
 function linkPulseUser(array &$data, array $profile, bool $create): ?string {
+    $workplace = [];
+    foreach (['city', 'department'] as $field) {
+        if (!array_key_exists($field, $profile)) continue;
+        $value = $profile[$field];
+        if (is_array($value)) $value = $value['name'] ?? '';
+        $workplace[$field] = is_string($value) ? trim($value) : '';
+    }
     $admins = array_map('trim', explode(',', (string)getenv('KEEPFIT_PULSE_ADMIN_IDS')));
     $role = in_array($profile['id'], $admins, true) ? 'admin' : 'user';
     foreach ($data['users'] as &$user) {
         if (($user['pulse_id'] ?? null) === $profile['id']) {
             $user['role'] = $role;
+            $user = $workplace + $user;
             return $user['id'];
         }
     }
@@ -54,7 +62,7 @@ function linkPulseUser(array &$data, array $profile, bool $create): ?string {
         return null;
     }
     $id = 'pulse_' . hash('sha256', $profile['id']);
-    $data['users'][] = [
+    $data['users'][] = $workplace + [
         'id' => $id,
         'pulse_id' => $profile['id'],
         'login' => $profile['login'],

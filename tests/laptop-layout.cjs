@@ -43,6 +43,8 @@ async function fixture(screen, pattern) {
   const [page,variant,selection]=screen.split(':');
   screen=page;
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  // Match go() when moving on from a scrolled page or dialog.
+  window.scrollTo({top:0,left:0,behavior:'instant'});
   const fill=n=>pattern.repeat(n).slice(0,n-1)+'Ж';
   const name=fill(120), team=fill(40);
   const answers={nutrition_flow:'garage',garage_scenes:true,habit_route:{},achievement_description:fill(1000)};
@@ -62,6 +64,7 @@ async function fixture(screen, pattern) {
     today:'2026-12-16',habits:[1,2,3].map(id=>({id,name:fill(250)})),checks:[],season_key:'nutrition',
     habit_check_start:'2026-12-01',season_day:3,successful_days:2,season:'Питание',metrics:[],draw:{},notices:[{text:fill(500),date:'01.01.2027'}],
     experts:Array.from({length:12},(_,i)=>({id:String(i),name,help:fill(600),competencies:fill(600),
+      portrait:String(i%9+1),city:'Санкт-Петербург',department:'Недвижимость',
       category:qStages[i%3],user_id:String(i)}))};
   api=async()=>({answers,completed:true,messages:state.users.map(u=>({name:u.name,date:'2026-12-01',text:fill(1000)}))});
   const step=qRoute(answers).find(s=>s.id===(screen==='extras'?'review':screen));
@@ -405,12 +408,13 @@ async function fixture(screen, pattern) {
       const status=cards[1].querySelector('[role=status]');
       if(!save.hidden)throw Error('Saved action shown as pending');
       field.value='Гулять после ужина';
+      cards[1].querySelector('.plan-frequency input').value='По субботам';
       field.dispatchEvent(new Event('input',{bubbles:true}));
       if(save.hidden || !status.textContent.includes('не сохранён'))throw Error('Missing pending status');
       save.click();
       await new Promise(resolve=>setTimeout(resolve,0));
       if(!editor.open || !save.hidden || !status.textContent.includes('Ответ сохранён') ||
-         state.questionnaire.plan.movement.walk.action!==field.value || state.questionnaire.plan.movement.run)
+         state.questionnaire.plan.movement.walk.action!==field.value || state.questionnaire.plan.movement.walk.frequency!=='По субботам' || state.questionnaire.plan.movement.run)
         throw Error('Expected only the edited action to be saved in place');
       editor.querySelector('.plan-tip summary').click();
       if(!editor.querySelector('.plan-tip').open)throw Error('Missing daily action help');
@@ -587,8 +591,8 @@ async function fixture(screen, pattern) {
   }
   if(screen==='home'){
     habitWeek=null;
-    state.habit_edit_start='2026-12-09';
-    if(!variant)state.checks=[{date:'2026-12-08',habit:1,done:true,season:'nutrition'}];
+    state.habit_edit_start='2026-12-14';
+    if(!variant)state.checks=[{date:'2026-12-13',habit:1,done:true,season:'nutrition'}];
     if(variant==='disabled') state.habits=[];
     else state.habits.forEach((habit,i)=>habit.scored=i===0);
     if(variant==='closed'){
@@ -662,12 +666,13 @@ async function fixture(screen, pattern) {
   if(screen==='home'){
     if(!variant){
       $('.home-week-nav [data-direction="previous"]').click();
-      if(!$('.home-cell[data-day="2026-12-08"]:disabled[aria-pressed=true]') ||
-         !$('.home-cell[data-day="2026-12-09"]:enabled') || $('.home-count').textContent!=='1/7')
+      if(!$('.home-cell[data-day="2026-12-13"]:disabled[aria-pressed=true]') ||
+         $('.home-cell:enabled') || $('.home-count').textContent!=='1/7')
         throw Error('Incorrect edit window or historical count');
       $('.home-week-nav [data-direction="next"]').click();
-      if(!$('.home-cell[data-day="2026-12-16"]:enabled') || !$('.home-cell[data-day="2026-12-17"]:disabled'))
-        throw Error('Incorrect current day or future date');
+      if(!$('.home-cell[data-day="2026-12-14"]:enabled') || !$('.home-cell[data-day="2026-12-15"]:enabled') ||
+         !$('.home-cell[data-day="2026-12-16"]:enabled') || !$('.home-cell[data-day="2026-12-17"]:disabled'))
+        throw Error('Incorrect three-day edit window or future date');
     }
     if(variant==='closed' && ($('.home-cell:enabled') || !$('.home-cell[aria-pressed=true]')))
       throw Error('Expected read-only marks in the final week');
@@ -680,24 +685,117 @@ async function fixture(screen, pattern) {
     }
   }
   if(screen==='admin'){
-    if(document.querySelectorAll('.side .admin-sections button').length!==12 || !$('.admin-summary'))throw Error('Missing admin overview');
+    if(variant==='participant')return;
+    if(document.querySelectorAll('.side .admin-sections button').length!==Object.keys(adminSections).length+2 || !$('.admin-summary'))throw Error('Missing admin overview');
+    const original=state;
+    const sample=[{}, {draft:true}, {draft:true,visit:{interrupted:true}},
+      {completed:true,ready:true,directions:{nutrition:'weight'},habit_labels:{nutrition:['A','A','B']}},
+      {completed:true,directions:{nutrition:'weight'},habit_labels:{nutrition:['B']}},
+      {completed:true,ready:true}];
+    state={...state,users:sample.map((_,id)=>({id,role:id===5?'admin':'member'})),
+      questionnaire_statuses:sample.map((s,id)=>({...s,id}))};
+    const overview=document.createElement('div');
+    overview.innerHTML=adminOverview();
+    state=original;
+    if([...overview.querySelectorAll('.survey-breakdown dd')].map(el=>el.textContent).join()!=='1,1,1,1'
+      || [...overview.querySelectorAll('.survey-rank strong')].map(el=>el.textContent).join()!=='2 · 100%,2 · 100%,1 · 50%')
+      throw Error('Incorrect overview status counts or popularity');
     openAdmin('notices');
     const notice=$('[name=text]');
     notice.value='Черновик';
     notice.dispatchEvent(new Event('input',{bubbles:true}));
+    state.questionnaire_statuses[0].directions={nutrition:'weight',movement:'movement-daily',recovery:1};
+    state.questionnaire_statuses[1].directions={nutrition:'weight',movement:'movement-sport',recovery:2};
     openAdmin('teams');
+    const roster=$('.roster');
+    const totals = () => [...document.querySelectorAll('.distribution-totals dd')].map(el=>el.textContent).join(',');
+    const bars = document.querySelectorAll('.distribution-bars li');
+    if(totals()!=='25,10,3,22' || bars.length!==10 || bars[0].querySelector('strong').textContent!=='3 чел.' ||
+       !bars[0].closest('section').nextElementSibling.contains(roster))
+      throw Error('Wrong distribution summary');
+    if(roster.querySelector('strong').textContent!=='11%' || roster.querySelectorAll('.roster-common .roster-chip').length!==1)
+      throw Error('Incorrect direction matches');
+    const directions=roster.querySelector('td .roster-seasons');
+    const rosterSeasons=[...directions.querySelectorAll('.roster-season')];
+    if(rosterSeasons.length!==3 || rosterSeasons.some((el,i)=>!el.offsetHeight || !el.innerText.includes((i+1)+' сезон · '+qStages[i])) ||
+       !rosterSeasons[0].innerText.includes('Хочу изменить вес') || !rosterSeasons[1].innerText.includes('Хочу больше двигаться') ||
+       !rosterSeasons[2].innerText.includes('Нет данных') || directions.innerText.includes(questionnaireGoals.recovery[0]))
+      throw Error('Roster should show each season and its direction immediately');
+    roster.querySelector('.roster-name').click();
+    if(!roster.querySelector('.scroll').hidden)throw Error('Roster should collapse');
+    roster.querySelector('.roster-edit').click();
+    if(!roster.querySelector('select').offsetWidth)throw Error('Missing team selector');
+    state.questionnaire_statuses.slice(0,2).forEach(s=>delete s.directions);
     if($('#bgp-team-count').value!=='10')throw Error('Wrong draft size');
+    state.distribution.teams[1].member_ids=['4'];
+    state.distribution.teams[2].member_ids=[];
     state.distribution.status='approved';
     openAdmin('teams');
+    const widths=[...document.querySelectorAll('.distribution-bars li > div > div')].map(el=>parseFloat(el.style.width));
+    if(totals()!=='25,10,4,21' || widths[0]!==100 || Math.round(widths[1])!==33 || widths[2]!==0)
+      throw Error('Distribution summary did not update');
+    if($('.roster-edit, .roster-move'))throw Error('Approved roster editable');
     if(!$('#bgp-team-count').disabled || $('#bgp-team-count').value!=='10')throw Error('Wrong approved size');
     openAdmin('notices');
     if($('[name=text]').value!=='Черновик')throw Error('Lost notice draft');
+    Object.assign(state.users[0],{city:'Казань',department:'Продажи'});
+    Object.assign(state.questionnaire_statuses[0],{last_advanced:'garage',habit_counts:{nutrition:[1,2]}});
+    openAdmin('people','');
+    const firstRow=$('.people-list tbody tr:not([hidden])');
+    if(firstRow.cells[1].textContent!=='Казань' || firstRow.cells[2].textContent!=='Продажи' ||
+      firstRow.cells[6].textContent!=='Питание · диагностика' || firstRow.cells[7].textContent!=='1 / 2' ||
+      firstRow.cells[11].textContent!=='Да' || firstRow.cells[13].textContent!=='Нет')throw Error('Incorrect participant details');
+    if(document.documentElement.scrollHeight>innerHeight || $('.side').scrollHeight>$('.side').clientHeight+1)
+      throw Error('Participants height '+[innerWidth,innerHeight,document.documentElement.scrollHeight,$('.side').scrollHeight,$('.side').clientHeight]);
     openAdmin('people','completed');
-    if(document.querySelectorAll('.admin-participants tbody tr:not([hidden])').length!==12)throw Error('Incorrect status filter');
+    const visible = [...document.querySelectorAll('.people-list tbody tr:not([hidden])')];
+    if(!visible.length || visible.some(row=>row.dataset.questionnaireStatus!=='completed') ||
+      (visible.length!==12 && !$('.admin-paging span').textContent.endsWith('из 12')))throw Error('Incorrect status filter');
+    const root=document.documentElement;
+    if(root.scrollHeight>innerHeight || root.scrollWidth>innerWidth || $('.people-list .scroll').scrollWidth>$('.people-list .scroll').clientWidth+1)
+      throw Error('Participants overflow '+[innerWidth,innerHeight,root.scrollWidth,root.scrollHeight,visible.length,$('.people-list').getBoundingClientRect().bottom]);
+    if(innerWidth===1000){
+      const save=downloadBlob;
+      let file;
+      downloadBlob=(blob,name)=>{file={blob,name}};
+      try {
+        await $('#export-participants').onclick();
+        if(file?.name!=='bgp_participants_2026-12-16.xlsx' || await file.blob.slice(0,2).text()!=='PK')
+          throw Error('Missing participants XLSX');
+      } finally {downloadBlob=save}
+    }
     const search=$('[data-filter=query]');
     search.value='NoMatchingLogin';search.oninput();
     if($('.admin-participants-empty').hidden)throw Error('Search failed');
+    if(!$('#export-participants').disabled)throw Error('Empty export enabled');
+    state.questionnaire_statuses[0].directions={nutrition:'weight',recovery:'recovery-satisfied'};
     openAdmin('survey');
+    if(innerWidth===1000){
+      const main={id:'a',name:'Обед',scored:true};
+      const record={id:'1',name:'Анна',city:'Казань',department:'Продажи',rules:true,updated_at:'2026-12-01T22:00:00Z',
+        answers:{expert_willingness:'yes'},expert:{topics:['movement'],experience:'Бег',formats:['workshop']},
+        habits:{nutrition:[main,{id:'personal-custom-123',name:'Вода',scored:false}],
+          movement:[{id:'m',name:'Бег'},{origin:'nutrition',source_id:'a'}],recovery:[]},
+        plan:{nutrition:{a:{action:'Готовить'},'personal-custom-123':{action:'Пить воду'}}}};
+      const [users,habits,experts]=questionnaireSheets([record]);
+      if(users.data.length!==3 || users.data[0][12].value!==2 || users.data[0][13].value!=='Настроен' ||
+        users.data[1][14].value!=='Частично' || users.data[2][12].value!==0 ||
+        habits.data.length!==3 || habits.data[0][10].value!=='Вкл' || habits.data[1][10].value!=='Выкл' ||
+        habits.data[1][5].value!=='Да' || habits.data[1][6].value!=='Пить воду' ||
+        experts.data.length!==1 || experts.data[0][5].value!=='Провести мастер-класс')throw Error('Incorrect survey sheets');
+      const save=downloadBlob,request=api;
+      let file;
+      try {
+        api=async path=>{if(path!=='questionnaire_export')throw Error(path);return [record]};
+        downloadBlob=(blob,name)=>{file={blob,name}};
+        await $('button[onclick*="exportAnswers"]').onclick();
+        if(file?.name!=='bgp_ankety_2026-12-16.xlsx' || !(await file.blob.text()).includes('xl/worksheets/sheet3.xml'))
+          throw Error('Missing survey workbook');
+      } finally {downloadBlob=save;api=request}
+    }
+    const seasons = [...$('.admin-table tbody tr').cells].slice(2,5).map(cell=>cell.textContent);
+    if(!seasons[0].includes('Хочу изменить вес') || !seasons[0].includes('Действий · 3') ||
+       seasons[1]!=='—' || !seasons[2].includes('Действий · 0'))throw Error('Incorrect survey seasons '+seasons);
     if(!$('.admin-table button[data-id]') || $('.btn-danger'))throw Error('Incorrect questionnaire actions');
     openAdmin('settings');
     if(!$('.main .btn-danger'))throw Error('Missing reset');
@@ -706,6 +804,25 @@ async function fixture(screen, pattern) {
     const originalUsers=state.users;
     const extraCount=innerWidth===1000?275:1;
     state.users=originalUsers.concat(Array.from({length:extraCount},(_,i)=>({...originalUsers[0],id:'extra'+i,login:'extra'+i})));
+    if(innerWidth===1000){
+      adminFilters.delete('people');
+      openAdmin('people');
+      const sort=$('[data-filter=sort]');
+      sort.value='progress';sort.oninput();
+      const save=downloadExcel;
+      let data;
+      downloadExcel=(sheet,name,headers,widths,rows)=>{data=rows};
+      try {
+        await $('#export-participants').onclick();
+        if(data.length!==300 || data[0].length!==7 || data[0][3].value!==0.24 || data.at(-1)[1].value!=='extra274')
+          throw Error('Incorrect participants export order or pagination');
+        $('.admin-questionnaire-toggle').checked=false;
+        const query=$('[data-filter=query]');
+        query.value='extra274';query.oninput();
+        await $('#export-participants').onclick();
+        if(data.length!==1 || data[0].length!==5)throw Error('Incorrect export filters or columns');
+      } finally {downloadExcel=save}
+    }
     openAdmin('draw');
     $('[data-next]').click();
     const editor=$('tr:not([hidden]) .chance-entry');
@@ -731,13 +848,46 @@ async function fixture(screen, pattern) {
     openAdmin('draw');
     if($('.chance-entry'))throw Error('Finalized chances editable');
     openAdmin('analytics');
+    const beforeAnalytics=state.questionnaire_statuses;
+    const reportMembers=adminMembers();
+    state.questionnaire_statuses=[
+      {id:reportMembers[0].id,completed:true,screen_ms:{garage:20000,review:55000},returns:2,last_activity:'2026-10-10T09:00:00Z'},
+      {id:reportMembers[1].id,draft:true,visit:{interrupted:true},screen_ms:{garage:40000}}
+    ];
+    openAdmin('analytics');
+    const metrics=[...document.querySelectorAll('.survey-stats dd')].map(el=>el.textContent);
+    if(metrics[0]!=='1 мин 15 с'||metrics[1]!=='50%'||metrics[2]==='—'||metrics[3]!=='2'||$('.survey-times dd').textContent!=='30 с')throw Error('Survey metrics '+metrics);
+    state.questionnaire_statuses=beforeAnalytics;
     openAdmin('experts');
+    if($('.expert-admin details[open]'))throw Error('Expert editors should start collapsed');
+    const category=$('.expert-admin-filters select');
+    category.value='Движение';
+    category.onchange();
+    if(document.querySelectorAll('.expert-admin-row:not([hidden])').length!==4)throw Error('Expert category filter');
+    const expertQuery=$('.expert-admin-filters input');
+    expertQuery.value='нет такого эксперта';
+    expertQuery.oninput();
+    if($('.expert-admin-empty').hidden)throw Error('Expert search');
+    expertQuery.value='';
+    expertQuery.oninput();
+    $('.expert-admin-row:not([hidden]) summary').click();
+    const help=$('.expert-admin-row[open] textarea[name=help]');
+    help.value='Черновик';
+    help.dispatchEvent(new Event('input',{bubbles:true}));
+    openAdmin('overview');
+    openAdmin('experts');
+    if($('.expert-admin-row[open] textarea[name=help]')?.value!=='Черновик')throw Error('Lost expert draft');
+    $('.expert-admin-row[open] button[type=reset]').click();
+    if($('.expert-admin-row[open]'))throw Error('Expert cancel');
     state.experts=[];
     openAdmin('experts');
     $('.expert-response button[data-id]').click();
     const creation=$('form[data-api="expert_admin"]');
-    if(creation.elements.user_id.value!=='1'||creation.elements.category.value!=='Движение'||creation.elements.namedItem('name').value!==name)
-      throw Error('Application was not transferred');
+    if(!creation.closest('details').open || !creation.offsetWidth)throw Error('Hidden assignment form');
+    if(creation.elements.user_id.value!=='1')throw Error('Incorrect applicant account');
+    if(creation.elements.category.value!=='Движение')throw Error('Incorrect applicant category');
+    // Single-line inputs strip line breaks, including those in the multiline stress fixture.
+    if(creation.elements.namedItem('name').value!==name.replace(/[\r\n]/g,''))throw Error('Incorrect applicant name');
     const response=$('.expert-response');
     response.open=true;
     if(!['Движение','открытого микрофона','совместную активность','<Иван>',fill(2000)].every(s=>response.textContent.includes(s)))
@@ -786,12 +936,30 @@ async function fixture(screen, pattern) {
       if($('#season-schedule [role=status]').textContent!=='Расписание сохранено')throw Error('Schedule was not saved');
     }
   }
+  if(screen==='team'){
+    if($('.team-shared,.team-chat-btn'))throw Error('Unexpected team controls');
+    const cards=document.querySelectorAll('.team-directions');
+    for(const [index,common,expected] of [
+      [0,{nutrition:'healthier'},'Твои направления'],
+      [1,{movement:'movement-daily'},'Хочу больше двигаться'],
+      [2,{recovery:1},'Спать свою норму часов'],
+      [3,[],'нет общих направлений'],
+      [4,null,'нет данных']
+    ]){
+      state.users[index].team_profile={common_directions:common};
+      cards[index].click();
+      const dialog=$('dialog[open]');
+      if(!dialog?.textContent.includes(expected))throw Error('Missing team directions '+expected);
+      dialog.close();
+    }
+  }
   if(screen==='rename')$('.team-edit').click();
   if(screen==='avatars')openRaceAvatarPicker();
   if(screen==='photo'){
     openTeamPhoto();
     $('.team-photo-preview').hidden=false;
   }
+  if(screen==='expert') $('.colleague-story summary')?.click();
   if(screen==='question') expertQuestion('1');
   if(screen==='question'||screen==='team-chat'){
     const field=$('.expert-question textarea, .team-chat input');
@@ -924,7 +1092,10 @@ function check() {
   const routeScroll=document.querySelector('.prep-scroll');
   if(routeScroll && (routeScroll.scrollHeight>routeScroll.clientHeight ||
      getComputedStyle(routeScroll).overflowY!=='hidden'))errors.push('Vertical scroll in preparation route');
-  if((!banners && !admin && !routeScroll && root.scrollHeight>innerHeight)||root.scrollWidth>innerWidth)errors.push([root.scrollWidth,root.scrollHeight]);
+  const directory = document.querySelector('.community');
+  if (directory?.querySelector('#expert-results') && (directory.querySelectorAll('.colleague').length!==12 ||
+      directory.querySelector('.page-controls'))) errors.push('Incomplete expert directory');
+  if((!directory && !banners && !admin && !routeScroll && root.scrollHeight>innerHeight)||root.scrollWidth>innerWidth)errors.push([root.scrollWidth,root.scrollHeight]);
   for(const el of document.querySelectorAll('dialog[open],.team-messages,.team-calendar-scroll,.scroll,.q-habit-card,.team-member')){
     if(el.offsetHeight&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1))errors.push(el.classList[0]);
   }
@@ -932,7 +1103,7 @@ function check() {
   for(const button of active.querySelectorAll('button,a,select')){
     if(!button.offsetHeight||button.closest('.team-track'))continue;
     if(routeScroll && active===document)button.scrollIntoView({block:'nearest',behavior:'instant'});
-    if(banners?.contains(button) || (admin && active===document))button.scrollIntoView({block:'center',behavior:'instant'});
+    if(banners?.contains(button) || ((admin || directory) && active===document))button.scrollIntoView({block:'center',behavior:'instant'});
     const r=button.getBoundingClientRect();
     if(r.bottom>innerHeight+1||r.top< -1||r.right>innerWidth+1||r.left< -1)errors.push(button.className||button.tagName);
     if(!button.disabled && button.matches('.q-controls button,.page-controls button,.btn-primary,.team-chat-btn,.calendar-open,.text-entry button,.text-reader button,.nav button')){
@@ -976,6 +1147,37 @@ async function run(){
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
   await evaluate('window.fixture='+fixture.toString()+';window.checkLayout='+check.toString()+';true');
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='expert'){
+    for(const width of [390,1366]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height:800,mobile:false,deviceScaleFactor:1});
+      await evaluate(`(async()=>{
+        await fixture('experts','Тест');
+        state.experts=[
+          {id:'a',name:'Анна',category:'Питание',tags:'Обеды',help:'Готовлю дома'},
+          {id:'b',name:'Иван',category:'Движение',secondary:'Восстановление',tags:'Бег, Сон',help:'Бегаю по утрам',competencies:'Первый марафон'},
+          {id:'c',name:'Пётр',category:'Движение',tags:'Сон',active:false}
+        ];
+        state.questionnaire.answers={habit_route:{recovery:{goal:'recovery-sleep'}}};
+        render();
+        if(document.documentElement.scrollWidth>innerWidth || $('.story-link').dataset.id!=='b' ||
+          !$('.goal-match') || document.querySelectorAll('.colleague').length!==2)throw Error('Expert ranking');
+        $('.community-tools button:last-child').click();
+        const field=$('#expert-search');
+        field.value='БЕГ';
+        field.oninput();
+        if(document.querySelectorAll('.colleague').length!==1)throw Error('Topic filter');
+        const image=$('.colleague-id');
+        image.scrollIntoView({block:'center'});
+        const rect=image.getBoundingClientRect();
+        document.elementFromPoint(rect.left+10,rect.top+10).click();
+        if(!$('.colleague-story')?.textContent.includes('Первый марафон'))throw Error('Expert story');
+        $('.community > button').click();
+        if($('#expert-search').value!=='БЕГ' || !$('.community-tools button:last-child[aria-pressed=true]'))throw Error('Filters lost');
+        $('.community-count button').click();
+        if(document.querySelectorAll('.colleague').length!==2)throw Error('Reset filters');
+      })()`);
+    }
+  }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN.startsWith('habits')){
     await evaluate(`(async()=>{
       const {flow,step}=await fixture('habits-nutrition:0:empty','Ж');
@@ -1054,12 +1256,120 @@ async function run(){
       history.replaceState(null,'',location.href.split('#')[0]);
     })()`);
   }
-  if(!process.env.LAYOUT_SCREEN || 'admin'.startsWith(process.env.LAYOUT_SCREEN)){
-    for(const width of [320,390]){
-      await call('Emulation.setDeviceMetricsOverride',{width,height:844,mobile:true,deviceScaleFactor:1});
+  if(!process.env.LAYOUT_SCREEN || 'admin:participant'.startsWith(process.env.LAYOUT_SCREEN)){
+    await evaluate(`(async()=>{
+      await fixture('banner','Ж');
+      state.journey_generation='initial';
+      state.questionnaire.completed=false;
+      const events=new Set();
+      api=async(action,body)=>{
+        if(action==='journey' && body.owner===state.me.id)body.steps.forEach(e=>events.add(e));
+        return {};
+      };
+      renderWelcomeBanners();
+      for(const panel of document.querySelectorAll('.welcome-banners > :not(button),.welcome-banners__cta')){
+        panel.scrollIntoView({block:'center',behavior:'instant'});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      }
+      renderProductIntro();
+      $('.product-intro__skip').click();
+      flushJourney();
+      for(const key of ['banner1','banner2','banner3','banner4','banner5','banner6','cta','scene1','skip1','card']){
+        if(!events.has(key))throw Error('Missing event '+key+' in '+[...events]);
+      }
+    })()`);
+    for(const [width,height] of [[320,568],[320,844],[390,844],[1280,800]]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:1});
       await evaluate(`(async()=>{
-        await fixture('admin','Ж');
-        for(const section of Object.keys(adminSections)){
+        await fixture('admin:participant','Ж');
+        openAdmin('funnel');
+        if(!$('.jf') || $('.jf').scrollWidth>$('.jf').clientWidth+1)throw Error('Funnel layout');
+        const savedStatuses=state.questionnaire_statuses;
+        const participants=state.users.filter(u=>u.role!=='admin').slice(0,4);
+        state.questionnaire_statuses=participants.map((u,i)=>({id:u.id,
+          journey:{inactive:i!==2,events:[['banner1','start','scene1','skip1','card'],['banner1'],['banner1'],[]][i]}}));
+        const path=journeyReport();
+        const first=path.groups[0].rows[0];
+        if(first.passed!==1 || first.lost!==1 || first.wait!==1 || path.unknown!==1 ||
+          path.groups[1].rows[0].skips!==1 || path.groups[1].rows[0].lost!==0 ||
+          path.groups[1].rows[9].lost!==1)throw Error('Funnel attribution');
+        state.questionnaire_statuses=savedStatuses;
+        state.experts=[{id:'mobile',name:'Ж'.repeat(120),category:'Восстановление',help:'Тест',active:false,
+          portrait:'9',city:'Москва',department:'Споры'}];
+        openAdmin('experts');
+        $('.expert-admin-row summary').click();
+        const panel=$('.expert-admin');
+        if(panel.scrollWidth>panel.clientWidth+1)throw Error('Expert editor overflow');
+        let expertForm=$('.expert-admin-row form');
+        const uploadPhoto = async form => {
+          const canvas=document.createElement('canvas');
+          const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+          const files=new DataTransfer();
+          files.items.add(new File([blob],'expert.png',{type:'image/png'}));
+          const input=form.querySelector('input[type=file]');
+          input.files=files.files;
+          await selectExpertPhoto(input);
+          const preview=form.querySelector('.expert-photo-field img');
+          await preview.decode();
+          if(preview.naturalWidth!==512||preview.naturalHeight!==512||form.elements.portrait.value!=='upload')
+            throw Error('Expert photo preview');
+        };
+        const createForm=$('.expert-create form');
+        if(createForm.elements.portrait.value!=='')throw Error('Incorrect default expert portrait');
+        await uploadPhoto(createForm);
+        createForm.elements.namedItem('name').value='Анна';
+        createForm.elements.help.value='Бег';
+        let created;
+        api=async(action,body)=>{if(action==='expert_admin')created=body;return state};
+        await createForm.onsubmit({preventDefault(){}});
+        if(created?.operation!=='create'||created.portrait!=='upload'||!created.photo_data.startsWith('data:image/jpeg;base64,'))
+          throw Error('Missing photo in expert creation request');
+        $('.expert-admin-row summary').click();
+        expertForm=$('.expert-admin-row form');
+        await uploadPhoto(expertForm);
+        expertForm.reset();
+        await Promise.resolve();
+        if(expertForm.elements.photo_data.value||expertForm.elements.portrait.value!=='9')throw Error('Expert photo reset');
+        $('.expert-admin-row summary').click();
+        await uploadPhoto(expertForm);
+        openAdmin('overview');
+        openAdmin('experts');
+        expertForm=$('.expert-admin-row[open] form');
+        if(!expertForm.querySelector('.expert-photo-field img')||!expertForm.elements.photo_data.value.startsWith('data:image/jpeg;base64,'))
+          throw Error('Lost expert photo draft');
+        if(!panel.querySelector('.expert-identity .expert-portrait') ||
+           !panel.querySelector('.expert-location').textContent.includes('Москва · Споры'))throw Error('Missing expert metadata');
+        expertForm.elements.portrait.value='4';
+        expertForm.elements.portrait.onchange();
+        expertForm.elements.city.value='Пермь';
+        expertForm.elements.competencies.value='Бег';
+        let payload;
+        api=async(action,body)=>{if(action==='expert_admin')payload=body;return state};
+        await expertForm.onsubmit({preventDefault(){}});
+        if(payload?.id!=='mobile'||payload.operation!=='update'||payload.active!=='0'||payload.competencies!=='Бег')
+          throw Error('Incorrect expert update');
+        if(payload.portrait!=='4'||payload.photo_data||payload.city!=='Пермь'||payload.department!=='Споры')throw Error('Expert metadata update');
+        const originalConfirm = window.confirm;
+        try {
+          $('.expert-admin-row summary').click();
+          const remove = $('.expert-admin-row button[value=delete]');
+          remove.form.elements.namedItem('name').value = '';
+          window.confirm = () => false;
+          remove.click();
+          if(payload.operation!=='update' || remove.disabled) throw Error('Expert deletion cancelled');
+          window.confirm = message => message.includes(state.experts[0].name);
+          api = async (action,body) => {
+            if(action==='expert_admin') payload=body;
+            return {...state,experts:[]};
+          };
+          remove.click();
+          await new Promise(resolve=>setTimeout(resolve,0));
+          if(payload.operation!=='delete'||payload.id!=='mobile'||$('.expert-admin-row')||$('.expert-create button[value=delete]'))
+            throw Error('Incorrect expert deletion');
+        } finally {
+          window.confirm = originalConfirm;
+        }
+        if(innerWidth<861)for(const section of Object.keys(adminSections)){
           openAdmin(section);
           if(document.documentElement.scrollWidth>innerWidth)throw Error('Mobile admin overflow '+section);
           const list=$('.admin-participants .scroll');
@@ -1068,7 +1378,63 @@ async function run(){
           if(!$('#mobile-nav').open)throw Error('Admin drawer unavailable');
           $('#mobile-nav').close();
         }
+        openAdmin('people');
+        const habit={id:'a',name:'Обед',scored:true};
+        api=async(action,body)=>{
+          if(action!=='questionnaire_answers'||!body.details)throw Error('Missing card request');
+          return {answers:{goals:{nutrition:[1]},details:{nutrition:['Да, знаю','3–5 кг',70]}},completed:true,
+            habits:{nutrition:[habit,{name:'Вода',id:'b',scored:false}],movement:[{...habit,origin:'nutrition',source_id:'a'}],recovery:[]},
+            plan:{nutrition:{a:{action:'<обед>',frequency:'По будням'}}},expert:state.expert_applications['1'],
+            history:[{at:'2026-12-01T10:00:00Z',changes:[{season:'nutrition',from:null,to:habit}]}]};
+        };
+        $('.admin-name').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        const dialog=$('.participant-dialog');
+        dialog.querySelectorAll('details').forEach(item=>item.open=true);
+        for(const label of ['3–5 кг','Дополнительная','Поддержание','<обед>','По будням','Без настроенного действия · 1','<Иван>','Добавлено']){
+          if(!dialog.textContent.includes(label))throw Error('Missing participant detail '+label);
+        }
+        if(dialog.scrollWidth>dialog.clientWidth+1)throw Error('Participant dialog overflow');
+        dialog.querySelector('.person-reader').click();
+        const report=$('.answer-report');
+        if(report.querySelectorAll('.ar-season').length!==3 || !report.innerText.includes('Вода'))
+          throw Error('Missing route');
+        for(const [i, label] of ['Обед','3–5 кг','<Иван>','Добавлено'].entries()){
+          report.querySelectorAll('.ar-tabs button')[i].click();
+          if(!report.innerText.includes(label))throw Error('Missing tab content '+label);
+          for(const el of report.querySelectorAll('.ar-scroll,.ar-footer,.ar-season')){
+            if(el.scrollWidth>el.clientWidth+1)throw Error('Overflow '+el.className+' at '+innerWidth);
+          }
+        }
+        report.close();
+        dialog.close();
+        const sample = await api('questionnaire_answers',{details:true});
+        sample.answers.goals={nutrition:[1],movement:[1],recovery:[1]};
+        sample.answers.habit_route={nutrition:{intensity:3},movement:{intensity:1},recovery:{intensity:2}};
+        sample.habits.nutrition.push({name:'Выделять время на прием пищи без спешки и отвлекающих факторов',scored:false});
+        sample.habits.movement.push({name:'Развивать силу'});
+        sample.habits.recovery=[{name:'Уделять время любимому хобби и развиваться в нем'},{name:'Проводить время на природе',scored:false}];
+        state.users=[{id:'a',name:'Анна Смирнова',city:'Москва',department:'Практика разрешения споров',rating_avatar:2},{id:'b',name:'Второй участник'}];
+        state.questionnaire_statuses=state.users.map(u=>({id:u.id,completed:true,ready:true,configured_actions:3}));
+        openAdmin('survey');
+        api=async(_,body)=>body.id==='a'?sample:{...sample,completed:false,answers:{}};
+        $('.survey-reader').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        const view=$('.answer-report[open]');
+        if(view.querySelector('.ar-counts strong').textContent!=='6')throw Error('Incorrect habit count');
+        for(const el of view.querySelectorAll('.ar-scroll,.ar-season,.ar-title')){
+          if(el.scrollWidth>el.clientWidth+1)throw Error('Route overflow '+el.className+' at '+innerWidth);
+        }
+        view.querySelector('[data-step="1"]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(!view.innerText.includes('Второй участник') || !view.querySelector('[data-step="1"]').disabled)
+          throw Error('Participant navigation');
+        view.querySelector('[data-step="-1"]').click();
+        await new Promise(resolve=>setTimeout(resolve,0));
+        if(!view.innerText.includes('Анна Смирнова'))throw Error('Previous participant');
+        view.close();
       })()`);
+      count++;
     }
   }
   if(!process.env.LAYOUT_SCREEN || 'rating:history'.startsWith(process.env.LAYOUT_SCREEN)){
@@ -1156,6 +1522,28 @@ async function run(){
            !view.querySelector('button[value=next]'))
           throw Error('Closed collection must keep season one read-only and preserve navigation');
         view.close();
+        return true;
+      })()`);
+      count++;
+    }
+  }
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='reader'){
+    for(const [width,height] of [[1427,768],[1310,435],[390,844],[320,568]]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
+      await evaluate(`(()=>{
+        document.documentElement.style.overflow='auto';
+        document.body.style.height='2000px';
+        scrollTo(0,320);
+        if(!scrollY)throw Error('Reader fixture did not scroll');
+        readPages('Ответы участника · Заполнена','Ответы '.repeat(800),'Все ответы');
+        const dialog=document.querySelector('.text-reader[open]');
+        const box=dialog.getBoundingClientRect();
+        if(Math.abs(box.top+box.bottom-innerHeight)>1 || Math.abs(box.left+box.right-document.documentElement.clientWidth)>1 ||
+           dialog.scrollHeight>dialog.clientHeight+1 || dialog.scrollWidth>dialog.clientWidth+1)
+          throw Error('Reader layout at '+innerWidth+' '+JSON.stringify(box)+' '+dialog.scrollHeight+'/'+dialog.clientHeight);
+        dialog.querySelector('nav button:last-child').click();
+        if(dialog.querySelector('.reader-page').textContent!=='Все ответы')throw Error('Missing answers');
+        dialog.close();
         return true;
       })()`);
       count++;

@@ -252,13 +252,16 @@ function pitStopAssignment(array $data, array $user): ?array {
 }
 function questionnaireConfig(array $d):array{return array_merge(['closes_at'=>null,'assignment_finalized'=>false],$d['questionnaire_config']??[]);}
 // Store only unique screens and forward transitions, independently of editable answers.
-function recordQuestionnaireVisit(array &$data, string $id, array $input, bool $submitted): void {
+function recordQuestionnaireVisit(array &$data, string $id, array $input, bool $submitted, ?string $previousActivity): void {
     $visit = $data['questionnaire_visits'][$id] ?? ['screens' => []];
     $last = $submitted ? 'review' : ($input['position'] ?? null);
     $valid = static fn($key) => is_string($key) && preg_match(
         '/\A(?:garage|habits-(?:nutrition|movement|recovery)|(?:nutrition|movement|recovery)(?:-[1-6]-[0-9])?|experience|description|expert|review)\z/', $key
     );
     if (!$valid($last)) return;
+    if ($previousActivity && strtotime($previousActivity) <= time() - 1800) {
+        $visit['returns'] = ($visit['returns'] ?? 0) + 1;
+    }
     // A queued autosave can be superseded. Merge the client's cumulative progress.
     if (is_array($input['screens'] ?? null)) {
         foreach ($input['screens'] as $key => $advanced) {
@@ -268,6 +271,16 @@ function recordQuestionnaireVisit(array &$data, string $id, array $input, bool $
         }
     }
     $visit['screens'][$last] = $submitted || !empty($visit['screens'][$last]);
+    // Cumulative counters make retries and superseded autosaves idempotent.
+    if (is_array($input['screen_ms'] ?? null)) {
+        foreach ($input['screen_ms'] as $key => $ms) {
+            if (isset($visit['screens'][$key]) && is_int($ms) && $ms > 0 && $ms <= 86400000) {
+                $visit['screen_ms'][$key] = max($visit['screen_ms'][$key] ?? 0, $ms);
+            }
+        }
+    }
+    $advanced = $input['last_advanced'] ?? null;
+    if ($valid($advanced) && !empty($visit['screens'][$advanced])) $visit['last_advanced'] = $advanced;
     $visit['last'] = $last;
     $data['questionnaire_visits'][$id] = $visit;
 }
@@ -282,6 +295,76 @@ function questionnaireVisit(array $data, string $id): array {
         'last' => $last,
         'screens' => $visit['screens'] ?? ($last ? [$last => $completed] : []),
         'interrupted' => !$completed && $last && strtotime($draft['updated_at'] ?? '') <= time() - 1800,
+    ];
+}
+
+function participantHabits(array $data, string $id): array {
+    $seasons = [];
+    foreach (MARATHON_SEASONS as $key => $_) {
+        $seasons[$key] = activeTrackerHabits($data, $id, $key);
+    }
+    return $seasons;
+}
+
+function recordHabitChanges(array &$data, string $id, array $before): void {
+    $changes = [];
+    foreach (participantHabits($data, $id) as $key => $items) {
+        $old = array_column($before[$key], null, 'id');
+        $new = array_column($items, null, 'id');
+        foreach (array_keys($old + $new) as $habit) {
+            $from = $old[$habit] ?? null;
+            $to = $new[$habit] ?? null;
+            if ($from !== $to) $changes[] = ['season'=>$key, 'from'=>$from, 'to'=>$to];
+        }
+    }
+    if ($changes) {
+        $data['questionnaires'][$id]['habit_history'][] = ['at'=>date(DATE_ATOM), 'changes'=>$changes];
+    }
+}
+
+function participantSummary(array $data, string $id): array {
+    $record = $data['questionnaires'][$id] ?? null;
+    $answers = $record['answers'] ?? $data['questionnaire_drafts'][$id]['answers'] ?? [];
+    $directions = questionnaireDirections($answers);
+    $counts = [];
+    $labels = [];
+    $configured = 0;
+    foreach (MARATHON_SEASONS as $key => $title) {
+        $route = $answers['habit_route'][$key] ?? null;
+        if ($record) {
+            $items = habits($data, $id, $key);
+            foreach ($items as $item) {
+                if ($item['id'] === 'legacy') continue;
+                $labels[$key][] = str_starts_with($item['id'], 'personal-custom-')
+                    ? 'Своё направление' : $item['name'];
+            }
+            $main = count(array_filter($items, fn($item) => $item['scored'] ?? true));
+            $counts[$key] = [$main, count($items) - $main];
+            if ($key === 'nutrition') {
+                foreach ($items as $item) {
+                    if (preg_match('/\S/u', $record['plan'][$key][$item['id']]['action'] ?? '')) $configured++;
+                }
+            }
+        } else {
+            // Draft routes have selection IDs but no validated tracker snapshot yet.
+            $ids = is_array($route['ids'] ?? null) ? array_diff(array_filter($route['ids'], 'is_string'), ['no-tracker']) : [];
+            $main = (int)in_array($route['primary'] ?? null, $ids, true);
+            $counts[$key] = [$main, count($ids) - $main];
+        }
+    }
+    $total = array_sum($counts['nutrition']);
+    $visit = questionnaireVisit($data, $id);
+    return [
+        'directions' => $directions,
+        'habit_labels' => $labels,
+        'habit_counts' => $counts,
+        'configured_actions' => $configured,
+        'ready' => $record && $total > 0 && $configured === $total,
+        'visit' => $visit,
+        'screen_ms' => $data['questionnaire_visits'][$id]['screen_ms'] ?? [],
+        'returns' => $data['questionnaire_visits'][$id]['returns'] ?? 0,
+        'last_activity' => $record['submitted_at'] ?? $data['questionnaire_drafts'][$id]['updated_at'] ?? null,
+        'last_advanced' => $data['questionnaire_visits'][$id]['last_advanced'] ?? array_key_last(array_filter($visit['screens'])),
     ];
 }
 
@@ -323,6 +406,7 @@ function questionnaireStatus(array $d,array $u):array {
         'draft'=>!$q&&!!$draft,
         'draft_answers'=>$q ? ($draft['answers']??null) : null,
         'draft_position'=>$draft['position']??null,
+        'screen_ms'=>$q ? [] : ($d['questionnaire_visits'][$u['id']]['screen_ms'] ?? []),
         'draft_edit'=>$draft['edit']??null,
         'draft_no_experience'=>$draft['no_experience']??null,
         'draft_changed_at'=>$draft['changed_at']??0,
@@ -335,17 +419,249 @@ function questionnaireStatus(array $d,array $u):array {
     ];
 }
 
-function goalSets(array $d,string $id):array{$answers=$d['questionnaires'][$id]['answers']??[];$a=$answers['goals']??[];foreach(['nutrition','recovery','movement'] as $key){if(empty($a[$key])&&!empty($answers[$key.'_intent']))$a[$key]=[$answers[$key.'_intent']];}return array_map(fn($k)=>array_values(array_unique(array_map('strval',$a[$k]??[]))),['nutrition','recovery','movement']);}
-function similarity(array $a,array $b):float{$v=0;for($k=0;$k<3;$k++){$intersection=count(array_intersect($a[$k],$b[$k]));$union=count(array_unique(array_merge($a[$k],$b[$k])));$v+=$union?$intersection/$union:0;}return $v/3;}
-function distributionMembers(array $d):array{$out=[];foreach($d['users'] as $u){$id=$u['id'];if(($u['role']??'')==='admin'||($u['participating']??true)===false||empty($d['questionnaires'][$id]))continue;$sets=goalSets($d,$id);if(count(array_filter($sets,fn($x)=>count($x)>0))!==3)continue;$out[]=(string)$id;}sort($out,SORT_STRING);return $out;}
-function distributionStats(array $d,array $groups):array{$sets=[];foreach($groups as $g)foreach($g as $id)$sets[$id]=goalSets($d,$id);$result=[];foreach($groups as $i=>$g){$sum=0;$pairs=0;$counts=[[],[],[]];$ach=0;foreach($g as $id){foreach($sets[$id] as $k=>$goals)foreach($goals as $v)$counts[$k][$v]=($counts[$k][$v]??0)+1;if(!empty($d['questionnaires'][$id]['answers']['achievement_categories'])||trim((string)($d['questionnaires'][$id]['answers']['achievement_description']??''))!=='')$ach++;}for($a=0;$a<count($g);$a++)for($b=$a+1;$b<count($g);$b++){$sum+=similarity($sets[$g[$a]],$sets[$g[$b]]);$pairs++;}foreach($counts as &$c){arsort($c,SORT_NUMERIC);$c=array_slice($c,0,3,true);}unset($c);$result[]=['team_id'=>$i+1,'member_ids'=>$g,'average_goal_similarity'=>$pairs?$sum/$pairs:0,'popular_goals'=>$counts,'achievements_count'=>$ach];}return $result;}
-function buildDistribution(array $d,int $teamCount=10):array{$ids=distributionMembers($d);$n=count($ids);if(!in_array($teamCount,[2,10],true))throw new RuntimeException('Выберите 2 или 10 команд');if($n<$teamCount)throw new RuntimeException('Для '.$teamCount.' команд требуется минимум '.$teamCount.' участников с корректными анкетами. Сейчас: '.$n);$sets=[];foreach($ids as $id)$sets[$id]=goalSets($d,$id);$sim=[];foreach($ids as $a)foreach($ids as $b)if(strcmp($a,$b)<0)$sim[$a][$b]=similarity($sets[$a],$sets[$b]);$score=function($a,$b)use(&$sim){return strcmp($a,$b)<0?($sim[$a][$b]??0):($sim[$b][$a]??0);};$capacities=array_fill(0,$teamCount,intdiv($n,$teamCount));for($i=0;$i<$n%$teamCount;$i++)$capacities[$i]++;$groups=array_fill(0,$teamCount,[]);foreach($ids as $i=>$id)$groups[$i%$teamCount][]=$id;
-$bestScore=function($g)use($score){$v=0;foreach($g as $members)for($i=0;$i<count($members);$i++)for($j=$i+1;$j<count($members);$j++)$v+=$score($members[$i],$members[$j]);return $v;};
-// Deterministic best-improvement swaps, with hard team capacities.
-for($iteration=0;$iteration<100;$iteration++){$gain=0;$swap=null;for($a=0;$a<$teamCount;$a++)for($b=$a+1;$b<$teamCount;$b++)foreach($groups[$a] as $ia=>$x)foreach($groups[$b] as $ib=>$y){$delta=0;foreach($groups[$a] as $z)if($z!==$x)$delta+=$score($y,$z)-$score($x,$z);foreach($groups[$b] as $z)if($z!==$y)$delta+=$score($x,$z)-$score($y,$z);if($delta>$gain+0.00000001){$gain=$delta;$swap=[$a,$ia,$b,$ib];}}if(!$swap)break;[$a,$ia,$b,$ib]=$swap;[$groups[$a][$ia],$groups[$b][$ib]]=[$groups[$b][$ib],$groups[$a][$ia]];}
-foreach($groups as &$g)sort($g,SORT_STRING);unset($g);return ['distribution_id'=>1,'status'=>'draft','team_count'=>$teamCount,'algorithm_version'=>'1.1','created_at'=>date(DATE_ATOM),'approved_at'=>null,'source_signature'=>distributionSignature($d),'teams'=>distributionStats($d,$groups)];}
-function distributionSignature(array $d):string{$records=[];foreach(distributionMembers($d) as $id)$records[$id]=[$d['questionnaires'][$id]['updated_at']??'',$d['questionnaires'][$id]['answers']['goals']??[]];return hash('sha256',json_encode($records));}
+function questionnaireDirections(array $answers): array {
+    $directions = [];
+    foreach (MARATHON_SEASONS as $key => $_) {
+        $intent = $answers[$key . '_intent'] ?? $answers['habit_route'][$key]['goal'] ?? null;
+        $legacy = $answers['goals'][$key][0] ?? null;
+        // Numeric answers keep legacy forms eligible and readable in the survey.
+        $directions[$key] = is_string($intent) && $intent !== '' ? $intent : (is_int($legacy) ? $legacy : null);
+    }
+    return $directions;
+}
+
+function distributionDirections(array $d, string $id): array {
+    $directions = questionnaireDirections($d['questionnaires'][$id]['answers'] ?? []);
+    return array_filter($directions, 'is_string');
+}
+
+function directionSimilarity(array $a, array $b): float {
+    return count(array_intersect_assoc($a, $b)) / count(MARATHON_SEASONS);
+}
+
+function distributionMembers(array $d): array {
+    $ids = [];
+    foreach ($d['users'] as $user) {
+        $id = $user['id'];
+        if (($user['role'] ?? '') === 'admin' || ($user['participating'] ?? true) === false) continue;
+        $answers = $d['questionnaires'][$id]['answers'] ?? [];
+        if (!in_array(null, questionnaireDirections($answers), true)) $ids[] = (string)$id;
+    }
+    sort($ids, SORT_STRING);
+    return $ids;
+}
+
+function distributionStats(array $d, array $groups): array {
+    $result = [];
+    foreach ($groups as $index => $group) {
+        $previous = [];
+        $sum = $pairs = $achievements = 0;
+        foreach ($group as $id) {
+            $directions = distributionDirections($d, $id);
+            foreach ($previous as $other) {
+                $sum += directionSimilarity($directions, $other);
+                $pairs++;
+            }
+            $previous[] = $directions;
+            $answers = $d['questionnaires'][$id]['answers'] ?? [];
+            if (!empty($answers['achievement_categories']) || trim((string)($answers['achievement_description'] ?? '')) !== '') {
+                $achievements++;
+            }
+        }
+        $result[] = [
+            'team_id' => $index + 1,
+            'member_ids' => $group,
+            'average_direction_similarity' => $pairs ? $sum / $pairs : null,
+            'achievements_count' => $achievements,
+        ];
+    }
+    return $result;
+}
+
+const DISTRIBUTION_VERSION = '2.0';
+
+function distributionSignature(array $d): string {
+    $records = [];
+    foreach (distributionMembers($d) as $id) $records[$id] = distributionDirections($d, $id);
+    return hash('sha256', json_encode([DISTRIBUTION_VERSION, $records], JSON_THROW_ON_ERROR));
+}
+
+function buildDistribution(array $d, int $teamCount = 10): array {
+    $ids = distributionMembers($d);
+    $n = count($ids);
+    if (!in_array($teamCount, [2,10], true)) throw new RuntimeException('Выберите 2 или 10 команд');
+    if ($n < $teamCount) throw new RuntimeException('Для '.$teamCount.' команд требуется минимум '.$teamCount.' участников с корректными анкетами. Сейчас: '.$n);
+    $groups = array_fill(0, $teamCount, []);
+    $profiles = [];
+    foreach ($ids as $i => $id) {
+        $groups[$i % $teamCount][] = $id;
+        $profiles[$id] = distributionDirections($d, $id);
+    }
+
+    // Count matches against each team once per round. Swaps preserve team sizes.
+    for ($iteration = 0; $iteration < 100; $iteration++) {
+        $counts = [];
+        foreach ($groups as $team => $members) {
+            foreach ($members as $id) {
+                foreach ($profiles[$id] as $season => $choice) {
+                    $counts[$team][$season][$choice] = ($counts[$team][$season][$choice] ?? 0) + 1;
+                }
+            }
+        }
+        $gain = 0;
+        $swap = null;
+        for ($a = 0; $a < $teamCount; $a++) {
+            for ($b = $a + 1; $b < $teamCount; $b++) {
+                foreach ($groups[$a] as $ia => $x) {
+                    foreach ($groups[$b] as $ib => $y) {
+                        $delta = 0;
+                        foreach (MARATHON_SEASONS as $season => $_) {
+                            $left = $profiles[$x][$season] ?? null;
+                            $right = $profiles[$y][$season] ?? null;
+                            if ($left === $right) continue;
+                            // Subtract the departing member's own vote from each old count.
+                            if ($left !== null) $delta += ($counts[$b][$season][$left] ?? 0) - ($counts[$a][$season][$left] - 1);
+                            if ($right !== null) $delta += ($counts[$a][$season][$right] ?? 0) - ($counts[$b][$season][$right] - 1);
+                        }
+                        if ($delta > $gain) {
+                            $gain = $delta;
+                            $swap = [$a, $ia, $b, $ib];
+                        }
+                    }
+                }
+            }
+        }
+        if (!$swap) break;
+        [$a, $ia, $b, $ib] = $swap;
+        [$groups[$a][$ia], $groups[$b][$ib]] = [$groups[$b][$ib], $groups[$a][$ia]];
+    }
+    foreach ($groups as &$group) sort($group, SORT_STRING);
+    unset($group);
+    return [
+        'distribution_id'=>1, 'status'=>'draft', 'team_count'=>$teamCount,
+        'algorithm_version'=>DISTRIBUTION_VERSION, 'created_at'=>date(DATE_ATOM), 'approved_at'=>null,
+        'source_signature'=>distributionSignature($d), 'teams'=>distributionStats($d, $groups),
+    ];
+}
+
 function distributionView(array $d):array{$dist=$d['distribution']??null;if(!$dist)return ['status'=>'not_started','stale'=>false,'teams'=>[]];$groups=array_map(fn($x)=>$x['member_ids'],$dist['teams']);$dist['teams']=distributionStats($d,$groups);$dist['stale']=$dist['status']==='draft'&&($dist['source_signature']??'')!==distributionSignature($d);return $dist;}
+function journeySummary(array $data, array $person): array {
+    $id = $person['id'];
+    $events = $data['journeys'][$id] ?? [];
+    $assignment = pitStopAssignment($data, $person);
+    $seen = $person['pit_stop_view'] ?? [];
+    $current = $assignment && ($seen['revision'] ?? null) === $assignment['revision']
+        && ($seen['team_id'] ?? null) === $assignment['team_id'];
+    $legacy = $assignment && !empty($data['distribution']['reveal_token'])
+        && ($person['distribution_reveal_seen'] ?? '') === $assignment['revision'];
+    $prep = isset($data['questionnaires'][$id]) ? questionnaireStatus($data, $person)['preparation'] : [];
+    return [
+        'events' => array_keys($events['steps'] ?? []),
+        'inactive' => ($events['updated'] ?? 0) <= time() - 1800,
+        'plan' => !empty($prep['goal']), 'rules' => !empty($prep['rules']),
+        'expert' => !empty($data['expert_applications'][$id]),
+        'assigned' => (bool)$assignment,
+        'pit' => $assignment && ($events['pit'] ?? null) === $assignment,
+        'seen' => $current || $legacy,
+        'skipped' => $current && ($seen['outcome'] ?? '') === 'skipped',
+    ];
+}
+
+function expertFields(array $input): array {
+    $fields = [];
+    foreach (['tags'=>150, 'secondary'=>40] as $key=>$limit) {
+        if (!isset($input[$key])) continue;
+        if (!is_string($input[$key]) || mb_strlen($input[$key]) > $limit) reply(['error'=>'Проверьте профиль'],422);
+        $fields[$key] = trim($input[$key]);
+    }
+    if (!empty($fields['secondary']) && array_diff(explode(', ', $fields['secondary']), ['Питание','Движение','Восстановление']))
+        reply(['error'=>'Проверьте направления'],422);
+    return $fields;
+}
+
+const EXPERT_PHOTOS = DATA_DIR . '/expert-photos';
+
+function isExpertPhoto($value): bool {
+    return is_string($value) && preg_match('/\A[a-f0-9]{32}\.jpg\z/', $value);
+}
+
+function saveExpertChanges(array $data, ?string $old, ?string $new = null, ?string $image = null): void {
+    if ($new !== null) {
+        $prefix = 'data:image/jpeg;base64,';
+        if (!$image || strlen($image) > 800000 || !str_starts_with($image, $prefix)) {
+            reply(['error'=>'Некорректное фото эксперта'],422);
+        }
+        $bytes = base64_decode(substr($image, strlen($prefix)), true);
+        $size = $bytes ? @getimagesizefromstring($bytes) : false;
+        if (!$size || $size[2] !== IMAGETYPE_JPEG || $size[0] !== 512 || $size[1] !== 512 || !str_ends_with($bytes, "\xff\xd9")) {
+            reply(['error'=>'Некорректное фото эксперта'],422);
+        }
+        if (!is_dir(EXPERT_PHOTOS) && !@mkdir(EXPERT_PHOTOS,0700,true) && !is_dir(EXPERT_PHOTOS)) {
+            reply(['error'=>'Не удалось сохранить фото'],500);
+        }
+    }
+    try {
+        if ($new !== null && file_put_contents(EXPERT_PHOTOS.'/'.$new, $bytes) !== strlen($bytes)) {
+            throw new RuntimeException('Could not write expert photo');
+        }
+        save($data);
+    } catch (Throwable $error) {
+        if ($new !== null) @unlink(EXPERT_PHOTOS.'/'.$new);
+        throw $error;
+    }
+    if (isExpertPhoto($old) && !in_array($old, array_column($data['experts'],'portrait'), true)) {
+        @unlink(EXPERT_PHOTOS.'/'.$old);
+    }
+    reply(view($data));
+}
+
+function expertProfiles(array $data): array {
+    // Defaults for the original nine demo profiles only.
+    $demo = [
+        1 => ['Ольга Смирнова', 'Москва', 'Споры'],
+        2 => ['Алексей Кузнецов', 'Пермь', 'M&A'],
+        3 => ['Мария Волкова', 'Санкт-Петербург', 'IP'],
+        4 => ['Дмитрий Лебедев', 'Москва', 'Недвижимость'],
+        5 => ['Елена Никитина', 'Дубай', 'Санкции'],
+        6 => ['Сергей Морозов', 'Пермь', 'Споры'],
+        7 => ['Ирина Соколова', 'Санкт-Петербург', 'M&A'],
+        8 => ['Павел Андреев', 'Москва', 'IP'],
+        9 => ['Анна Крылова', 'Дубай', 'Недвижимость'],
+    ];
+    // Sample stories are never attached to a participant account.
+    $stories = [
+        1 => ['Рацион, Обеды в офисе, Заготовки','По воскресеньям готовлю основу для пяти разных обедов.','Раньше к среде мне надоедала еда из контейнеров. Теперь запекаю овощи, варю крупу и меняю соусы и начинки. Поделюсь списком покупок и идеями для короткого обеденного перерыва.'],
+        2 => ['Снижение веса, Ходьба, Привычки','За год прошёл путь от редких прогулок до ежедневной ходьбы.','Когда решил снизить вес, начал брать завтрак на работу и выходить на одну остановку раньше. Веду дневник прогулок. Расскажу, как возвращался в ритм после командировок.','Движение'],
+        3 => ['Стресс, Эмоции, Питание','Полгода веду дневник питания и эмоций.','Заметила, что в дни с плотным графиком часто пропускаю обед. Стала отмечать паузы и настроение. Могу показать свой шаблон дневника и рассказать, что получилось изменить.','Восстановление'],
+        4 => ['Бег, Первые 5 км, Тренировки','Начал с минуты бега между прогулками и финишировал на полумарафоне.','Первую пятёрку мы с коллегами готовили вместе. Теперь бегаю три раза в неделю. Расскажу, как выбирал свой первый старт и где найти компанию для пробежек.'],
+        5 => ['Ходьба, Активные перерывы','Собрала команду для обеденных прогулок вокруг офиса.','Начали вдвоём с короткого круга после обеда. Сейчас у нас три маршрута разной длины. Поделюсь идеями, как собрать коллег и вписать движение между встречами.'],
+        6 => ['Растяжка, Сила, Домашние тренировки','Два года тренируюсь дома с ковриком и парой гантелей.','Начинал с коротких разминок после работы. Теперь чередую силовые занятия с растяжкой. Покажу, как веду журнал тренировок и выбираю занятия для поездок.','Восстановление'],
+        7 => ['Сон, Режим дня, Отдых','Наладила режим сна после нескольких месяцев поздних созвонов.','Месяц записывала время отбоя и утреннее самочувствие. Для меня самым сложным было закончить работу вовремя. Поделюсь вечерним распорядком и способом отложить телефон.'],
+        8 => ['Стресс, Дыхание, Перерывы','Практикую короткие дыхательные паузы между встречами.','Три года назад попробовал медитацию. Долгие занятия мне не подошли, а пятиминутные паузы прижились. Расскажу, как нахожу для них время даже в дни переговоров.'],
+        9 => ['Сон, Йога, Отдых','Уже год заканчиваю день лёгкой йогой без телефона.','В поездках мне было трудно переключаться с работы на отдых. Собрала несколько любимых движений, для которых даже не нужен коврик. Буду рада обменяться вечерними ритуалами.','Движение'],
+    ];
+    $users = array_column($data['users'], null, 'id');
+    $profiles = $data['experts'];
+    foreach ($profiles as &$profile) {
+        $uid = $profile['user_id'] ?? '';
+        if (!$uid && preg_match('/^expert-([1-9])$/D', $profile['id'], $match)) {
+            [$name, $city, $department] = $demo[$match[1]];
+            if ($profile['name'] === $name) {
+                $profile += ['portrait'=>$match[1], 'city'=>$city, 'department'=>$department];
+                if (str_starts_with($profile['help'] ?? '', 'вопросами по') || str_starts_with($profile['help'] ?? '', 'вопросами о')) {
+                    $story = $stories[$match[1]];
+                    $profile += ['tags'=>$story[0], 'competencies'=>$story[2], 'basis'=>'personal', 'secondary'=>$story[3] ?? ''];
+                    $profile['help'] = $story[1];
+                }
+            }
+        } elseif ($uid && isset($users[$uid])) {
+            $user = $users[$uid];
+            $profile += ['city'=>$user['city'] ?? $user['office'] ?? '', 'department'=>$user['department'] ?? ''];
+        }
+    }
+    return $profiles;
+}
+
 function view(array $data): array {
     $user = user($data);
     $uid = $user['id'];
@@ -361,6 +677,7 @@ function view(array $data): array {
     foreach ($data['checks'] as $check) $checksByUser[$check['user']][] = $check;
     $results = [];
     $people = [];
+    $myDirections = array_filter(questionnaireDirections($data['questionnaires'][$uid]['answers'] ?? []));
     foreach ($data['users'] as $person) {
         $id = $person['id'];
         if (!$admin && $person['role'] === 'admin') {
@@ -385,7 +702,9 @@ function view(array $data): array {
             $entry['team'] = $person['team'] ?? '';
         }
         if ($team !== '' && ($person['team'] ?? '') === $team && $person['role'] !== 'admin') {
+            $directions = array_filter(questionnaireDirections($data['questionnaires'][$id]['answers'] ?? []));
             $entry['team_profile'] = [
+                'common_directions' => $myDirections && $directions ? array_intersect_assoc($myDirections, $directions) : null,
                 'position' => $person['position'] ?? '',
                 'avatar' => $person['avatar'] ?? '',
                 'photo' => $person['team_photo'] ?? null,
@@ -393,6 +712,8 @@ function view(array $data): array {
         }
         if ($admin) {
             $entry['login'] = $person['login'];
+            $entry['city'] = $person['city'] ?? $person['office'] ?? $data['questionnaires'][$id]['answers']['office'] ?? '';
+            $entry['department'] = $person['department'] ?? '';
         }
         $people[] = $entry;
     }
@@ -437,7 +758,7 @@ function view(array $data): array {
     foreach ($currentHabits as $index => $habit) {
         $entry = $data['questionnaires'][$uid]['plan'][$habit['origin'] ?? seasonKey($data)][$habit['source_id'] ?? $habit['id']] ?? null;
         if ($entry) $currentHabits[$index]['name'] = implode(' · ', array_filter(
-            [$entry['action'], $entry['amount'] ?? '', $entry['when'] ?? ''], 'strlen'
+            [$entry['action'], $entry['amount'] ?? '', $entry['when'] ?? '', $entry['frequency'] ?? ''], 'strlen'
         ));
     }
     $metrics = array_values(array_filter($data['metrics'], fn($metric) => $metric['user'] === $uid));
@@ -475,11 +796,14 @@ function view(array $data): array {
         'successful_days' => $mine['days'],
         'bot_reminder' => $mine['tracking'] && isset($window['dates'][$today]) && !isset($mine['marks'][$today]),
         'metrics' => $metrics,
-        'experts' => $data['experts'],
+        'experts' => expertProfiles($data),
+        'expert_messages' => array_values(array_filter($data['expert_questions'] ?? [], static fn($m) =>
+            $m['from_user'] === $uid || ($m['recipient'] ?? null) === $uid || ($admin && empty($m['recipient'])))),
         'notices' => $data['notices'],
         'season' => $data['season'],
         'draw' => $data['draw'],
         'questionnaire' => questionnaireStatus($data, $user),
+        'journey_generation' => $data['questionnaire_config']['draft_generation'] ?? 'initial',
         'expert_application' => $data['expert_applications'][$user['id']] ?? null,
         'expert_draft' => $data['expert_drafts'][$user['id']] ?? null,
         'team_names' => teamNames(),
@@ -499,12 +823,12 @@ function view(array $data): array {
         $response['expert_applications'] = $data['expert_applications'] ?? [];
         $response['questionnaire_config'] = questionnaireConfig($data);
         $response['questionnaire_statuses'] = array_map(fn($person) => [
+            'journey' => journeySummary($data, $person),
             'id' => $person['id'],
             'completed' => !empty($data['questionnaires'][$person['id']]),
             'draft' => !empty($data['questionnaire_drafts'][$person['id']]) && empty($data['questionnaires'][$person['id']]),
             'date' => $data['questionnaires'][$person['id']]['submitted_at'] ?? null,
-            'visit' => questionnaireVisit($data, $person['id']),
-        ], $data['users']);
+        ] + participantSummary($data, $person['id']), $data['users']);
     }
     return $response;
 }
@@ -564,6 +888,31 @@ if (str_starts_with($path, '/api/')) {
     if ($action === 'state') {
         reply(view($d));
     }
+    if ($action === 'journey' && $post) {
+        if ($me['role'] === 'admin') reply(['error'=>'Только для участников'], 403);
+        if (($input['owner'] ?? null) !== $me['id'] ||
+            ($input['generation'] ?? null) !== ($d['questionnaire_config']['draft_generation'] ?? 'initial')) {
+            reply(['error'=>'Участник или набор изменился'], 409);
+        }
+        $steps = $input['steps'] ?? null;
+        if (!is_array($steps) || !$steps || count($steps) > 40) reply(['error'=>'Некорректные этапы'], 422);
+        $journey = $d['journeys'][$me['id']] ?? [];
+        foreach ($steps as $step) {
+            if (!is_string($step) || !preg_match('/\A(?:banner[1-6]|cta|start|scene[1-9]|skip[1-9]|card|launch|workshop|home|prep|plan|rules|expert|pit)\z/', $step)) {
+                reply(['error'=>'Неизвестный этап'], 422);
+            }
+            if ($step === 'pit') {
+                $assignment = pitStopAssignment($d, $me);
+                if ($assignment && $assignment['revision'] === ($input['revision'] ?? null)) $journey['pit'] = $assignment;
+            } else {
+                $journey['steps'][$step] ??= time();
+            }
+        }
+        $journey['updated'] = time();
+        $d['journeys'][$me['id']] = $journey;
+        save($d);
+        reply(['ok'=>true]);
+    }
     if ($action === 'questionnaire_status' && !$post) {
         $status = questionnaireStatus($d, $me);
         reply([
@@ -574,6 +923,24 @@ if (str_starts_with($path, '/api/')) {
             'distribution_status' => $d['distribution']['status'] ?? null,
         ]);
     }
+    if ($action === 'questionnaire_export' && !$post) {
+        if ($me['role'] !== 'admin') reply(['error'=>'Выгрузка доступна только организаторам.'], 403);
+        $rows = [];
+        foreach ($d['users'] as $person) {
+            $id = $person['id'];
+            $record = $d['questionnaires'][$id] ?? null;
+            if (!$record || $person['role'] === 'admin') continue;
+            $rows[] = [
+                'id'=>$id, 'name'=>$person['name'], 'city'=>($person['office'] ?? '') ?: ($person['city'] ?? ''),
+                'department'=>$person['department'] ?? '',
+                'updated_at'=>$record['updated_at'] ?? $record['submitted_at'] ?? null,
+                'answers'=>$record['answers'], 'habits'=>participantHabits($d, $id),
+                'plan'=>$record['plan'] ?? [], 'rules'=>!empty($record['preparation']['rules']),
+                'expert'=>$d['expert_applications'][$id] ?? null,
+            ];
+        }
+        reply($rows);
+    }
     if ($action === 'season_report' && !$post) {
         if ($me['role'] !== 'admin') reply(['error'=>'Итоги доступны только организаторам.'], 403);
         $key = $_GET['season'] ?? '';
@@ -581,6 +948,23 @@ if (str_starts_with($path, '/api/')) {
         $report = $d['season_results'][$key];
         $report['members'] = array_values($report['members']);
         reply($report);
+    }
+    if ($action === 'expert_photo') {
+        $id = $_GET['id'] ?? '';
+        if (!$post && isExpertPhoto($id)) {
+            foreach ($d['experts'] as $expert) {
+                if (($expert['portrait'] ?? '') !== $id || ($me['role'] !== 'admin' && !($expert['active'] ?? true))) continue;
+                $file = @fopen(EXPERT_PHOTOS.'/'.$id,'rb');
+                if (!$file) break;
+                header('Content-Type: image/jpeg');
+                header('Cache-Control: private, no-store');
+                header('X-Content-Type-Options: nosniff');
+                fpassthru($file);
+                fclose($file);
+                exit;
+            }
+        }
+        reply(['error'=>'Фото не найдено'],404);
     }
     if ($action === 'team_photo') {
         $team = $me['team'] ?? '';
@@ -704,11 +1088,13 @@ elseif ($action === 'preparation_confirm') {
             || array_search($season, $keys, true) <= array_search($origin, $keys, true)
             || !is_bool($input['enabled'] ?? null)) reply(['error'=>'Проверь привычку и сезон.'], 422);
         if (in_array($season, $status['locked_seasons'], true)) reply(['error'=>'Срок изменения сезона истёк.'], 409);
+        $beforeHabits = participantHabits($d, $me['id']);
         if ($input['enabled']) {
             unset($d['questionnaires'][$me['id']]['excluded_maintenance'][$origin][$id][$season]);
         } else {
             $d['questionnaires'][$me['id']]['excluded_maintenance'][$origin][$id][$season] = true;
         }
+        recordHabitChanges($d, $me['id'], $beforeHabits);
     } elseif ($task === 'goal') {
         $plan = $status['plan'];
         $submitted = $input['plan'] ?? [];
@@ -736,7 +1122,9 @@ elseif ($action === 'preparation_confirm') {
                 // Older clients send a separate amount and optional time.
                 $fields = array_key_exists('amount', $entry)
                     ? ['action'=>120, 'amount'=>60, 'when'=>80] : ['action'=>266];
-                $plan[$season][$id] = [];
+                $frequency = $entry['frequency'] ?? '';
+                if (!is_string($frequency) || mb_strlen($frequency) > 80) reply(['error'=>'Проверь периодичность действия.'],422);
+                $plan[$season][$id] = trim($frequency) === '' ? [] : ['frequency'=>trim($frequency)];
                 foreach ($fields as $field => $limit) {
                     $value = $submitted[$season][$id][$field] ?? '';
                     if (!is_string($value) || mb_strlen($value) > $limit || ($field !== 'when' && !preg_match('/\S/u',$value))) {
@@ -763,8 +1151,7 @@ elseif (in_array($action, ['questionnaire_expert', 'questionnaire_expert_draft']
     $isDraft = $action === 'questionnaire_expert_draft';
     $id = $me['id'];
     $status = questionnaireStatus($d, $me);
-    if ($me['role'] === 'admin' || !$status['completed'] ||
-        (($d['distribution']['status'] ?? '') === 'approved' && !empty($me['team']))) {
+    if ($me['role'] === 'admin' || !$status['completed']) {
         reply(['error' => 'Прием заявок закрыт.'], 403);
     }
     if (($input['owner'] ?? null) !== $me['id'] || ($input['generation'] ?? null) !== $status['draft_generation']) {
@@ -846,6 +1233,7 @@ elseif($action==='questionnaire_draft'||$action==='questionnaire_save'){$status=
 if(array_key_exists('generation',$input) && (($input['owner']??null)!==$me['id'] || $input['generation']!==$status['draft_generation'])){
     reply(['error'=>'Анкета изменилась. Откройте ее заново.'],409);
 }
+$previousActivity = $d['questionnaire_drafts'][$me['id']]['updated_at'] ?? null;
 if($action==='questionnaire_draft'){
     $changedAt=$input['changed_at']??(int)floor(microtime(true)*1000);
     if(!is_int($changedAt)||$changedAt<1||$changedAt>9007199254740991)reply(['error'=>'Некорректная версия черновика'],422);
@@ -870,6 +1258,8 @@ if($action==='questionnaire_draft'){
     $d['questionnaire_drafts'][$me['id']]=$draft;
 }
 else{
+    $beforeHabits = participantHabits($d, $me['id']);
+    $habitHistory = $d['questionnaires'][$me['id']]['habit_history'] ?? [];
     $garage=($answers['nutrition_flow']??null)==='garage';
     $garageScenes=$garage&&($answers['garage_scenes']??null)===true;
     $nutritionIntent=$answers['nutrition_intent']??null;
@@ -946,14 +1336,25 @@ elseif ($action === 'questionnaire_add_member' && $me['role'] === 'admin') {
     $d['users'][$index]['team_assignment_status'] = 'approved';
 }
 elseif($action==='questionnaire_move'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Нет редактируемого черновика'],403);$id=(string)($input['id']??'');$target=(int)($input['team_id']??0);if($target<1||$target>count($dist['teams']))reply(['error'=>'Неверная команда'],422);$found=false;foreach($dist['teams'] as &$t){$idx=array_search($id,$t['member_ids'],true);if($idx!==false){array_splice($t['member_ids'],$idx,1);$found=true;}}unset($t);if(!$found)reply(['error'=>'Участник не найден'],404);$dist['teams'][$target-1]['member_ids'][]=$id;sort($dist['teams'][$target-1]['member_ids']);$d['distribution']=$dist;}
-elseif($action==='questionnaire_finalize'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Сначала создайте черновик'],422);if(($dist['source_signature']??'')!==distributionSignature($d))reply(['error'=>'Анкеты изменились. Пересчитайте распределение'],409);$all=array_merge(...array_map(fn($t)=>$t['member_ids'],$dist['teams']));$eligible=distributionMembers($d);sort($all);if($all!==$eligible)reply(['error'=>'Состав не соответствует заполненным анкетам'],422);$names=array_slice(teamNames(),0,count($dist['teams']));$d['teams']=$names;foreach($d['users'] as &$u)if(in_array($u['id'],$eligible,true)){$index=array_search($u['id'],array_column($dist['teams'],'member_ids'));foreach($dist['teams'] as $t)if(in_array($u['id'],$t['member_ids'],true)){$u['team']=$names[$t['team_id']-1];$u['team_assignment_status']='approved';break;}}unset($u);$dist['status']='approved';$dist['approved_at']=date(DATE_ATOM);$dist['reveal_token']=bin2hex(random_bytes(12));$d['distribution']=$dist;$d['questionnaire_config']['assignment_finalized']=true;}
+elseif($action==='questionnaire_finalize'&&$me['role']==='admin'){$dist=$d['distribution']??null;if(!$dist||$dist['status']!=='draft')reply(['error'=>'Сначала создайте черновик'],422);if(($dist['source_signature']??'')!==distributionSignature($d))reply(['error'=>'Анкеты изменились. Пересчитайте распределение'],409);$all=array_merge(...array_map(fn($t)=>$t['member_ids'],$dist['teams']));$eligible=distributionMembers($d);sort($all,SORT_STRING);if($all!==$eligible)reply(['error'=>'Состав не соответствует заполненным анкетам'],422);$names=array_slice(teamNames(),0,count($dist['teams']));$d['teams']=$names;foreach($d['users'] as &$u)if(in_array($u['id'],$eligible,true)){$index=array_search($u['id'],array_column($dist['teams'],'member_ids'));foreach($dist['teams'] as $t)if(in_array($u['id'],$t['member_ids'],true)){$u['team']=$names[$t['team_id']-1];$u['team_assignment_status']='approved';break;}}unset($u);$dist['status']='approved';$dist['approved_at']=date(DATE_ATOM);$dist['reveal_token']=bin2hex(random_bytes(12));$d['distribution']=$dist;$d['questionnaire_config']['assignment_finalized']=true;}
 elseif ($action === 'questionnaire_answers' && $me['role'] === 'admin') {
     $id = (string)($input['id'] ?? '');
     $completed = isset($d['questionnaires'][$id]);
+    $record = $d['questionnaires'][$id] ?? [];
+    $details = !empty($input['details']) ? [
+        'submitted_at'=>$record['submitted_at'] ?? null,
+        'updated_at'=>$completed ? ($record['updated_at'] ?? null) : ($d['questionnaire_drafts'][$id]['updated_at'] ?? null),
+        'habits'=>participantHabits($d, $id),
+        'plan'=>$record['plan'] ?? [],
+        'history'=>$record['habit_history'] ?? [],
+        'expert'=>$d['expert_applications'][$id] ?? null,
+        'expert_draft'=>$d['expert_drafts'][$id] ?? null,
+        'no_experience'=>!$completed && !empty($d['questionnaire_drafts'][$id]['no_experience']),
+    ] : [];
     reply([
         'answers' => $d['questionnaires'][$id]['answers'] ?? $d['questionnaire_drafts'][$id]['answers'] ?? null,
         'completed' => $completed,
-    ]);
+    ] + $details);
 }
 elseif ($action === 'check' || $action === 'bot_check') {
     if (isset($input['season']) && $input['season'] !== seasonKey($d)) {
@@ -985,7 +1386,7 @@ elseif ($action === 'check' || $action === 'bot_check') {
         'done'=>$done, 'updated_at'=>date(DATE_ATOM)];
 }
 elseif($action==='metric'){$type=$input['type']??'';$value=(float)($input['value']??0);if(!in_array($type,['steps','weight'],true)||($type==='steps'&&($value<0||$value>100000||floor($value)!=$value))||($type==='weight'&&($value<25||$value>350)))reply(['error'=>'Проверьте значение'],422);$date=(string)($input['date']??date('Y-m-d'));if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)||$date>date('Y-m-d')||$date<date('Y-m-d',strtotime('-1 day')))reply(['error'=>'Можно изменить только сегодня и вчера'],422);$image=(string)($input['image']??'');$photo='';if($image!==''){if(strlen($image)>5500000||!preg_match('~^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$~',$image,$m))reply(['error'=>'Изображение слишком большое или неверный формат'],422);$bytes=base64_decode($m[2],true);if($bytes===false||strlen($bytes)>4000000||!in_array((new finfo(FILEINFO_MIME_TYPE))->buffer($bytes),['image/jpeg','image/png','image/webp'],true))reply(['error'=>'Некорректное изображение'],422);$dir=DATA_DIR.'/uploads';if(!is_dir($dir))mkdir($dir,0700,true);$ext=['jpeg'=>'jpg','png'=>'png','webp'=>'webp'][$m[1]];$photo=bin2hex(random_bytes(16)).'.'.$ext;if(file_put_contents($dir.'/'.$photo,$bytes)===false)reply(['error'=>'Ошибка сохранения фото'],500);}$d['metrics']=array_values(array_filter($d['metrics'],fn($x)=>!(($x['user']??'')===$me['id']&&($x['date']??'')===$date&&($x['type']??'')===$type)));$d['metrics'][]=['user'=>$me['id'],'type'=>$type,'value'=>$value,'date'=>$date,'photo'=>$photo,'at'=>date(DATE_ATOM)];}
-elseif($action==='user_create'&&$me['role']==='admin'){$login=trim($input['login']??'');$pass=$input['password']??'';if(!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/',$login)||strlen($pass)<8||count(array_filter($d['users'],fn($x)=>$x['login']===$login)))reply(['error'=>'Логин должен быть уникальным (от 3 символов), пароль от 8 символов'],422);$d['users'][]=['id'=>bin2hex(random_bytes(6)),'login'=>$login,'password'=>password_hash($pass,PASSWORD_DEFAULT),'name'=>trim($input['name']??$login),'role'=>'member','team'=>'','goal'=>trim($input['goal']??'Пить 8 стаканов воды'),'chances'=>0];}
+elseif($action==='user_create'&&$me['role']==='admin'){$login=trim($input['login']??'');$pass=$input['password']??'';if(!preg_match('/^[a-zA-Z0-9_.-]{3,40}$/',$login)||strlen($pass)<8||count(array_filter($d['users'],fn($x)=>$x['login']===$login)))reply(['error'=>'Логин должен быть уникальным (от 3 символов), пароль от 8 символов'],422);$d['users'][]=['id'=>bin2hex(random_bytes(6)),'login'=>$login,'password'=>password_hash($pass,PASSWORD_DEFAULT),'name'=>trim($input['name']??$login),'role'=>'member','team'=>'','city'=>trim((string)($input['city']??'')),'department'=>trim((string)($input['department']??'')),'goal'=>trim($input['goal']??'Пить 8 стаканов воды'),'chances'=>0];}
 elseif($action==='assign'&&$me['role']==='admin'){reply(['error'=>'Используйте раздел распределения по командам'],403);}
 elseif ($action === 'chances' && $me['role'] === 'admin') {
     if (!empty($d['draw']['finalized'])) reply(['error'=>'Шансы зафиксированы. Сначала отмените финализацию.'],409);
@@ -1006,14 +1407,101 @@ elseif ($action === 'chances' && $me['role'] === 'admin') {
 }
 elseif($action==='draw'&&$me['role']==='admin'){if(!empty($d['draw']['finalized']))reply(['error'=>'Шансы уже финализированы'],422);$d['draw']['finalized']=true;$d['draw']['date']=date(DATE_ATOM);}
 elseif($action==='draw_cancel'&&$me['role']==='admin'){if(empty($d['draw']['finalized']))reply(['error'=>'Шансы еще не финализированы'],422);$d['draw']['finalized']=false;$d['draw']['date']=null;}
-elseif($action==='expert_question'){$id=(string)($input['id']??'');$q=trim((string)($input['question']??''));if(mb_strlen($q)<2||mb_strlen($q)>2000)reply(['error'=>'Вопрос должен содержать от 2 до 2000 символов'],422);$found=false;foreach($d['experts'] as $x)if($x['id']===$id&&($x['active']??true))$found=true;if(!$found)reply(['error'=>'Эксперт недоступен'],404);$d['expert_questions'][]=['id'=>bin2hex(random_bytes(8)),'expert_id'=>$id,'from_user'=>$me['id'],'question'=>$q,'created_at'=>date(DATE_ATOM)];}
-elseif($action==='expert_self'){$id=(string)($input['id']??'');$found=false;foreach($d['experts'] as &$x){if($x['id']!==$id||($x['user_id']??'')!==$me['id']||($x['active']??true)===false)continue;$found=true;$help=trim((string)($input['help']??''));if(!$help||mb_strlen($help)>600)reply(['error'=>'Описание обязательно, максимум 600 символов'],422);$x['help']=$help;$x['competencies']=mb_substr(trim((string)($input['competencies']??'')),0,600);$basis=$input['basis']??'';if(!in_array($basis,['professional','personal'],true))reply(['error'=>'Выберите основание экспертности'],422);$x['basis']=$basis;}unset($x);if(!$found)reply(['error'=>'Недостаточно прав'],403);}
-elseif($action==='expert_admin'&&$me['role']==='admin'){$op=$input['operation']??'';$name=trim((string)($input['name']??''));$cat=$input['category']??'';$help=trim((string)($input['help']??''));$uid=(string)($input['user_id']??'');$basis=$input['basis']??'';if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);$record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];if($op==='create'){$record['id']='expert-'.bin2hex(random_bytes(5));$d['experts'][]=$record;}elseif($op==='update'){$found=false;foreach($d['experts'] as &$x)if($x['id']===($input['id']??'')){$x=array_merge($x,$record);$found=true;}unset($x);if(!$found)reply(['error'=>'Эксперт не найден'],404);}else reply(['error'=>'Неизвестная операция'],422);}
+elseif ($action === 'expert_question') {
+    $id = $input['id'] ?? '';
+    $q = trim((string)($input['question'] ?? ''));
+    if (mb_strlen($q)<2 || mb_strlen($q)>2000) reply(['error'=>'Сообщение должно содержать от 2 до 2000 символов'],422);
+    $profile = array_column($d['experts'], null, 'id')[$id] ?? null;
+    if (!$profile || !($profile['active'] ?? true)) reply(['error'=>'Эксперт недоступен'],404);
+    $recipient = $profile['user_id'] ?? '';
+    if (isset($input['reply'])) {
+        $original = array_column($d['expert_questions'] ?? [], null, 'id')[$input['reply']] ?? null;
+        if (!$original || $original['expert_id'] !== $id ||
+            (($original['recipient'] ?? '') !== $me['id'] && !($me['role']==='admin' && empty($original['recipient']))))
+            reply(['error'=>'Сообщение недоступно'],403);
+        $recipient = $original['from_user'];
+    }
+    $d['expert_questions'][] = ['id'=>bin2hex(random_bytes(8)), 'expert_id'=>$id, 'from_user'=>$me['id'],
+        'sender'=>$me['name'], 'recipient'=>$recipient, 'question'=>$q, 'created_at'=>date(DATE_ATOM)];
+}
+elseif ($action === 'expert_self') {
+    $id = $input['id'] ?? '';
+    foreach ($d['experts'] as $index=>$x) {
+        if ($x['id'] !== $id || ($x['user_id'] ?? '') !== $me['id'] || !($x['active'] ?? true)) continue;
+        $help = trim((string)($input['help'] ?? ''));
+        if (!$help || mb_strlen($help)>600) reply(['error'=>'Описание обязательно, максимум 600 символов'],422);
+        $basis = $input['basis'] ?? '';
+        if (!in_array($basis,['professional','personal'],true)) reply(['error'=>'Выберите основание экспертности'],422);
+        $x['help'] = $help;
+        $x['competencies'] = mb_substr(trim((string)($input['competencies'] ?? '')),0,600);
+        $x['basis'] = $basis;
+        $old = $x['portrait'] ?? null;
+        $new = null;
+        $portrait = $input['portrait'] ?? 'current';
+        if ($portrait === 'upload') $x['portrait'] = $new = bin2hex(random_bytes(16)).'.jpg';
+        elseif ($portrait !== 'current') {
+            if (!is_string($portrait) || !preg_match('/^[1-9]?$/D', $portrait)) reply(['error'=>'Выберите портрет'],422);
+            $x['portrait'] = $portrait;
+        }
+        $d['experts'][$index] = array_merge($x, expertFields($input));
+        saveExpertChanges($d, $old, $new, is_string($input['photo_data'] ?? null) ? $input['photo_data'] : null);
+    }
+    reply(['error'=>'Недостаточно прав'],403);
+}
+elseif ($action === 'expert_admin' && $me['role'] === 'admin' && ($input['operation'] ?? '') === 'delete') {
+    $id = $input['id'] ?? null;
+    if (!is_string($id) || $id === '') reply(['error'=>'Укажите эксперта'], 422);
+    $remaining = array_filter($d['experts'], fn($expert) => $expert['id'] !== $id);
+    if (count($remaining) === count($d['experts'])) reply(['error'=>'Эксперт не найден'], 404);
+    $removed = array_values(array_diff_key($d['experts'], $remaining))[0];
+    $d['experts'] = array_values($remaining);
+    saveExpertChanges($d, $removed['portrait'] ?? null);
+}
+elseif ($action === 'expert_admin' && $me['role'] === 'admin') {
+    $op=$input['operation']??'';
+    $name=trim((string)($input['name']??''));
+    $cat=$input['category']??'';
+    $help=trim((string)($input['help']??''));
+    $uid=(string)($input['user_id']??'');
+    $basis=$input['basis']??'';
+    if(!$name||mb_strlen($name)>120||!in_array($cat,['Питание','Движение','Восстановление'],true)||!$help||mb_strlen($help)>600||!in_array($basis,['','professional','personal'],true))reply(['error'=>'Проверьте данные эксперта'],422);
+    if($uid&&!count(array_filter($d['users'],fn($u)=>$u['id']===$uid&&$u['role']!=='admin')))reply(['error'=>'Пользователь не найден'],422);
+    $record=['name'=>$name,'category'=>$cat,'help'=>$help,'user_id'=>$uid,'basis'=>$basis,'competencies'=>mb_substr(trim((string)($input['competencies']??'')),0,600),'active'=>($input['active']??'1')!=='0'];
+    $record += expertFields($input);
+    foreach (['city','department'] as $field) {
+        if (!isset($input[$field])) continue;
+        if (!is_string($input[$field]) || mb_strlen($input[$field]) > 120) reply(['error'=>'Проверьте город и подразделение'],422);
+        $record[$field] = trim($input[$field]);
+    }
+    $oldPhoto = $newPhoto = null;
+    if (($input['portrait'] ?? '') === 'upload') {
+        $record['portrait'] = $newPhoto = bin2hex(random_bytes(16)).'.jpg';
+    } elseif (isset($input['portrait'])) {
+        if (!is_string($input['portrait']) || !preg_match('/^[1-9]?$/D', $input['portrait'])) reply(['error'=>'Выберите портрет'],422);
+        $record['portrait'] = $input['portrait'];
+    }
+    if ($op === 'create') {
+        $record['id'] = 'expert-'.bin2hex(random_bytes(5));
+        $d['experts'][] = $record;
+    } elseif ($op === 'update') {
+        $found = false;
+        foreach ($d['experts'] as &$x) {
+            if ($x['id'] !== ($input['id'] ?? '')) continue;
+            $oldPhoto = $x['portrait'] ?? null;
+            $x = array_merge($x, $record);
+            $found = true;
+            break;
+        }
+        unset($x);
+        if(!$found)reply(['error'=>'Эксперт не найден'],404);
+    } else reply(['error'=>'Неизвестная операция'],422);
+    saveExpertChanges($d, $oldPhoto, $newPhoto, is_string($input['photo_data'] ?? null) ? $input['photo_data'] : null);
+}
 elseif($action==='notice'&&$me['role']==='admin'){$text=trim($input['text']??'');if(!$text)reply(['error'=>'Введите текст'],422);array_unshift($d['notices'],['text'=>mb_substr($text,0,500),'date'=>date('d.m.Y')]);}
 else reply(['error'=>'Недостаточно прав или неизвестная операция'],403);
-if ($action === 'questionnaire_reset') unset($d['questionnaire_visits'], $d['expert_drafts']);
+if ($action === 'questionnaire_reset') unset($d['questionnaire_visits'], $d['expert_drafts'], $d['journeys']);
 if (in_array($action, ['questionnaire_draft', 'questionnaire_save'], true) && !$status['completed']) {
-    recordQuestionnaireVisit($d, $me['id'], $input, $action === 'questionnaire_save');
+    recordQuestionnaireVisit($d, $me['id'], $input, $action === 'questionnaire_save', $previousActivity);
 }
 if ($action === 'questionnaire_save') {
     $d['questionnaires'][$me['id']]['revision'] = bin2hex(random_bytes(12));
@@ -1048,6 +1536,8 @@ if ($action === 'questionnaire_save') {
         }
         unset($record);
     }
+    $d['questionnaires'][$me['id']]['habit_history'] = $habitHistory;
+    recordHabitChanges($d, $me['id'], $beforeHabits);
 }
 if($action==='questionnaire_reset')$d['questionnaire_config']['draft_generation']=bin2hex(random_bytes(12));
 save($d);reply(view($d));}

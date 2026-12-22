@@ -16,7 +16,7 @@ let ratingView = 'teams';
 let ratingSeason = null;
 let showParticipantQuestionnaireStatus = true;
 
-let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data,options={}){let r=await fetch(basePath+'api/'+path,{...options,method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Ошибка'),{status:r.status});if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперт']];
+let state=null,tab='home',err='',expertCategory='Все',expertSearch='',expertSelected=null;const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));async function api(path,data,options={}){let r=await fetch(basePath+'api/'+path,{...options,method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined});let j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Ошибка'),{status:r.status});if(j.seconds_to_midnight)scheduleRollover(j.seconds_to_midnight);return j}async function act(path,data){try{state=await api(path,data);err='';render()}catch(e){err=e.message;render()}}function bgpSectionsLocked(){return state?.me?.role!=='admin'&&state?.questionnaire?.completed&&(state?.distribution?.status!=='approved'||!state?.me?.team)}function go(t){if(bgpSectionsLocked()&&['rating','team','team-chat','experts'].includes(t))return;tab=t;render();scrollTo(0,0)}const nav=[['home','⌂','Главная'],['rating','▥','Рейтинг'],['team','♧','Команда'],['experts','✦','Эксперты']];
 const card = (title, body) => `<section class="adm-card adm-card-accent"><h2>${title}</h2>${body}</section>`;
 const statCard = (title, icon, body) => `<section class="adm-card adm-card-accent stat-card"><span class="stat-icon" aria-hidden="true">${icon}</span><h2>${title}</h2>${body}</section>`;
 
@@ -217,6 +217,7 @@ const adminSections = {
   teams: ['Команды','M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4'],
   experts: ['Эксперты','m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z'],
   analytics: ['Аналитика','M3 3v18h18M8 16v-4m5 4V5m5 11V9'],
+  funnel: ['Воронка','M3 4h18l-7 9v6l-4 2v-8z'],
   draw: ['Розыгрыш','M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C1 8 5-3 12 8c7-11 11 0 0 0'],
   notices: ['Уведомления','M5 16v-6a7 7 0 0 1 14 0v6l2 2H3zM10 21h4'],
   seasons: ['Сезоны','M3 5h18v16H3zM7 3v4m10-4v4M3 10h18'],
@@ -248,11 +249,39 @@ function adminMembers() {
   return state.users.filter(user => user.role !== 'admin');
 }
 
+function surveyPopularity(submissions) {
+  function ranking(key, selections) {
+    const counts = new Map();
+    for (const status of submissions) {
+      for (const label of new Set(selections(status, key))) {
+        if (label) counts.set(label, (counts.get(label) || 0) + 1);
+      }
+    }
+    const rows = [...counts].sort(([a,x],[b,y]) => y-x || a.localeCompare(b,'ru'))
+      .map(([label,count]) => `<div class="survey-rank"><span>${esc(label)}</span>
+        <strong>${count} · ${Math.round(count * 100 / submissions.length)}%</strong>
+        <progress value="${count}" max="${submissions.length}" aria-label="${esc(label)}"></progress></div>`);
+    if (!rows.length) return '<span class="muted small">Нет выбранных вариантов</span>';
+    return rows.slice(0,3).join('') + (rows.length > 3
+      ? `<details><summary>Ещё ${rows.length-3}</summary>${rows.slice(3).join('')}</details>` : '');
+  }
+  return card('Популярность целей и направлений', submissions.length
+    ? `<p class="muted small">Число участников и доля среди завершивших анкету (${submissions.length}). Учитываются основные и дополнительные направления. Свои варианты объединены в «Своё направление».</p>
+      ${qKeys.map((key,i) => `<h3>${qStages[i]}</h3><div class="survey-rankings">
+        <div><b>Цели</b>${ranking(key, (s,k) => [directionLabel(s,k)])}</div>
+        <div><b>Направления</b>${ranking(key, (s,k) => s.habit_labels?.[k] || [])}</div>
+      </div>`).join('')}`
+    : '<p class="muted">Пока нет завершённых анкет</p>');
+}
+
 function adminOverview() {
   const members = adminMembers();
   const statuses = new Map(state.questionnaire_statuses.map(row => [row.id,row]));
   const done = members.filter(u => statuses.get(u.id)?.completed);
-  const started = members.filter(u => questionnaireStatusKey(statuses.get(u.id)) === 'in_progress').length;
+  const drafts = members.map(u => statuses.get(u.id)).filter(s => questionnaireStatusKey(s) === 'in_progress');
+  const started = drafts.length;
+  const interrupted = drafts.filter(s => s.visit?.interrupted).length;
+  const submissions = done.map(u => statuses.get(u.id));
   const teams = state.distribution || {};
   const missing = done.filter(u => !u.team).length;
   const assigned = new Set(state.experts.map(x => String(x.user_id)));
@@ -279,8 +308,15 @@ function adminOverview() {
     ${card('Сбор анкет',`<strong class="admin-rate">${members.length ? rate+'%' : '—'}</strong>
       <progress value="${rate}" max="100" aria-label="Доля заполненных анкет"></progress>
       <p>Завершили ${done.length} из ${members.length}</p>
+      <dl class="survey-breakdown">
+        <dt>Не открывали анкету</dt><dd>${untouched}</dd>
+        <dt>Заполняют анкету</dt><dd>${started-interrupted}</dd>
+        <dt>Начали, но не завершили анкету</dt><dd>${interrupted}</dd>
+        <dt>Готовы к старту</dt><dd>${submissions.filter(s => s.ready).length}</dd>
+      </dl>
+      <p class="small muted">После 30 минут без сохранения анкета считается прерванной. К старту готовы те, кто завершил анкету и настроил все действия первого сезона.</p>
       <button class="btn-secondary" onclick="openAdmin('survey')">Открыть анкеты</button>`)}
-  </div>`;
+  </div>${surveyPopularity(submissions)}`;
 }
 
 function adminActivity() {
@@ -291,6 +327,40 @@ function adminActivity() {
     <button class="btn-secondary" onclick="openAdmin('people','')">Посмотреть участников</button>`);
 }
 
+function questionnaireAnalytics() {
+  const members = new Set(adminMembers().map(u => u.id));
+  const started = state.questionnaire_statuses.filter(p => members.has(p.id) && (p.draft || p.completed));
+  const interrupted = started.filter(p => p.visit?.interrupted).length;
+  const returns = started.reduce((sum,p) => sum + (p.returns || 0), 0);
+  const latest = started.reduce((last,p) => Math.max(last, Date.parse(p.last_activity || p.date) || 0), 0);
+  const totals = started.filter(p => p.completed).map(p =>
+    Object.values(p.screen_ms || {}).reduce((sum,ms) => sum + ms, 0)
+  ).filter(Boolean);
+  function average(times) {
+    if (!times.length) return '—';
+    const seconds = Math.round(times.reduce((sum,ms) => sum + ms, 0) / times.length / 1000);
+    if (!seconds) return '&lt; 1 с';
+    return (seconds >= 60 ? Math.floor(seconds/60)+' мин ' : '') + seconds%60+' с';
+  }
+  const rows = [];
+  for (const [key,label] of qScreenNames) {
+    const times = started.map(p => p.screen_ms?.[key]).filter(Boolean);
+    if (times.length) rows.push(`<div><dt>${esc(label)} <small class="muted">· ${times.length} чел.</small></dt><dd>${average(times)}</dd></div>`);
+  }
+  const rate = started.length ? (100*interrupted/started.length).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%' : '—';
+  return card('Заполнение анкеты', `<dl class="survey-stats">
+    <div><dt>Среднее время заполнения</dt><dd>${average(totals)}</dd></div>
+    <div><dt>Процент прерываний</dt><dd>${rate}</dd></div>
+    <div><dt>Последняя активность</dt><dd>${latest ? new Date(latest).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}) : '—'}</dd></div>
+    <div><dt>Количество возвратов</dt><dd>${started.length ? returns : '—'}</dd></div>
+  </dl>
+  <p class="small muted">Начали · ${started.length} &nbsp; / &nbsp; Прервали · ${interrupted} &nbsp; / &nbsp; Отправили с замером времени · ${totals.length}</p>
+  <details class="survey-times"><summary>Время на каждом экране</summary>
+    ${rows.length ? `<p class="small muted">Среднее на участника с учётом повторных посещений и черновиков.</p><dl>${rows.join('')}</dl>` : '<p class="small muted">Пока нет замеров.</p>'}
+  </details>
+  <p class="small muted">Среднее время считаем по отправленным анкетам с замерами. Прерывания — доля начавших, которые оставили черновик на 30 минут или дольше. Каждое продолжение после такой паузы считаем возвратом.</p>`);
+}
+
 function adminPage() {
   const pages = {
     overview: adminOverview,
@@ -298,7 +368,8 @@ function adminPage() {
     survey: questionnaireAdmin,
     teams: distributionAdmin,
     experts: () => expertApplicationsAdmin() + card('Управление экспертами',adminExperts()),
-    analytics: () => adminActivity() + questionnaireFunnel() + card('Итоги сезонов',seasonReports()),
+    analytics: () => adminActivity() + questionnaireAnalytics() + card('Итоги сезонов',seasonReports()),
+    funnel: journeyFunnel,
     draw: () => adminDraw() + adminParticipants(),
     notices: adminNotices,
     seasons: seasonAdmin,
@@ -311,13 +382,141 @@ function adminPage() {
     <div id="admin-feedback" role="status"></div>${pages[adminSection]()}`;
 }
 
-function participantCard(id) {
-  const user = state.users.find(u => String(u.id) === id);
+const peopleColumns = ['Город','Отдел','Команда','Прогресс','Шансы','Последний пройденный этап',
+  'Сезон 1','Сезон 2','Сезон 3','Действия С1','Анкета эксперта','Анкета завершена','Готов к старту'];
+
+function participantValues(user, status) {
+  const yes = value => value ? 'Да' : 'Нет';
+  const counts = qKeys.map(key => status?.habit_counts?.[key] || [0,0]);
+  const actions = status?.configured_actions || 0;
+  const total = counts[0][0] + counts[0][1];
+  const stage = status?.draft && status.last_advanced;
+  return [user.city || '—', user.department || '—', user.team || '—', user.tracking===false?'Без трекера':user.progress+'%', user.chances,
+    stage ? qScreenNames.get(stage) || stage : '—', ...counts.map(pair=>pair.join(' / ')),
+    yes(actions) + (total ? ` (${actions}/${total})` : ''), yes(state.expert_applications?.[user.id]),
+    yes(status?.completed), yes(status?.ready)];
+}
+
+async function participantCard(id) {
+  const user = state.users.find(u => String(u.id) === String(id));
+  if (!user) return;
   const status = state.questionnaire_statuses.find(s => s.id === user.id);
-  showModal(esc(user.name),`<p>Логин · ${esc(user.login)}</p><p>Команда · ${esc(user.team || 'Без команды')}</p>
-    <p>Прогресс · ${user.tracking===false?'Без трекера':user.progress+'%'}</p>
-    <p>Шансы · ${user.chances} из 7</p><p>Анкета · ${questionnaireBadge(status)}</p>
-    ${status?.completed || status?.draft ? `<button class="btn-secondary" data-id="${esc(id)}" onclick="showAnswers(this.dataset.id)">Посмотреть ответы</button>` : ''}`);
+  const dialog = showModal(esc(user.name),`<p>Логин · ${esc(user.login)}</p><div class="person-detail">${participantValues(user,status).map((value,i)=>
+      `<div>${peopleColumns[i]} · ${esc(value)}</div>`).join('')}</div>
+    <small>Привычки по сезонам · основные / дополнительные</small>
+    ${status?.draft ? `<p>Последний экран · ${esc(participantLastScreen(status.visit))}</p>` : ''}<p>Анкета · ${questionnaireBadge(status)}</p>
+    <div class="person-sections" aria-live="polite">Загружаем ответы…</div>`, 'Закрыть', 'participant-dialog');
+  const body = dialog.querySelector('.person-sections');
+  try {
+    const data = await api('questionnaire_answers', {id, details:true});
+    if (!dialog.open) return;
+    body.innerHTML = participantSections(data);
+    const reader = body.querySelector('.person-reader');
+    if (reader) reader.onclick = () => showAnswers(id, data);
+  } catch (error) {
+    body.textContent = 'Не удалось загрузить данные. ' + error.message;
+  }
+}
+
+function participantSections(data, report = false) {
+  const rows = [];
+  const a = data.answers || {};
+  const season = key => qStages[qKeys.indexOf(key)] || key;
+  const role = h => h.origin ? 'Поддержание · ' + season(h.origin) : h.scored === false ? 'Дополнительная' : 'Основная';
+  const labels = (options, values) => Array.isArray(values)
+    ? values.map(value => options.find(([key]) => key === value)?.[1] || value).join(', ') : '';
+  const field = (title, value) => value == null || value === '' ? '' :
+    `<p><span class="muted">${esc(title)}</span><br>${esc(Array.isArray(value) ? value.join(', ') : value)}</p>`;
+  const section = (title, content, open = false) =>
+    `<details ${open ? 'open' : ''}><summary>${esc(title)}</summary>${content}</details>`;
+  const levels = {never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'};
+  let answers = field('Имя', a.name) + field('Офис', a.office);
+  const missing = [];
+  const seasons = qKeys.map((key, index) => {
+    const goalId = a.goals?.[key]?.[0];
+    const goal = qHabitGoal(a, key) || a.custom_goals?.[key] || questionnaireGoals[key][goalId - 1] || a[key + '_intent'];
+    const questions = questionnaireQuestions[key][goalId - 1] || [];
+    const level = a.starting_levels?.[key];
+    const route = a.habit_route?.[key];
+    const off = route?.use_tracker === false || route?.ids?.includes?.('no-tracker');
+    const items = data.completed ? data.habits[key] : off ? [] :
+      qHabitLabels(a, key).map(h => ({name:h.label, scored:h.main, undecided:!route?.primary}));
+    const title = 'Сезон ' + (index + 1) + ' · ' + season(key);
+    const selection = off ? '<p>Без трекера</p>' : items.filter(h => !h.origin)
+      .map(h => field(h.undecided ? 'Привычка' : role(h), h.name)).join('');
+    const details = Object.entries(a.details?.[key] || {}).map(([i,value]) =>
+      field(questions[i]?.title || 'Ответ ' + (+i + 1), value)).join('');
+    const selected = items.filter(h => !h.origin);
+    const mode = route && !off && !route.goal?.endsWith('satisfied') && selected.length
+      ? qHabitModes[route.intensity || selected.length]?.[0] : '';
+    const tracker = off ? 'Выключен' : selected.length ? 'Включен' : 'Не указан';
+    rows.push({key, goal, mode, selected, tracker});
+    const custom = route?.ids?.includes('custom') && route.custom;
+    const summary = field('Цель', goal) + selection + field('Режим участия', mode)
+      + field('Стартовый уровень', levels[level] || level)
+      + (custom ? field('Собственная привычка', custom) + field('Роль собственной привычки',
+          route.primary === 'custom' ? 'Основная' : route.primary ? 'Дополнительная' : 'Не выбрана') : '')
+      + field('Трекер', tracker) + details + field('Ежедневное действие', a.daily_actions?.[key]);
+    if (summary) answers += `<h3>${title}</h3>${summary}`;
+    const cards = items.map(h => {
+      const entry = data.plan[h.origin || key]?.[h.source_id || h.id];
+      if (!entry?.action && !h.origin) missing.push(season(key) + ' · ' + h.name);
+      return `<article><small>${esc(h.undecided ? 'Роль не выбрана' : role(h))}</small>
+        <strong>${esc(h.name)}</strong>${entry?.action
+          ? field('Действие', [entry.action, entry.amount, entry.when].filter(Boolean).join(' · '))
+            + field('Периодичность', entry.frequency || 'Отдельно не указана')
+          : '<span class="person-pending">Действие не настроено</span>'}</article>`;
+    }).join('');
+    return `<h3>${title}</h3>${field('Цель', goal || 'Не выбрана')}${cards || (off ? 'Без трекера' : 'Привычки не выбраны')}`;
+  }).join('');
+  answers += field('Опыт по направлениям', labels(expertTopics, a.achievement_categories) ||
+      (data.no_experience || (a.expert_willingness && !a.achievement_categories?.length) ? 'Нет' : ''))
+    + field('Опыт и достижения', a.achievement_description)
+    + field('Готовность быть экспертом', labels(qExpert, [a.expert_willingness]));
+  if (!report && data.answers) answers += '<button type="button" class="btn-secondary person-reader">Открыть маршрут участника</button>';
+  const expert = entry => field('Направления', labels(expertTopics, entry.topics))
+    + field('Опыт', entry.experience) + field('Форматы участия', labels(expertFormats, entry.formats))
+    + field('Рекомендации', entry.recommendations || 'Не указаны');
+  const history = data.history.slice().reverse().map(event => {
+    const describe = h => role(h) + ' · ' + h.name;
+    return `<h3>${esc(new Date(event.at).toLocaleString('ru-RU'))}</h3>` +
+      event.changes.map(({season:key, from, to}) => field(season(key),
+        !from ? 'Добавлено · ' + describe(to) : !to ? 'Убрано · ' + describe(from) :
+          describe(from) + ' → ' + describe(to))).join('');
+  }).join('');
+  const draft = !data.completed && data.answers ? ' · Черновик' : '';
+  const expertInfo = ((data.expert ? expert(data.expert) : '') +
+    (data.expert_draft ? '<h3>Черновик</h3>' + expert(data.expert_draft) : '')) || 'Ответов пока нет';
+  const changes = history || 'Сохранённых изменений пока нет';
+  if (report) return {rows, answers, expertInfo, changes, seasons};
+  return section('Ответы на анкету' + draft, answers || 'Ответов пока нет')
+    + section('Цели и привычки по сезонам' + draft, data.answers ? seasons : 'Привычки не выбраны', !!data.answers)
+    + (missing.length ? section('Без настроенного действия · ' + missing.length,
+      missing.map(name => `<p>${esc(name)}</p>`).join('')) : '')
+    + section('Анкета эксперта', expertInfo) + section('История изменения привычек', changes);
+}
+
+function participantLastScreen(visit) {
+  if (!visit?.last) return '';
+  return (qScreenNames.get(visit.last) || visit.last) + (visit.interrupted ? ' · Прервано' : '');
+}
+
+function directionLabel(status, key) {
+  const direction = status?.directions?.[key];
+  return Number.isInteger(direction)
+    ? questionnaireGoals[key]?.[direction - 1]
+    : qGarageChoices[key].find(([id]) => id === direction)?.[1];
+}
+
+function surveySeasonCells(status) {
+  return qKeys.map((key, index) => {
+    const label = directionLabel(status, key);
+    const [main, extra] = status?.habit_counts?.[key] || [0, 0];
+    const summary = label || main + extra
+      ? `<div>${esc(label || '—')}<div class="small muted">Действий · ${main + extra}</div></div>`
+      : '—';
+    return `<td class="survey-season" data-label="${qStages[index]}">${summary}</td>`;
+  }).join('');
 }
 
 function adminParticipants() {
@@ -325,6 +524,7 @@ function adminParticipants() {
   const members = adminMembers();
   const draw = adminSection === 'draw';
   const survey = adminSection === 'survey';
+  const people = adminSection === 'people';
   const counts = {not_started:0,in_progress:0,completed:0};
   const rows = members.map(user => {
     const status = statuses.get(user.id);
@@ -337,14 +537,17 @@ function adminParticipants() {
       <button class="btn-secondary">Сохранить</button><button type="reset" class="icon-btn" aria-label="Отменить изменения">↶</button></form>` : user.chances;
     return `<tr data-questionnaire-status="${key}" data-team="${esc(user.team)}" data-progress="${user.progress}" data-chances="${user.chances}">
       <td>${name}<div class="small muted">${esc(user.login)}</div></td>
-      ${survey?'':`<td data-label="Команда">${esc(user.team || '—')}</td><td data-label="Прогресс">${user.tracking===false?'Без трекера':user.progress+'%'}</td><td data-label="Шансы">${chances}</td>`}
-      ${draw?'':`<td class="admin-questionnaire-status">${questionnaireBadge(status)}
-        ${status?.visit?.last ? `<div class="small">Последний экран · ${esc(qScreenNames.get(status.visit.last) || status.visit.last)}${status.visit.interrupted?' · Прервано':''}</div>` : ''}</td>`}
-      ${survey?`<td>${status?.completed||status?.draft?`<button class="btn-secondary" data-id="${esc(user.id)}" onclick="showAnswers(this.dataset.id)">Посмотреть ответы</button>`:'—'}</td>`:''}
+      ${people ? participantValues(user,status).map((value,i)=>{
+        const label = esc(value);
+        return `<td data-label="${peopleColumns[i]}" class="${i===11?'admin-questionnaire-status':''}"><span title="${label}" class="${i>=9 && value.startsWith('Да')?'person-yes':''}">${label}</span></td>`;
+      }).join('') : survey?'':`<td data-label="Команда">${esc(user.team || '—')}</td><td data-label="Прогресс">${user.tracking===false?'Без трекера':user.progress+'%'}</td><td data-label="Шансы">${chances}</td>`}
+      ${draw||people?'':`<td class="admin-questionnaire-status">${questionnaireBadge(status)}
+        ${status?.visit?.last ? `<div class="small">Последний экран · ${esc(participantLastScreen(status.visit))}</div>` : ''}</td>`}
+      ${survey?`${surveySeasonCells(status)}<td>${status?.completed||status?.draft?`<button class="btn-secondary survey-reader" data-id="${esc(user.id)}">Посмотреть ответы</button>`:'—'}</td>`:''}
     </tr>`;
   });
   const options = Object.entries(questionnaireStatuses);
-  return card(survey?'Ответы участников':draw?'Шансы участников':'Список участников',`<div class="admin-participants">
+  return card(survey?'Ответы участников':draw?'Шансы участников':'Список участников',`<div class="admin-participants${people?' people-list':''}">
     <div class="admin-filters">
       <label>Имя или логин<input class="field-input" type="search" data-filter="query" placeholder="Поиск"></label>
       <label>Команда<select class="field-input" data-filter="team"><option value="">Все команды</option><option value="-">Без команды</option>
@@ -355,10 +558,15 @@ function adminParticipants() {
         ${survey?'':'<option value="progress">Прогресс ↓</option><option value="chances">Шансы ↓</option>'}</select></label>
     </div>
     ${draw?'':`<ul class="admin-questionnaire-counts">${options.map(([key,x])=>`<li class="${x.badgeClass}">${x.label} <strong>${counts[key]}</strong></li>`).join('')}</ul>`}
-    ${draw||survey?'':`<label><input type="checkbox" class="admin-questionnaire-toggle" ${showParticipantQuestionnaireStatus?'checked':''} onchange="showParticipantQuestionnaireStatus=this.checked"> Показывать статус анкеты</label>`}
+    ${draw||survey?'':`<div class="flex">
+      <label><input type="checkbox" class="admin-questionnaire-toggle" ${showParticipantQuestionnaireStatus?'checked':''} onchange="showParticipantQuestionnaireStatus=this.checked"> Показывать статус анкеты</label>
+      <span>Привычки · основные (в зачёт) / дополнительные &nbsp; · &nbsp; Действия С1 · настроено / всего</span>
+      <button type="button" class="btn-secondary" id="export-participants">Скачать в Excel (.xlsx)</button>
+    </div>`}
     <div class="scroll"><table class="admin-table"><thead><tr><th>Имя и логин</th>
-      ${survey?'':'<th>Команда</th><th>Прогресс</th><th>Шансы</th>'}
-      ${draw?'':'<th class="admin-questionnaire-status">Статус анкеты</th>'}${survey?'<th>Ответы</th>':''}
+      ${people?peopleColumns.map((label,i)=>`<th class="${i===11?'admin-questionnaire-status':''}">${label}</th>`).join(''):survey?'':'<th>Команда</th><th>Прогресс</th><th>Шансы</th>'}
+      ${draw||people?'':'<th class="admin-questionnaire-status">Статус анкеты</th>'}
+      ${survey?qKeys.map((key,i)=>`<th>С${i+1} · ${qStages[i]}</th>`).join('')+'<th>Ответы</th>':''}
     </tr></thead><tbody>${rows.join('')}</tbody></table></div>
     <div class="admin-paging" hidden><button class="btn-secondary" data-prev>Назад</button>
       <span role="status"></span><button class="btn-secondary" data-next>Далее</button></div>
@@ -366,7 +574,9 @@ function adminParticipants() {
   </div>`);
 }
 
+let peopleObserver;
 function bindParticipantFilters() {
+  peopleObserver?.disconnect();
   const list = $('.admin-participants');
   if (!list) return;
   const tbody = list.querySelector('tbody');
@@ -374,7 +584,26 @@ function bindParticipantFilters() {
   const fields = [...list.querySelectorAll('[data-filter]')];
   const filters = adminFilters.get(adminSection) || {};
   const pager = list.querySelector('.admin-paging');
-  const size = 25;
+  const exportButton = list.querySelector('#export-participants');
+  let matches = [];
+  for (const button of tbody.querySelectorAll('.survey-reader')) {
+    button.onclick = () => showAnswers(button.dataset.id, null,
+      matches.flatMap(row => row.querySelector('.survey-reader')?.dataset.id || []));
+  }
+  let exporting = false;
+  if (exportButton) exportButton.onclick = async () => {
+    exporting = exportButton.disabled = true;
+    try {
+      await exportParticipants(matches, list.querySelector('.admin-questionnaire-toggle').checked);
+    } catch (error) {
+      showModal('Не удалось выгрузить список участников', '<p>Обнови страницу и попробуй еще раз.</p>');
+    } finally {
+      exporting = false;
+      exportButton.disabled = !matches.length;
+    }
+  };
+  const people = list.classList.contains('people-list');
+  let size = 25;
   function apply(sort, page = 0) {
     for (const field of fields) filters[field.dataset.filter] = field.value;
     adminFilters.set(adminSection, filters);
@@ -390,7 +619,8 @@ function bindParticipantFilters() {
         (team && (row.dataset.team?'t'+row.dataset.team:'-') !== team) ||
         !row.cells[0].textContent.toLowerCase().includes(query.trim().toLowerCase()));
     }
-    const matches = [...tbody.rows].filter(row=>!row.hidden);
+    matches = [...tbody.rows].filter(row=>!row.hidden);
+    if (exportButton) exportButton.disabled = exporting || !matches.length;
     filters.page = Math.min(page,Math.max(0,Math.ceil(matches.length/size)-1));
     const first = filters.page * size;
     matches.forEach((row,i)=>row.hidden = i < first || i >= first+size);
@@ -407,13 +637,31 @@ function bindParticipantFilters() {
   pager.onclick = event => {
     if (!event.target.matches('button')) return;
     apply(false,filters.page + (event.target.hasAttribute('data-next')?1:-1));
-    list.scrollIntoView({block:'start'});
+    if (!people) list.scrollIntoView({block:'start'});
   };
+  if (people && rows.length) {
+    const fit = () => {
+      const first = (filters.page || 0) * size;
+      rows[0].hidden = false;
+      pager.hidden = false;
+      const available = innerHeight - scrollY - tbody.getBoundingClientRect().top - pager.offsetHeight - 32;
+      size = Math.max(1, Math.floor(available / rows[0].getBoundingClientRect().height));
+      apply(false, Math.floor(first / size));
+    };
+    fit();
+    peopleObserver = new ResizeObserver(() => {
+      if (!list.isConnected) return peopleObserver.disconnect();
+      fit();
+    });
+    peopleObserver.observe(list.closest('.admin-shell'));
+    peopleObserver.observe(list.closest('main'));
+    peopleObserver.observe(list.querySelector('thead'));
+  }
   apply(true, filters.page);
 }
 
 function adminCreateUser() {
-  return pulseMode?'':`<details class="admin-create"><summary>Создать пользователя</summary><form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" type="password" name="password" minlength="8" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form></details>`;
+  return pulseMode?'':`<details class="admin-create"><summary>Создать пользователя</summary><form data-api="user_create" class="form"><input class="field-input" name="name" placeholder="Имя" required><input class="field-input" name="login" placeholder="Логин" required><input class="field-input" type="password" name="password" minlength="8" placeholder="Пароль (от 8 символов)" required><input class="field-input" name="city" placeholder="Город"><input class="field-input" name="department" placeholder="Отдел"><input class="field-input" name="goal" placeholder="Цель"><button class="btn-primary">Создать</button></form></details>`;
 }
 
 function adminNotices() {
@@ -447,7 +695,7 @@ function questionnaireAdmin() {
       <label class="field-wrap"><span class="field-label">Закрыть анкеты с даты (МСК)</span>
       <input class="field-input" name="closes_at" type="datetime-local" value="${esc(state.questionnaire_config.closes_at||'')}"></label>
       <button class="btn-secondary">Сохранить</button>
-    </form><p><button class="btn-secondary" onclick="exportAnswers()">Выгрузить ответы в Excel (CSV)</button></p>`) + adminParticipants();
+    </form><p><button type="button" class="btn-secondary" onclick="return exportAnswers(this)">Выгрузить ответы в Excel (.xlsx)</button></p>`) + adminParticipants();
 }
 
 function assignTeams() {
@@ -458,14 +706,21 @@ function assignTeams() {
 }
 
 function prepareExpert(id) {
-  const form = $('form[data-api="expert_admin"]');
+  const form = $('.expert-create form');
   const entry = expertApplicationRows().find(x=>x.id===id);
   if (!entry || (form.dataset.edited && !confirm('Заменить введенные данные данными из заявки?'))) return;
+  form.closest('details').open = true;
+  form.querySelector('[role=alert]')?.remove();
   const fields = form.elements;
+  fields.competencies.value = '';
+  fields.photo_data.value = '';
   fields.namedItem('name').value = entry.name;
   fields.user_id.value = id;
+  fillExpertAccount(form);
   fields.category.value = entry.topics.split(', ')[0] || qStages[0];
+  fields.secondary.value = entry.topics.split(', ').slice(1).join(', ');
   fields.help.value = entry.topics;
+  fields.tags.value = '';
   for (const field of [fields.help,fields.namedItem('name')]) field.dispatchEvent(new Event('input',{bubbles:true}));
   fields.basis.value = '';
   form.dataset.edited = 'true';
@@ -496,16 +751,38 @@ function bindAdmin() {
         if (field && !field.disabled) field.value = value;
       }
       form.dataset.edited = 'true';
+      if (form.matches('.expert-admin-form')) previewExpertPortrait(form);
       if (form.closest('details')) form.closest('details').open = true;
     }
     form.onreset = () => {
       adminDrafts.delete(draftKey(form));
       delete form.dataset.edited;
+      if (form.matches('.expert-admin-form')) {
+        form.querySelector('button[type=submit]').disabled = false;
+        form.querySelector('.expert-photo-status').textContent = '';
+        queueMicrotask(()=>previewExpertPortrait(form));
+        form.querySelector('[role=alert]')?.remove();
+        const panel = form.closest('details');
+        panel.open = false;
+        panel.querySelector('summary').focus();
+      }
     };
     if (!form.dataset.api) continue;
     form.onsubmit = async event => {
       event.preventDefault();
-      const data = Object.fromEntries(new FormData(form));
+      const deletingExpert = form.dataset.api === 'expert_admin' && event.submitter?.value === 'delete';
+      let data;
+      if (deletingExpert) {
+        const name = form.closest('details').querySelector('summary strong').textContent;
+        if (!confirm(`Удалить профиль эксперта «${name}»? Аккаунт участника сохранится. Отменить удаление нельзя.`)) return;
+        data = {operation:'delete', id:form.elements.namedItem('id').value};
+      } else {
+        data = Object.fromEntries(new FormData(form));
+        if (form.matches('.expert-admin-form')) {
+          if (data.portrait !== 'upload') delete data.photo_data;
+          if (data.portrait === 'current') delete data.portrait;
+        }
+      }
       const key = draftKey(form);
       const button = form.querySelector('button:not([type]),button[type=submit]');
       if (button.disabled) return;
@@ -522,7 +799,7 @@ function bindAdmin() {
         err = '';
         render();
         const feedback = $('#admin-feedback');
-        if (feedback) feedback.textContent = form.dataset.api === 'notice' ? 'Опубликовано' : 'Сохранено';
+        if (feedback) feedback.textContent = deletingExpert ? 'Эксперт удалён' : form.dataset.api === 'notice' ? 'Опубликовано' : 'Сохранено';
       } catch (error) {
         fields.forEach(field=>field.disabled=false);
         button.disabled = false;
@@ -606,7 +883,7 @@ function readable(value, title, threshold = 60) {
 
 function addTextPreviews(root) {
   for (const field of root.querySelectorAll('textarea.field-input, input.field-input:not([type]), input.field-input[type=text]')) {
-    if (field.closest('.text-entry, .plan-choice, [data-habit-custom]')) continue;
+    if (field.closest('.text-entry, .plan-choice, [data-habit-custom], .expert-admin-form')) continue;
     const wrapper = document.createElement('span');
     wrapper.className = 'text-entry';
     const open = document.createElement('button');
@@ -736,6 +1013,53 @@ function renderClosedRegistration() {
   };
 }
 
+// Batch rapid scrolls and scene changes. Telemetry must never block navigation.
+let journeyBatch;
+function flushJourney(batch = journeyBatch) {
+  if (!batch || !batch.steps.size) return;
+  clearTimeout(batch.timer);
+  const steps = [...batch.steps];
+  batch.steps.clear();
+  const {owner, generation, revision} = batch;
+  api('journey', {owner, generation, revision, steps}, {keepalive:true}).catch(error => {
+    if (batch !== journeyBatch || (error.status && error.status < 500)) return;
+    steps.forEach(step => batch.steps.add(step));
+    if (batch.retries++ < 2) batch.timer = setTimeout(() => flushJourney(batch), 3000);
+  });
+}
+function trackJourney(step) {
+  if (!state?.journey_generation || state.me.role === 'admin' || registrationClosed()) return;
+  const owner = state.me.id, generation = state.journey_generation, revision = state.distribution?.revision;
+  if (journeyBatch?.owner !== owner || journeyBatch.generation !== generation || journeyBatch.revision !== revision) {
+    flushJourney();
+    journeyBatch = {owner, generation, revision, steps:new Set(), retries:0};
+  }
+  const batch = journeyBatch;
+  batch.steps.add(step);
+  batch.retries = 0;
+  clearTimeout(batch.timer);
+  batch.timer = setTimeout(() => flushJourney(batch), 350);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushJourney(); });
+window.addEventListener('pagehide', () => flushJourney());
+
+let bannerObserver;
+function observeBanners(panels) {
+  bannerObserver?.disconnect();
+  if (!('IntersectionObserver' in window) || state.questionnaire?.completed || registrationClosed()) return;
+  const cta = $('.welcome-banners__cta');
+  const views = bannerObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.target.isConnected || !entry.isIntersecting) continue;
+      const height = Math.min(innerHeight, entry.boundingClientRect.height);
+      if (!height || entry.intersectionRect.height < height * .25) continue;
+      trackJourney(entry.target === cta ? 'cta' : 'banner' + (panels.indexOf(entry.target) + 1));
+      views.unobserve(entry.target);
+    }
+  }, {threshold:[0,.01,.05,.1,.15,.2,.25,.3,.5]});
+  [...panels,cta].forEach(panel => views.observe(panel));
+}
+
 function renderWelcomeBanners(startPath = questionnairePath) {
   const benefits = [
     ['Знакомства по интересам', 'Найдешь среди коллег тех, с кем вас объединяет больше, чем профессия.'],
@@ -820,6 +1144,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
     </div>
   </main>`;
   const panels = [...$('.welcome-banners').children];
+  observeBanners(panels);
   panels.slice(1).forEach(panel => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -881,6 +1206,8 @@ function bindStoryStart(finish) {
         event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (starting) return;
+    trackJourney('cta');
+    trackJourney('start');
     starting = true;
     start.setAttribute('aria-disabled', 'true');
 
@@ -1256,6 +1583,7 @@ function renderProductIntro(courtImages, reveal) {
   function showFrame() {
     const [frame, caption] = scenes[index];
     const position = index + 1;
+    trackJourney(position === scenes.length ? 'card' : 'scene' + position);
     const files = frameFiles(frame);
     art.dataset.frame = String(frame);
     art.dataset.knockCount = '0';
@@ -1334,7 +1662,10 @@ function renderProductIntro(courtImages, reveal) {
   }
 
   const skip = $('.product-intro__skip');
-  skip.addEventListener('click', () => moveFrame(scenes.length - 1 - index));
+  skip.addEventListener('click', () => {
+    if (index < scenes.length - 1) trackJourney('skip' + (index + 1));
+    moveFrame(scenes.length - 1 - index);
+  });
   join.addEventListener('click', async () => {
     if (registrationClosed()) {
       history.pushState(null, '', new URL('#thanks', location.href));
@@ -1342,6 +1673,7 @@ function renderProductIntro(courtImages, reveal) {
       return;
     }
     if (join.getAttribute('aria-disabled') === 'true') return;
+    trackJourney('launch');
     ignition.play().catch(() => {});
     skip.disabled = true;
     back.disabled = true;
@@ -1525,7 +1857,7 @@ function render() {
   if (tab === 'admin') bindAdmin();
   else bindForms();
   addTextPreviews($('.shell .main'));
-  if (tab === 'experts') pageExperts();
+
   if (tab === 'rating') pageStandings();
   if (tab === 'draw') {
     const standings = $('.shell .main > .adm-card:last-child');
@@ -1794,6 +2126,7 @@ function toggleRaceStandings(button) {
 }
 
 function renderPitStop() {
+  trackJourney('pit');
   const {revision, team_id} = state.distribution;
   const userId = state.me.id;
   const host = $('#app');
@@ -1832,11 +2165,6 @@ function renderPitStop() {
   window.PitStop.mount(target, state.pit_stop_teams, team_id, saveView, enterTeam);
 }
 
-const teamThemes = {
-  movement: ['Больше двигаться', 'M3 16c3 0 6-2 8-7l2 1 1-3 3 2 3 6c1 2-1 4-4 4H5c-3 0-4-2-2-3Zm7-4 3 2m-5 0 3 2'],
-  nutrition: ['Сбалансировать питание', 'M12 8c-5-4-10 0-8 7 2 7 5 7 8 5 3 2 6 2 8-5 2-7-3-11-8-7Zm0 0c0-4 2-6 5-6-1 3-3 4-5 4-1-2-2-3-4-3'],
-  recovery: ['Наладить режим сна', 'M21 15A9 9 0 0 1 9 3a9 9 0 1 0 12 12Z']
-};
 function teamIcon(path) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
 }
@@ -1925,6 +2253,7 @@ function teamPage() {
         const avatar = teamPortrait(profile);
         const expert = state.experts.some(entry => entry.active !== false && entry.user_id === user.id);
         return `<div class="team-member">
+          <button type="button" class="team-directions" aria-haspopup="dialog" aria-label="${user.id === me.id ? 'Твои направления' : `Общие направления · ${esc(user.name)}`}"></button>
           <span class="team-portrait" aria-hidden="true"><span>${esc(initials)}</span>${avatar ? `<img src="${esc(avatar)}" alt="" onerror="this.remove()">` : ''}</span>
           <span class="team-number">${String(index + 1).padStart(2, '0')}</span>
           <span class="team-member-name"><strong>${readable(user.name,'Участник',20)}</strong><small>${readable(profile.position || (expert ? 'Эксперт' : ''),'Должность',25)}</small></span>
@@ -1933,9 +2262,6 @@ function teamPage() {
       <button class="team-arrow team-next" type="button" aria-label="Следующий участник" hidden>${teamIcon('m9 6 6 6-6 6')}</button>
       <div class="team-dots" aria-label="Навигация по участникам" hidden></div>
     </section>` : '<p>Участники пока не распределены</p>'}
-    <section class="team-shared"><h2>Что нас объединяет</h2>
-      <div class="team-themes">${Object.values(teamThemes).map(([label, path]) => `<span>${teamIcon(path)}${label}</span>`).join('')}</div>
-    </section>
     <div class="team-stats">
       <section class="team-stat team-rank"><h2>${teamIcon('M7 3h10v5a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 2v6m-4 2h8l-2-2h-4Z')}Место в рейтинге</h2>
         <p><strong>${place ?? '—'}</strong>${place ? ` из ${teams.filter(t => t.tracking_count !== 0).length}` : ''}</p>
@@ -1944,10 +2270,32 @@ function teamPage() {
         <p><strong>${teams[rank]?.tracking_count === 0 ? 'Без трекера' : progress + '%'}</strong></p><progress aria-label="Общий прогресс команды" max="100" value="${progress}"></progress>
       </section>
     </div>
-    <button class="team-chat-btn" type="button" onclick="go('team-chat')">${teamIcon(teamChatIcon)}Чат команды</button>
     ${members.length && state.team_calendar?.length ? '<button type="button" class="btn-secondary calendar-open">Командная телеметрия →</button>' : ''}
     ${teamCalendarSection(members)}
   </section>`;
+}
+
+async function preparePhoto(file, width, height) {
+  if (file.size > 20000000) throw Error('Выбери фото размером до 20 МБ');
+  if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('Выбери фото в формате JPG, PNG или WebP');
+  const url = URL.createObjectURL(file);
+  try {
+    const source = new Image();
+    source.src = url;
+    await source.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d',{alpha:false});
+    const w = Math.min(source.naturalWidth, source.naturalHeight * width / height);
+    const h = w * height / width;
+    ctx.fillStyle = '#152021';
+    ctx.fillRect(0,0,width,height);
+    ctx.drawImage(source,(source.naturalWidth-w)/2,(source.naturalHeight-h)*.35,w,h,0,0,width,height);
+    return canvas.toDataURL('image/jpeg',.86);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function openTeamPhoto() {
@@ -1971,37 +2319,16 @@ function openTeamPhoto() {
     preview.hidden = error.hidden = true;
     preview.removeAttribute('src');
     if (!file) return;
-    if (file.size > 20000000) {
-      error.textContent = 'Выбери фото размером до 20 МБ';
-      error.hidden = false;
-      return;
-    }
-    const url = URL.createObjectURL(file);
     try {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw Error('Выбери фото в формате JPG, PNG или WebP');
-      const source = new Image();
-      source.src = url;
-      await source.decode();
+      const photo = await preparePhoto(file,720,1080);
       if (!dialog.open || fileInput.files[0] !== file) return;
-      const canvas = document.createElement('canvas');
-      canvas.width = 720;
-      canvas.height = 1080;
-      const ctx = canvas.getContext('2d', {alpha:false});
-      const width = Math.min(source.naturalWidth, source.naturalHeight * 2 / 3);
-      const height = width * 3 / 2;
-      ctx.fillStyle = '#152021';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(source, (source.naturalWidth - width) / 2, (source.naturalHeight - height) * 0.35,
-        width, height, 0, 0, canvas.width, canvas.height);
-      preview.src = canvas.toDataURL('image/jpeg', 0.86);
+      preview.src = photo;
       preview.hidden = false;
       submit.disabled = false;
     } catch (problem) {
       if (fileInput.files[0] !== file) return;
       error.textContent = problem.name === 'EncodingError' ? 'Не удалось прочитать фото' : problem.message;
       error.hidden = false;
-    } finally {
-      URL.revokeObjectURL(url);
     }
   };
   form.onsubmit = async event => {
@@ -2056,6 +2383,20 @@ function bindTeam() {
   if (!track) return;
   const members = state.users.filter(user => user.team === state.me.team && user.role !== 'admin');
   const cards = [...track.children];
+  cards.forEach((card, index) => {
+    const member = members[index];
+    card.querySelector('.team-directions').onclick = () => {
+      const own = member.id === state.me.id;
+      const directions = member.team_profile?.common_directions;
+      const items = Object.entries(teamCalendarSeasons).map(([key, title]) => {
+        const label = directionLabel({directions}, key);
+        return label ? `<p><strong>${title}</strong><br>${esc(label)}</p>` : '';
+      }).join('');
+      const empty = directions == null ? 'Пока нет данных о направлениях.' : 'У вас пока нет общих направлений.';
+      showModal(own ? 'Твои направления' : 'Общие направления',
+        `<p class="muted">${esc(member.name)}</p>${items || `<p>${empty}</p>`}`);
+    };
+  });
   const seasonFilter = $('.team-calendar-filter');
   function refreshCalendar() {
     const key = seasonFilter.value;
@@ -2197,42 +2538,338 @@ if(tab==='draw')return `<div class="hero"><h1>Розыгрыш главного 
 if(tab==='experts')return expertsPage();
 if(tab==='admin'&&u.role==='admin')return adminPage();return `<div class="hero"><h1>Будь в форме</h1></div>${card('Уведомления',state.notices.map(x=>`<div class="item">${readable(x.text,'Уведомление',120)}</div>`).join('')||'Нет уведомлений')}`}
 
-function expertQuestion(id) {
-  const expert = state.experts.find(item => item.id === id);
-  if (!expert) return;
-  const dialog = showModal('Вопрос эксперту', `<p>${readable(expert.name,'Эксперт',40)}</p>
-    <form><label class="field-wrap"><span class="field-label">Ваш вопрос</span>
-      <textarea name="question" class="field-input" rows="6" minlength="2" maxlength="2000" required></textarea>
-    </label><button class="btn-primary">Отправить</button></form>`, 'Отмена', 'expert-question');
+
+function expertQuestion(id, reply='') {
+  const x = state.experts.find(item=>item.id===id);
+  if (!x) return;
+  const original = state.expert_messages?.find(m=>m.id===reply);
+  const dialog = showModal(reply?'Ответить':'Написать коллеге', `<p>${readable(original?.sender || x.name,'Профиль',40)}</p>
+    ${!reply && !x.user_id?'<p>У профиля нет аккаунта. Сообщение получат организаторы.</p>':''}
+    <form><label class="field-wrap"><span class="field-label">Сообщение</span>
+      <textarea name="question" class="field-input" placeholder="Привет! Мне тоже интересна эта тема. Расскажешь, с чего начать?" rows="4" minlength="2" maxlength="2000" required></textarea>
+    </label><p class="error" role="alert"></p><button class="btn-primary">Отправить</button></form>`, 'Отмена', 'expert-question');
   const form = dialog.querySelector('form');
-  form.onsubmit = event => {
+  form.onsubmit = async event=>{
     event.preventDefault();
     const question = form.elements.question.value.trim();
-    if (question.length < 2) {
-      form.elements.question.setCustomValidity('Введите не менее 2 символов');
-      form.elements.question.reportValidity();
-      form.elements.question.oninput = () => form.elements.question.setCustomValidity('');
-      return;
+    const button = form.querySelector('.btn-primary');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      state = await api('expert_question',{id,question,reply:reply || undefined});
+      dialog.close();
+      render();
+      showModal('Сообщение отправлено','<p>Переписку можно посмотреть в разделе «Эксперты» → «Сообщения».</p>');
+    } catch (e) {
+      form.querySelector('[role=alert]').textContent = e.message;
+      button.disabled = false;
     }
-    dialog.close();
-    act('expert_question', {id, question});
   };
 }
-function expertEdit(x){return `<form data-api="expert_self" class="form"><input type="hidden" name="id" value="${esc(x.id)}"><label class="field-wrap"><span class="field-label">Спроси меня про…</span><textarea class="field-input" name="help" required maxlength="600">${esc(x.help)}</textarea></label><label class="field-wrap"><span class="field-label">Компетенции</span><textarea class="field-input" name="competencies" maxlength="600">${esc(x.competencies||'')}</textarea></label><label class="field-wrap"><span class="field-label">Основание экспертности</span><select class="field-input" name="basis"><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select></label><button class="btn-primary">Сохранить профиль</button></form>`}
-function expertsPage(){const categories=['Питание','Движение','Восстановление'];const experts=(state.experts||[]).filter(x=>x.active!==false);if(expertSelected!==null){const x=experts.find(e=>e.id===expertSelected);if(!x){expertSelected=null;return expertsPage()}const own=x.user_id===state.me.id;return `<div class="expert-view"><button class="btn-secondary" onclick="expertSelected=null;render()">← Все эксперты</button><div class="expert-detail adm-card adm-card-accent"><div class="expert-avatar big">${esc((x.name||'?').slice(0,1))}</div><div><span class="act-badge-ok">${esc(x.category)}</span><h1>${readable(x.name,'Эксперт',32)}</h1><h2>Спроси меня про…</h2><p>${readable(x.help,'Спроси меня про…',80)}</p><h2>Основание экспертности</h2><p>${x.basis==='professional'?'Профессиональные знания':x.basis==='personal'?'Личный опыт':'Не указано'}</p>${x.competencies?`<h2>Компетенции</h2><p>${readable(x.competencies,'Компетенции',80)}</p>`:''}<h2>Тематические ачивки</h2><div class="ach">${(x.achievements||[]).filter(a=>a.category===x.category).map(a=>`<span class="act-badge-ok">${esc(a.emoji||'★')} ${esc(a.title)}</span>`).join('')||'<p class="muted">Пока нет тематических ачивок</p>'}</div><button class="btn-primary" onclick="expertQuestion('${x.id}')">Задать вопрос</button></div>${own?`<div class="expert-editor"><h2>Редактировать профиль</h2>${expertEdit(x)}</div>`:''}</div></div>`}
-const visible=experts.filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));return `<div class="expert-heading"><div><h1>Эксперты BGP</h1><p class="muted">Получай поддержку и советы от экспертов по теме марафона</p></div><input id="expert-search" class="field-input expert-search" type="search" placeholder="Поиск по имени..." value="${esc(expertSearch)}" oninput="expertSearch=this.value;updateExperts()" aria-label="Поиск по имени"></div><div class="expert-tabs">${categories.map((c,i)=>`<button class="expert-tab btn-secondary ${expertCategory===c?'chosen':''}" onclick="expertCategory=expertCategory==='${c}'?'Все':'${c}';render()"><span>${['♜','⚒','☾'][i]}</span>${c}</button>`).join('')}</div><div id="expert-results">${expertResults(visible,categories)}</div>`}
-function expertResults(visible,categories){return categories.map(c=>{const items=visible.filter(x=>x.category===c);return items.length?`<section class="expert-section"><h2>${c}</h2><div class="expert-grid">${items.map(x=>`<article class="expert-tile adm-card adm-card-accent"><button class="expert-open icon-btn" onclick="expertSelected='${x.id}';render()" aria-label="Открыть профиль ${esc(x.name)}">›</button><div class="expert-avatar">${esc(x.name.slice(0,1))}</div><div class="expert-tile-body"><h3>${readable(x.name,'Эксперт',24)}</h3><p class="muted small">Спроси меня про… ${readable(x.help,'Спроси меня про…',80)}</p><button class="expert-link btn-secondary" onclick="expertQuestion('${x.id}')">Задать вопрос</button></div></article>`).join('')}</div></section>`:''}).join('')||'<p class="muted">По вашему запросу эксперты не найдены.</p>'}
-function adminExperts(){return `<form data-api="expert_admin" class="form"><input type="hidden" name="operation" value="create"><input class="field-input" name="name" placeholder="Имя эксперта" required><select class="field-input" name="category"><option>Питание</option><option>Движение</option><option>Восстановление</option></select><select class="field-input" name="user_id"><option value="">Без привязки к аккаунту</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}">${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" placeholder="Спроси меня про…" required><select class="field-input" name="basis"><option value="">Основание экспертности</option><option value="professional">Профессиональные знания</option><option value="personal">Личный опыт</option></select><button class="btn-primary">Назначить эксперта</button></form>${state.experts.map(x=>`<div class="item"><b>${esc(x.name)}</b> · ${esc(x.category)} · ${x.active===false?'Отключен':'Активен'}<form class="form" data-api="expert_admin"><input type="hidden" name="operation" value="update"><input type="hidden" name="id" value="${esc(x.id)}"><input class="field-input" name="name" value="${esc(x.name)}" required><select class="field-input" name="category">${['Питание','Движение','Восстановление'].map(c=>`<option ${x.category===c?'selected':''}>${c}</option>`).join('')}</select><select class="field-input" name="user_id"><option value="">Без привязки</option>${state.users.filter(u=>u.role!=='admin').map(u=>`<option value="${esc(u.id)}" ${x.user_id===u.id?'selected':''}>${esc(u.name)}</option>`).join('')}</select><input class="field-input" name="help" value="${esc(x.help)}" required><input class="field-input" name="competencies" value="${esc(x.competencies||'')}" placeholder="Компетенции"><select class="field-input" name="basis"><option value="">Не указано</option><option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option><option value="personal" ${x.basis==='personal'?'selected':''}>Личный опыт</option></select><select class="field-input" name="active"><option value="1" ${x.active!==false?'selected':''}>Включен</option><option value="0" ${x.active===false?'selected':''}>Отключен</option></select><button class="btn-secondary">Сохранить изменения</button></form></div>`).join('')}`}
-function pageExperts() {
-  const results = $('#expert-results');
-  if (!results) return;
-  const tiles = results.querySelectorAll('.expert-tile');
-  paginate(results, tiles, 3, 'Эксперты');
+
+async function expertMessages() {
+  const dialog = showModal('Сообщения','<section>Загрузка…</section>','Закрыть','community-mail');
+  const list = dialog.querySelector('section');
+  try {
+    const data = await api('state');
+    if (!dialog.open || data.me.id!==state.me.id) return;
+    state.expert_messages = data.expert_messages;
+    list.innerHTML = [...data.expert_messages].reverse().map(m=>{
+      const profile = state.experts.find(x=>x.id===m.expert_id);
+      const mine = m.from_user===state.me.id;
+      return `<article><strong>${esc(profile?.name || 'Профиль удалён')}</strong>
+        <small>${mine?'Ты':esc(m.sender || 'Участник')} · ${new Date(m.created_at).toLocaleString('ru')}</small>
+        <p>${esc(m.question)}</p>${!mine && profile?.active!==false && profile?`<button class="btn-secondary" data-reply="${esc(m.id)}">Ответить</button>`:''}</article>`;
+    }).join('') || 'Сообщений пока нет.';
+    list.onclick = e=>{
+      const message = data.expert_messages.find(m=>m.id===e.target.dataset.reply);
+      if (message) { dialog.close(); expertQuestion(message.expert_id,message.id); }
+    };
+  } catch (e) { list.textContent = e.message; }
 }
 
-function updateExperts(){const cats=['Питание','Движение','Восстановление'];const visible=(state.experts||[]).filter(x=>(expertCategory==='Все'||x.category===expertCategory)&&x.name.toLocaleLowerCase('ru').includes(expertSearch.toLocaleLowerCase('ru')));const target=document.getElementById('expert-results');if(target)target.innerHTML=expertResults(visible,cats);pageExperts()}
+function expertDirections(x) {
+  return [...new Set([x.category,...(x.secondary || '').split(', ')].filter(Boolean))];
+}
 
-function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await syncExpertDraft();await api('logout',{});questionnaire=null;state=null;tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
+function expertFields(x) {
+  return `<label>Дополнительные направления<select name="secondary" class="field-input">
+    ${['',...qStages.slice(0,3),'Питание, Движение','Питание, Восстановление','Движение, Восстановление'].map(value=>
+      `<option value="${value}" ${value===x.secondary?'selected':''}>${value || 'Нет'}</option>`).join('')}
+    </select></label>
+    <label>Темы через запятую<input class="field-input" name="tags" maxlength="150" value="${esc(x.tags)}" placeholder="Бег, первые 5 км, растяжка"></label>
+`;
+}
+
+function expertPhotoField(x) {
+  const option = (value,label,current) =>
+    `<option value="${value}" ${value===current?'selected':''}>${label}</option>`;
+  return `<div class="expert-photo-field">
+        <label>Фото эксперта<span class="expert-portrait-picker">${expertAvatar(x)}
+        <select class="field-input" name="portrait" data-current="${esc(x.portrait)}" onchange="previewExpertPortrait(this.form)">
+          ${isExpertPhoto(x.portrait)?'<option value="current" selected>Текущее фото</option>':''}
+          <option value="">Без фото</option>
+          <option value="upload" hidden>Новое фото</option>
+          ${Array.from({length:9},(_,i)=>option(String(i+1),'ИИ-портрет '+(i+1),x.portrait)).join('')}
+        </select></span></label>
+        <textarea hidden name="photo_data"></textarea>
+        <input hidden type="file" accept="image/jpeg,image/png,image/webp" onchange="selectExpertPhoto(this)">
+        <button type="button" class="btn-secondary" onclick="this.previousElementSibling.click()">Загрузить фото</button>
+        <small class="muted">JPG, PNG или WebP до 20 МБ</small>
+        <span class="expert-photo-status error" role="status"></span>
+      </div>`;
+}
+
+function expertEdit(x) {
+  return `<form data-api="expert_self" class="form"><input type="hidden" name="id" value="${esc(x.id)}">
+    ${expertPhotoField(x)}${expertFields(x)}
+    <label>Коротко обо мне<textarea class="field-input" name="help" required maxlength="600">${esc(x.help)}</textarea></label>
+    <label>Опыт и достижения<textarea class="field-input" name="competencies" maxlength="600">${esc(x.competencies)}</textarea></label>
+    <label>Основа опыта<select class="field-input" name="basis"><option value="personal">Личный опыт</option>
+    <option value="professional" ${x.basis==='professional'?'selected':''}>Профессиональные знания</option></select></label>
+    <button type="submit" class="btn-primary">Сохранить профиль</button></form>`;
+}
+
+function expertTags(x) {
+  return [...new Set((x.tags || '').split(',').map(t=>t.trim()).filter(Boolean))];
+}
+
+function expertSearchText(x) {
+  return [x.name,...expertDirections(x),x.tags,x.help,x.competencies,x.city,x.department,...(x.achievements||[]).map(a=>a.title)]
+    .join(' ').toLowerCase().replaceAll('ё','е');
+}
+
+function expertMatch(x) {
+  const answers = state.questionnaire?.answers;
+  if (!answers || x.user_id===state.me.id) return '';
+  const interests = {
+    weight:/вес|похуд/, healthier:/рацион|обед|завтрак|овощ/, variety:/рецепт|блюд|разнообраз/,
+    'movement-daily':/ходьб|прогул|шаг|размин/, 'movement-training':/трениров|растяж|силов/,
+    'movement-sport':/бег|спорт|йог|плаван/, 'recovery-sleep':/сон|сна|высып/,
+    'recovery-stress':/стресс|дыхани|медитац/, 'recovery-rest':/отдых|ритуал|перерыв/
+  };
+  const text = [x.tags,x.help,x.competencies].join(' ').toLowerCase();
+  const legacy = {
+    nutrition:['weight','healthier',null,'variety'],
+    movement:['movement-daily','movement-daily','movement-daily','movement-training','movement-training'],
+    recovery:['recovery-sleep','recovery-sleep','recovery-sleep','recovery-rest','recovery-stress','recovery-rest']
+  };
+  for (const key of qKeys) {
+    const goal = answers.habit_route?.[key]?.goal || answers[key+'_intent'] || legacy[key][answers.goals?.[key]?.[0]-1];
+    if (interests[goal]?.test(text)) return qGarageChoices[key].find(([id])=>id===goal)?.[1];
+  }
+  return '';
+}
+
+function expertHeader(x) {
+  return `<div class="colleague-id">${expertAvatar(x,true)}<div><h3>${esc(x.name)}</h3>${expertLocation(x)}</div></div>
+    <div class="colleague-tags">${[...new Set([...expertDirections(x),...expertTags(x)])].map(t=>`<span>${esc(t)}</span>`).join('')}</div>`;
+}
+function expertContact(x) {
+  return x.user_id===state.me.id?'':`<button class="btn-primary" data-id="${esc(x.id)}" onclick="expertQuestion(this.dataset.id)">Написать</button>`;
+}
+
+let expertScroll = 0;
+function selectExpert(id) {
+  if (id!==null) expertScroll = scrollY;
+  expertSelected = id;
+  render();
+  scrollTo(0,id===null?expertScroll:0);
+}
+function expertsPage() {
+  const all = (state.experts || []).filter(x=>x.active!==false);
+  const x = all.find(x=>x.id===expertSelected);
+  if (x) {
+    const awards = (x.achievements || []).filter(a=>expertDirections(x).includes(a.category));
+    return `<section class="community"><button class="btn-secondary" onclick="selectExpert(null)">← К списку</button>
+      <article class="colleague-story adm-card">${expertHeader(x)}
+        <h2>${x.basis==='professional'?'Профессиональные знания':'Личный опыт'}</h2>
+        <p>${esc(x.help)}</p>${x.competencies?`<p>${esc(x.competencies)}</p>`:''}
+        ${awards.map(a=>`<span class="act-badge-ok">${esc(a.emoji||'★')} ${esc(a.title)}</span>`).join('')}
+        ${expertContact(x)}
+        ${x.user_id===state.me.id?`<details><summary>Редактировать профиль</summary>${expertEdit(x)}</details>`:''}
+      </article></section>`;
+  }
+  expertSelected = null;
+  const join = state.me.role!=='admin' && state.questionnaire?.completed && !all.some(x=>x.user_id===state.me.id);
+  return `<section class="community">
+    <div class="community-heading"><div><h1>Эксперты BGP <span>${all.length}</span></h1>
+      <p>Найди коллег с похожими интересами и познакомься с их опытом.</p></div>
+      <div><button class="btn-secondary" onclick="expertMessages()">Сообщения</button>
+      ${join?`<button class="btn-secondary" onclick="showPreparationExpert()">${state.expert_application?'Моя заявка':'+ Стать экспертом'}</button>`:''}</div></div>
+    <div class="community-tools">
+      <input id="expert-search" class="field-input" type="search" placeholder="Тема или имя — сон, бег, питание…" value="${esc(expertSearch)}" oninput="expertSearch=this.value;updateExperts()" aria-label="Поиск по теме или имени">
+      <div>${['Все',...qStages.slice(0,3)].map(c=>`<button class="btn-secondary" aria-pressed="${expertCategory===c}" onclick="expertCategory='${c}';updateExperts()">${c}</button>`).join('')}</div>
+    </div><div id="expert-results">${expertResults()}</div></section>`;
+}
+
+function expertResults() {
+  const words = expertSearch.trim().toLowerCase().replaceAll('ё','е').split(/\s+/);
+  const rows = (state.experts || []).filter(x=>x.active!==false && (expertCategory==='Все'||expertDirections(x).includes(expertCategory)))
+    .filter(x=>{const text=expertSearchText(x);return words.every(w=>text.includes(w));})
+    .map(x=>({x,match:expertMatch(x)})).sort((a,b)=>Number(!!b.match)-Number(!!a.match));
+  const filtered = expertCategory!=='Все'||expertSearch.trim();
+  return `${filtered?`<div class="community-count"><span role="status">Найдено · ${rows.length}</span>
+    <button onclick="expertCategory='Все';expertSearch='';document.getElementById('expert-search').value='';updateExperts()">Сбросить фильтры</button></div>`:''}
+    <div class="colleagues">${rows.map(({x,match})=>`<article class="colleague adm-card">
+      ${expertHeader(x)}
+      <p>${esc(x.help)}</p>
+      ${match?`<small class="goal-match">По твоей цели «${esc(match)}»</small>`:''}
+      <footer><button class="story-link" aria-label="Подробнее о ${esc(x.name)}" data-id="${esc(x.id)}" onclick="selectExpert(this.dataset.id)">Подробнее</button>${expertContact(x)}</footer>
+    </article>`).join('')}</div>${rows.length?'':`<p>${filtered?'Никого не нашли. Попробуй другую тему или сбрось фильтры.':'Пока нет активных экспертов.'}</p>`}`;
+}
+function updateExperts() {
+  for (const button of document.querySelectorAll('.community-tools button'))
+    button.setAttribute('aria-pressed',String(button.textContent===expertCategory));
+  $('#expert-results').innerHTML = expertResults();
+}
+const isExpertPhoto = value => /^[a-f0-9]{32}\.jpg$/.test(value);
+
+function expertAvatar(x,big=false) {
+  const index = Number(x.portrait)-1;
+  const classes = 'expert-avatar'+(big?' big':'');
+  if (isExpertPhoto(x.portrait)) return `<img class="${classes}" src="${basePath}api/expert_photo?id=${x.portrait}" alt="">`;
+  if (!Number.isInteger(index) || index<0 || index>8)
+    return `<span aria-hidden="true" class="${classes}">${esc((x.name||'?')[0])}</span>`;
+  return `<span aria-hidden="true" class="${classes} expert-portrait" style="background-position:${index%3*50}% ${Math.floor(index/3)*50}%"></span>`;
+}
+
+function expertLocation(x) {
+  const info = [x.city,x.department].filter(Boolean).join(' · ');
+  return info ? `<small class="expert-location muted">${esc(info)}</small>` : '';
+}
+
+function previewExpertPortrait(form) {
+  const {portrait,photo_data} = form.elements;
+  portrait.querySelector('[value=upload]').hidden = !photo_data.value;
+  if (portrait.value==='upload' && photo_data.value) {
+    const preview = new Image();
+    preview.className = 'expert-avatar';
+    preview.alt = 'Предпросмотр фото эксперта';
+    preview.src = photo_data.value;
+    form.querySelector('.expert-avatar').replaceWith(preview);
+    return;
+  }
+  form.querySelector('.expert-avatar').outerHTML = expertAvatar({
+    portrait:portrait.value==='current' ? portrait.dataset.current : portrait.value, name:form.elements.namedItem('name')?.value || state.me.name
+  });
+}
+
+async function selectExpertPhoto(input) {
+  const form = input.form;
+  const file = input.files[0];
+  if (!file) return;
+  const save = form.querySelector('button[type=submit]');
+  const status = form.querySelector('.expert-photo-status');
+  save.disabled = true;
+  status.textContent = 'Подготовка фото…';
+  try {
+    const photo = await preparePhoto(file,512,512);
+    if (input.files[0]!==file || !form.isConnected) return;
+    form.elements.photo_data.value = photo;
+    form.elements.portrait.value = 'upload';
+    form.dataset.edited = 'true';
+    previewExpertPortrait(form);
+    status.textContent = '';
+  } catch (error) {
+    if (input.files[0]===file) status.textContent = error.name==='EncodingError' ? 'Не удалось прочитать фото' : error.message;
+  } finally {
+    if (input.files[0]===file) {
+      input.value = '';
+      save.disabled = false;
+    }
+  }
+}
+
+function fillExpertAccount(form) {
+  const fields = form.elements;
+  const user = state.users.find(u=>String(u.id)===fields.user_id.value);
+  if (!user) return;
+  fields.city.value = user.city || '';
+  fields.department.value = user.department || '';
+  fields.portrait.value = '';
+  previewExpertPortrait(form);
+}
+
+function adminExperts() {
+  const people = new Map(state.users.filter(u=>u.role!=='admin').map(u=>[String(u.id),u]));
+  const categories = qStages.slice(0,3);
+  const option = (value,label,current) =>
+    `<option value="${esc(value)}" ${value===current?'selected':''}>${esc(label)}</option>`;
+  function editor(x={}) {
+    const editing = x.id != null;
+    return `<form class="expert-admin-form" data-api="expert_admin">
+      <input type="hidden" name="operation" value="${editing?'update':'create'}">
+      ${editing?`<input type="hidden" name="id" value="${esc(x.id)}">`:''}
+      <label>Имя эксперта<input class="field-input" name="name" required maxlength="120" value="${esc(x.name)}" oninput="previewExpertPortrait(this.form)"></label>
+      <label>Аккаунт участника<select class="field-input" name="user_id" onchange="fillExpertAccount(this.form)">
+        <option value="">Без привязки</option>
+        ${Array.from(people,([id,u])=>option(id,u.name+' · '+(u.login||id),String(x.user_id))).join('')}
+      </select></label>
+      <label>Город<input class="field-input" name="city" maxlength="120" value="${esc(x.city)}"></label>
+      <label>Подразделение<input class="field-input" name="department" maxlength="120" value="${esc(x.department)}"></label>
+      <label>Направление<select class="field-input" name="category">
+        ${categories.map(c=>option(c,c,x.category)).join('')}
+      </select></label>
+      ${expertFields(x)}
+      <label>Основание экспертности<select class="field-input" name="basis">
+        <option value="">Не указано</option>
+        ${option('professional','Профессиональные знания',x.basis)}
+        ${option('personal','Личный опыт',x.basis)}
+      </select></label>
+      <label>Коротко о себе<textarea class="field-input" name="help" required maxlength="600" rows="3">${esc(x.help)}</textarea></label>
+      <label>Опыт и достижения<textarea class="field-input" name="competencies" maxlength="600" rows="3">${esc(x.competencies)}</textarea></label>
+      ${expertPhotoField(x)}
+      ${editing?`<label>Статус<select class="field-input" name="active">
+        <option value="1">Активен</option>
+        <option value="0" ${x.active===false?'selected':''}>Отключён</option>
+      </select></label>`:''}
+      <div class="expert-admin-actions">
+        <button class="btn-primary" type="submit">${editing?'Сохранить изменения':'Назначить эксперта'}</button>
+        <button class="btn-secondary" type="reset">Отмена</button>
+        ${editing?'<button class="btn-secondary btn-danger" type="submit" value="delete" formnovalidate>Удалить эксперта</button>':''}
+      </div>
+    </form>`;
+  }
+  return `<div class="expert-admin">
+    <details class="expert-create">
+      <summary class="btn-primary">+ Назначить эксперта</summary>
+      ${editor()}
+    </details>
+    ${state.experts.length?`<div class="expert-admin-filters">
+      <input class="field-input" type="search" aria-label="Поиск эксперта" placeholder="Поиск по имени или логину" oninput="filterAdminExperts()">
+      <select class="field-input" aria-label="Направление эксперта" onchange="filterAdminExperts()">
+        <option value="">Все направления</option>${categories.map(c=>option(c,c)).join('')}
+      </select>
+    </div>`:''}
+    ${state.experts.map(x=>{
+      const user = people.get(String(x.user_id));
+      return `<details class="expert-admin-row" data-category="${esc(expertDirections(x).join(', '))}">
+        <summary>
+          <span class="expert-identity">${expertAvatar(x)}<span><strong>${esc(x.name)}</strong>${expertLocation(x)}<small class="muted">${esc(user?.login || user?.name || 'Без привязки')}</small></span></span>
+          <span>${esc(expertDirections(x).join(', '))}</span>
+          <span class="${x.active===false?'muted':'expert-active'}">${x.active===false?'Отключён':'Активен'}</span>
+          <span class="expert-toggle">Изменить</span>
+        </summary>
+        ${editor(x)}
+      </details>`;
+    }).join('')}
+    <p class="muted expert-admin-empty" role="status" ${state.experts.length?'hidden':''}>${state.experts.length?'Эксперты не найдены':'Эксперты пока не назначены'}</p>
+  </div>`;
+}
+
+function filterAdminExperts() {
+  const query = $('.expert-admin-filters input').value.trim().toLowerCase();
+  const category = $('.expert-admin-filters select').value;
+  let found = false;
+  for (const row of document.querySelectorAll('.expert-admin-row')) {
+    const identity = row.querySelector('.expert-identity > span:last-child').textContent.toLowerCase();
+    row.hidden = !identity.includes(query) || (!!category && !row.dataset.category.split(', ').includes(category));
+    if (!row.hidden) found = true;
+  }
+  $('.expert-admin-empty').hidden = found;
+}
+function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await syncExpertDraft();await api('logout',{});questionnaire=null;state=null;expertSelected=null;expertCategory='Все';expertSearch='';tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
 if('serviceWorker' in navigator) navigator.serviceWorker.register(basePath+'sw.js').catch(()=>{});
 
 
@@ -2380,16 +3017,28 @@ window.addEventListener('online', () => {
   if (questionnaire?.unsynced) qSaveDraft(questionnaire);
 });
 
+function qMeasure(flow) {
+  if (!flow.screenMs) return;
+  const now = Date.now();
+  const elapsed = now - flow.visibleSince;
+  const measured = flow.visibleSince && elapsed > 0 && elapsed < 1800000;
+  if (measured) {
+    flow.screenMs[flow.position] = (flow.screenMs[flow.position] || 0) + elapsed;
+  }
+  flow.visibleSince = document.hidden ? null : now;
+  return measured;
+}
+
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) checkRegistration();
-  if (document.visibilityState === 'hidden' && questionnaire?.timer) qSaveDraft(questionnaire);
   const flow = questionnaire;
-  if (document.visibilityState === 'visible' && flow && !flow.submitting && !state.questionnaire.completed &&
-      Date.now() - flow.changedAt >= 1800000 && $('#app').querySelector('.q-garage, #questionnaire-form')) {
+  if (!flow || flow.submitting) return;
+  if (flow.screenMs && $('#app').querySelector('.q-garage, #questionnaire-form')) {
+    const measured = qMeasure(flow);
     // Keep the version so returning to an old tab cannot overwrite a newer draft.
-    flow.unsynced = true;
-    qSaveDraft(flow);
+    if (document.hidden ? measured : Date.now() - flow.changedAt >= 1800000) flow.unsynced = true;
   }
+  if (flow.unsynced) qSaveDraft(flow);
 });
 
 function qDiagnosticResults(answers) {
@@ -2508,6 +3157,7 @@ function qFlow() {
     owner: state.me.id,
     generation: status.draft_generation,
     screens: local?.screens ?? {},
+    lastAdvanced: local?.last_advanced,
     changedAt: local?.changed_at ?? status.draft_changed_at ?? 0,
     unsynced: Boolean(local),
     savedLocally: Boolean(local),
@@ -2532,6 +3182,11 @@ function qFlow() {
   }
   questionnaire = flow;
   if (!status.completed) {
+    flow.screenMs = {...status.screen_ms};
+    for (const [key, ms] of Object.entries(local?.screen_ms || {})) {
+      flow.screenMs[key] = Math.max(flow.screenMs[key] || 0, ms);
+    }
+    flow.visibleSince = document.hidden ? null : Date.now();
     flow.screens[flow.position] ??= false;
     qCacheDraft(flow);
   }
@@ -2857,6 +3512,7 @@ function qSaveStatus(flow, message, failed = false) {
 }
 
 function qCacheDraft(flow) {
+  qMeasure(flow);
   flow.changedAt = Math.max(Date.now(), flow.changedAt + 1,
     (qReadLocalDraft(flow.owner, state.questionnaire)?.changed_at ?? 0) + 1);
   flow.unsynced = true;
@@ -2872,7 +3528,7 @@ function qCacheDraft(flow) {
 function qDraftPayload(flow) {
   return {
     owner: flow.owner, generation: flow.generation, changed_at: flow.changedAt,
-    screens: flow.screens,
+    screens: flow.screens, last_advanced: flow.lastAdvanced, screen_ms: flow.screenMs,
     answers: flow.answers, position: flow.position, edit: flow.edit, no_experience: flow.noExperience
   };
 }
@@ -2887,7 +3543,7 @@ function qSaveDraft(flow) {
     if (!flow.unsynced || payload.changed_at !== flow.changedAt || flow.submitting ||
         questionnaire !== flow || state?.me.id !== flow.owner) return;
     try {
-      const result = await api('questionnaire_draft', payload);
+      const result = await api('questionnaire_draft', payload, {keepalive:document.hidden});
       if (questionnaire !== flow || state?.me.id !== flow.owner) return;
       const previousLocks = state.questionnaire.locked_seasons || [];
       state.questionnaire = result.questionnaire;
@@ -2920,8 +3576,10 @@ function qNavigate(flow, position) {
   const previous = route.findIndex(item => item.id === flow.position);
   if (previous >= 0 && route.findIndex(item => item.id === position) > previous) {
     flow.screens[flow.position] = true;
+    flow.lastAdvanced = flow.position;
   }
   flow.screens[position] ??= false;
+  qMeasure(flow);
   flow.position = position;
   flow.error = '';
   qCacheDraft(flow);
@@ -3066,14 +3724,16 @@ function bindQuestionnaire() {
     }
     clearTimeout(flow.timer);
     flow.timer = null;
+    qMeasure(flow);
     flow.submitting = true;
     const buttons = [...form.querySelectorAll('button'), $('#q-back')].filter(Boolean);
     buttons.forEach(button => { button.disabled = true; });
     qSaveStatus(flow, 'Отправляем анкету…');
+    const firstSubmission = !state.questionnaire.completed;
     const audioReady = hasHabitFilm ? prepareHabitPitAudio() : null;
     try {
       await flow.pending;
-      state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation, screens: flow.screens});
+      state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation, screens: flow.screens, screen_ms: flow.screenMs});
       try {
         const key = qDraftKey(flow.owner);
         const local = JSON.parse(localStorage.getItem(key));
@@ -3091,6 +3751,7 @@ function bindQuestionnaire() {
     questionnaire = null;
     err = '';
     const showHome = () => {
+      if (hasHabitFilm && firstSubmission) trackJourney('home');
       history.replaceState(null, '', dashboardPath);
       tab = 'home';
       render();
@@ -3099,6 +3760,7 @@ function bindQuestionnaire() {
         $('#app').firstElementChild?.animate([{opacity: 0}, {opacity: 1}], {duration: 320});
       }
     };
+    if (hasHabitFilm && firstSubmission) trackJourney('workshop');
     if (hasHabitFilm) playHabitWorkshop(audioReady, showHome);
     else showHome();
   };
@@ -3129,44 +3791,109 @@ qScreenNames.set('description', 'Описание опыта');
 qScreenNames.set('expert', 'Готовность быть экспертом');
 qScreenNames.set('review', 'Проверка плана');
 
-function questionnaireFunnel() {
-  const members = new Set(state.users.filter(user => user.role !== 'admin').map(user => user.id));
-  const rows = new Map([...qScreenNames].map(([id, name]) =>
-    [id, {name, reached: 0, advanced: 0, stopped: 0}]));
-  let started = 0, completed = 0;
-  for (const {id, visit, completed: done, draft} of state.questionnaire_statuses) {
-    if (!members.has(id) || !(draft || done)) continue;
-    started++;
-    if (done) completed++;
-    for (const [screen, advanced] of Object.entries(visit?.screens || {})) {
-      const row = rows.get(screen);
-      if (!row) continue;
-      row.reached++;
-      if (visit.interrupted && visit.last === screen) row.stopped++;
-      else if (advanced) row.advanced++;
-    }
+function journeyReport() {
+  const members = new Set(state.users.filter(u => u.role !== 'admin').map(u => u.id));
+  const people = state.questionnaire_statuses.filter(p => members.has(p.id)).map(p => ({
+    ...p, j:p.journey || {}, events:new Set(p.journey?.events || []), started:p.completed || p.draft
+  }));
+  const count = test => people.filter(test).length;
+  const submitted = count(p => p.completed);
+  const started = count(p => p.started);
+  const groups = [];
+  function group(title, note) {
+    groups.push({title, note, rows:[]});
   }
-  const mainRoute = new Set(qRoute({nutrition_flow: 'garage', garage_scenes: true}).map(screen => screen.id));
-  const visible = [...rows].filter(([id, row]) => mainRoute.has(id) || row.reached).map(([, row]) => row);
-  const peak = Math.max(...visible.map(row => row.stopped));
-  const percent = (n, base) => base ? 100 * n / base : 0;
-  const metric = (n, base) => `<strong>${n}</strong> <span class="muted">${percent(n, base).toLocaleString('ru-RU', {maximumFractionDigits: 1})}%</span>`;
-  return card('Воронка анкеты', `<div class="q-funnel">
-    <div class="q-funnel-head">
-      <span>Начали <b>${started}</b> из ${members.size} · Отправили ${metric(completed, started)}</span>
-      <button class="btn-secondary" type="button" onclick="act('state')">Обновить</button>
-    </div>
-    <p class="small muted">Дошли — доля от начавших. Переходы и прерывания — от открывших экран. На последнем шаге переход означает отправку анкеты.</p>
-    <p class="small muted">Прерывание учитывается на последнем экране после 30 минут без активности. При возврате оно снимается. Для старых анкет известен только сохраненный экран.</p>
-    <div class="q-funnel-scroll" tabindex="0" role="region" aria-label="Статистика по экранам">
-      <table><thead><tr><th>Экран</th><th>Дошли</th><th>Перешли дальше</th><th>Прервали</th></tr></thead>
-      <tbody>${visible.map(row => `<tr>
-        <th scope="row">${esc(row.name)}<div class="q-funnel-bar"><i style="width:${percent(row.reached, started)}%"></i></div></th>
-        <td>${metric(row.reached, started)}</td>
-        <td>${metric(row.advanced, row.reached)}</td>
-        <td>${metric(row.stopped, row.reached)}${peak && row.stopped === peak ? '<small>Макс. отток</small>' : ''}</td>
-      </tr>`).join('')}</tbody></table>
-    </div>
+  function row(name, enter, pass, stopped = () => false) {
+    const r = {name, entered:0, passed:0, lost:0};
+    for (const p of people) {
+      if (!enter(p)) continue;
+      r.entered++;
+      if (pass(p)) r.passed++;
+      else if (stopped(p)) r.lost++;
+    }
+    r.wait = r.entered - r.passed - r.lost;
+    groups.at(-1).rows.push(r);
+    return r;
+  }
+  const saw = key => p => p.events.has(key);
+  const banners = ['Пройти путь вместе','Три полумарафона','Как проходит программа','Эксперты','Преимущества и призы','Финальный баннер'];
+  const scenes = ['Суд','Конец рабочего дня','Возвращение домой','Кресло','Холодильник','Перекус','Шкала здоровья','Стук в дверь','Встреча с механиком'];
+  // A later observed step counts as progress even if a banner was scrolled past.
+  const path = [...banners.map((_,i) => 'banner'+(i+1)), 'cta', 'start',
+    ...scenes.map((_,i) => 'scene'+(i+1)), 'card', 'launch'];
+  for (const p of people) p.furthest = p.started ? path.length : path.findLastIndex(sawKey => p.events.has(sawKey));
+  function step(label, key, requiredEvent) {
+    const index = path.indexOf(key);
+    return row(label, saw(key), requiredEvent ? saw(requiredEvent) : p => p.furthest > index,
+      p => p.j.inactive && p.furthest === index);
+  }
+  group('Баннеры', count(p => p.started && !p.events.has('banner1'))+' начали без зафиксированного первого баннера');
+  banners.forEach((name,i) => step(name,'banner'+(i+1)));
+  step('Увидели «Начать» → нажали','cta','start');
+  step('От клика к истории','start');
+  const skipped = p => scenes.some((_,i) => p.events.has('skip'+(i+1)));
+  group('История и сервисная карта', count(skipped)+' пропустили историю');
+  scenes.forEach((name,i) => {
+    const r = step(name,'scene'+(i+1));
+    r.skips = count(saw('skip'+(i+1)));
+  });
+  step('Запуск диагностики с карты','card','launch');
+  step('От запуска к первому экрану','launch');
+  group('Анкета', started+' начали · '+submitted+' отправили');
+  const main = new Set(['garage','habits-nutrition','movement','habits-movement','recovery','habits-recovery','review']);
+  for (const [key,label] of qScreenNames) {
+    const opened = p => p.started && Object.hasOwn(p.visit?.screens || {},key);
+    if (!main.has(key) && !people.some(opened)) continue;
+    const stopped = p => !p.completed && p.visit.interrupted && p.visit.last === key;
+    row(label, opened, p => !stopped(p) && p.visit.screens[key], stopped);
+  }
+  group('Подготовка', 'Изучили правила · '+count(p => p.completed && p.j.rules)+' · Заявки экспертов · '+count(p => p.completed && p.j.expert));
+  const sent = p => p.completed;
+  row('Из мастерской на главную',saw('workshop'),saw('home'));
+  row('От подготовки к плану',saw('prep'),saw('plan'));
+  row('Подтвердили план',sent,p => p.j.plan);
+  row('Правила · открыли → изучили',saw('rules'),p => p.j.rules);
+  row('Заявка эксперта · открыли → отправили',saw('expert'),p => p.j.expert);
+  const dist = state.distribution || {};
+  const assigned = new Set((dist.teams || []).flatMap(t => t.member_ids || []).map(String));
+  group('Распределение', dist.status === 'approved' ? 'Составы утверждены' : dist.status === 'draft' ?
+    (dist.stale ? 'Черновик устарел' : 'Черновик') : 'Ещё не запускалось');
+  if (dist.status === 'draft') row('В черновике команд',sent,p => assigned.has(String(p.id)));
+  const teams = row('В утверждённых командах',sent,p => p.j.assigned);
+  const ready = p => p.completed && p.j.assigned && p.j.plan;
+  group('Знакомство с командой', count(p => p.j.skipped)+' пропустили анимацию');
+  row('С планом и командой',p => p.completed && p.j.assigned,ready);
+  row('Открыли пит-стоп',ready,p => p.j.pit || p.j.seen);
+  row('Узнали свою команду',ready,p => p.j.seen);
+  return {groups, started, submitted, assignedCount:teams.passed, total:members.size, unknown:count(p => p.furthest < 0)};
+}
+
+function journeyFunnel() {
+  const {groups,started,submitted,assignedCount,total,unknown} = journeyReport();
+  const rows = groups.flatMap(g => g.rows);
+  const peak = Math.max(...rows.map(r => r.lost));
+  const worst = rows.filter(r => peak && r.lost === peak);
+  const rate = (n,base) => (100*n/base).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
+  const mark = (n,kind) => n ? `<i class="${kind}" style="width:${100*n/total}%"></i>` : '';
+  const renderRow = r => `<div class="jf-row ${worst.includes(r)?'jf-peak':''}">
+    <span>${esc(r.name)}${r.skips ? ` <small class="muted">Пропустили отсюда · ${r.skips}</small>` : ''}</span>
+    <div class="jf-track" aria-hidden="true">${mark(r.passed,'jf-pass')}${mark(r.lost,'jf-loss')}${mark(r.wait,'jf-wait')}</div>
+    <span>${r.entered ? r.entered+' → '+r.passed : '—'}</span>
+    <span class="${r.lost?'jf-red':''}">${r.lost ? r.lost+' · '+rate(r.lost,r.entered) : '—'}</span>
+    <span class="${r.wait?'jf-yellow':''}">${r.wait || '—'}</span>
+  </div>`;
+  return card('От баннеров до команды', `<div class="jf">
+    <div class="jf-top"><span>Участников <b>${total}</b> · Начали <b>${started}</b> · Отправили <b>${submitted}</b> · В командах <b>${assignedCount}</b></span>
+    <button class="btn-secondary" type="button" onclick="act('state')">Обновить</button></div>
+    ${peak ? `<div class="jf-alert">Больше всего прерываний · ${worst.map(r => esc(r.name)).join(', ')} <b>· ${peak}</b></div>` : ''}
+    <p class="small muted">Не начали анкету · ${total-started}. Из них без данных о входе · ${unknown}.</p>
+    <div class="jf-key"><span><i class="jf-pass"></i>Прошли</span><span><i class="jf-loss"></i>Прервали</span><span><i class="jf-wait"></i>В процессе или ждут</span></div>
+    <details class="small muted"><summary>Как считаются этапы</summary>
+      Один участник учитывается один раз на каждом открытом экране. Шкала — все участники. Прерывание — 30 минут без продолжения на самом дальнем этапе вступления или последнем экране черновика. Процент — от вошедших в шаг. Пропуск истории ведёт к карте и считается продолжением.
+      Подготовка и распределение идут параллельно. Подтверждение плана и назначение команды считаются от отправивших анкету. Правила и заявка эксперта необязательны. Ожидание команды не считается уходом. Старые просмотры не восстанавливаются. Прочерк означает отсутствие зарегистрированных случаев.</details>
+    <div class="jf-row jf-head"><span>Этап</span><span class="jf-scale">До ${total} чел.</span><span>Вход → итог</span><span>Прервали</span><span>Ждут</span></div>
+    ${groups.map((g,i) => `<section><div class="jf-top"><strong>0${i+1} · ${g.title}</strong><small class="muted">${g.note}</small></div>
+      ${g.rows.map(renderRow).join('')}</section>`).join('')}
   </div>`);
 }
 
@@ -3188,17 +3915,154 @@ function pendingTeamAssignments(teams, users) {
     </form>`).join(''));
 }
 
+function rosterStats(team, statuses) {
+  const groups = qKeys.map(() => new Map());
+  const members = team.member_ids.map(id => {
+    const status = statuses.get(id);
+    const labels = qKeys.map((key, i) => {
+      const label = typeof status?.directions?.[key] === 'string' ? directionLabel(status, key) : null;
+      if (label) {
+        if (!groups[i].has(label)) groups[i].set(label, []);
+        groups[i].get(label).push(id);
+      }
+      return label;
+    });
+    return {id, status, labels};
+  });
+  // Each shared choice contributes one match per teammate, excluding oneself.
+  let total = 0;
+  for (const member of members) {
+    member.matches = member.labels.map((label, i) =>
+      (groups[i].get(label) || []).filter(id => id !== member.id));
+    total += member.matches.reduce((sum, ids) => sum + ids.length, 0);
+  }
+  const common = groups.map(group => [...group].filter(([, ids]) => ids.length > 1).map(([label]) => label));
+  const possible = members.length * (members.length - 1) * qKeys.length;
+  return {...team, members, common, score: possible ? Math.round(100 * total / possible) + '%' : '—'};
+}
+
+function rosterMatches(labels, matches, users) {
+  if (!labels.some(Boolean)) return '<span class="muted">Нет данных</span>';
+  const items = matches.map((ids, i) => {
+    if (!ids.length) return '';
+    return `<div class="roster-season ${qKeys[i]}">
+      <span>${routeIcon(qKeys[i])}${qStages[i]} · ${esc(labels[i])}</span>
+      ${ids.map(id => esc(users.get(id)?.name || id)).join(', ')}
+    </div>`;
+  }).join('');
+  return items ? `<div class="roster-seasons">${items}</div>` : '<span class="muted">Нет совпадений</span>';
+}
+
+function rosterDirections(labels) {
+  return `<div class="roster-seasons">${qKeys.map((key, i) => `
+    <div class="roster-season ${key}">
+      <span>${routeIcon(key)}${i + 1} сезон · ${qStages[i]}</span>
+      ${labels[i] ? esc(labels[i]) : '<span class="muted">Нет данных</span>'}
+    </div>`).join('')}</div>`;
+}
+
+function rosterCommonDirections(groups) {
+  const items = groups.map((labels, i) => {
+    if (!labels.length) return '';
+    const title = esc(qStages[i] + ' · ' + labels.join(' · '));
+    return `<span class="roster-chip ${qKeys[i]}" title="${title}" aria-label="${title}">${routeIcon(qKeys[i])}${qStages[i]}</span>`;
+  }).join('');
+  if (!items) return '—';
+  return `<details class="roster-directions"><summary aria-label="Показать направления">${items}</summary>
+    ${groups.map((labels,i) => labels.map(label => `<div><b>${qStages[i]}</b> · ${esc(label)}</div>`).join('')).join('')}</details>`;
+}
+
+function rosterColor(team) {
+  const colors = ['#8adcc8','#86bcff','#94db8a','#ff8a80','#efdb76','#ffae72','#c5a1ff','#f99fc7','#eee','#d87290'];
+  return colors[team.team_id-1] || '#abe2be';
+}
+
+function rosterName(team) {
+  return esc(state.team_names[team.team_id-1] || 'Команда ' + team.team_id);
+}
+
+function distributionSummary(teams, members) {
+  const assigned = new Set(teams.flatMap(team => team.member_ids).filter(id => members.has(id)));
+  const largest = Math.max(1, ...teams.map(team => team.members.length));
+  return card('Сводка по командам', `<dl class="distribution-totals">
+    <div><dt>Участники</dt><dd>${members.size}</dd></div>
+    <div><dt>Команды</dt><dd>${teams.length}</dd></div>
+    <div><dt>Распределены</dt><dd class="distributed">${assigned.size}</dd></div>
+    <div><dt>Без команды</dt><dd class="unassigned">${members.size - assigned.size}</dd></div>
+  </dl>${teams.length ? `<ul class="distribution-bars">${teams.map(team => `
+    <li><span>${rosterName(team)}</span>
+      <div aria-hidden="true"><div style="background:${rosterColor(team)};width:${100 * team.members.length / largest}%"></div></div>
+      <strong>${team.members.length} чел.</strong>
+    </li>`).join('')}</ul>` : ''}`);
+}
+
+function rosterCard(team, teams, users, editable) {
+  const size = team.members.length;
+  const noun = {one:'участник',few:'участника',many:'участников'}[new Intl.PluralRules('ru').select(size)];
+  const rows = team.members.map(({id, status, labels, matches}) => {
+    const user = users.get(id);
+    const person = esc(user?.name || id);
+    const initials = String(user?.name || id).trim().split(/\s+/).slice(0,2).map(word => word[0]).join('');
+    const configured = status?.configured_actions || 0;
+    const total = (status?.habit_counts?.nutrition || []).reduce((a,b) => a+b, 0);
+    return `<tr>
+      <td><button class="admin-name" data-id="${esc(id)}" onclick="showAnswers(this.dataset.id)"><span aria-hidden="true">${esc(initials)}</span>${person}</button></td>
+      <td data-label="Город">${esc(user?.city || '—')}</td><td data-label="Практика">${esc(user?.department || '—')}</td>
+      <td data-label="Направления">${rosterDirections(labels)}</td>
+      <td data-label="Действия 1 сезона">${status?.ready ? '<span class="roster-ok">✓</span> Настроены' : total ? configured + ' из ' + total : '—'}</td>
+      <td data-label="Анкета эксперта">${state.expert_applications?.[id] ? '<span class="roster-ok">✓</span> Да' : '—'}</td>
+      <td data-label="Совпадения с участниками">${size > 1 ? rosterMatches(labels, matches, users) : '—'}</td>
+      ${editable ? `<td class="roster-move" data-label="Команда"><select class="field-input" aria-label="Команда · ${person}" data-id="${esc(id)}" onchange="moveMember(this.dataset.id,this.value)">
+        ${teams.map(t => `<option value="${t.team_id}" ${t === team ? 'selected' : ''}>${rosterName(t)}</option>`).join('')}
+      </select></td>` : ''}
+    </tr>`;
+  }).join('');
+  return `<article class="roster" style="--team-color:${rosterColor(team)}">
+    <header>
+      <button class="roster-name" aria-expanded="true" onclick="toggleRoster(this)">${rosterName(team)}</button>
+      <span>${size} ${noun}</span><span>Сходство <strong>${team.score}</strong></span>
+      <div class="roster-common">Общие интересы ${rosterCommonDirections(team.common)}</div>
+      ${editable && size ? `<button class="btn-secondary roster-edit" aria-pressed="false" onclick="editRoster(this)">Редактировать состав</button>` : ''}
+    </header>
+    <div class="scroll">${size ? `<table aria-label="${rosterName(team)}"><thead><tr>
+      <th>Участник</th><th>Город</th><th>Практика</th><th>Направления</th><th>Действия 1 сезона</th><th>Анкета эксперта</th><th>Совпадения с участниками</th>
+      ${editable ? '<th class="roster-move">Команда</th>' : ''}
+    </tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">В команде пока нет участников.</p>'}</div>
+  </article>`;
+}
+
+function toggleRoster(button) {
+  const body = button.closest('.roster').querySelector('.scroll');
+  body.hidden = !body.hidden;
+  button.setAttribute('aria-expanded', String(!body.hidden));
+}
+
+function editRoster(button) {
+  const roster = button.closest('.roster');
+  const editing = roster.classList.toggle('editing');
+  if (roster.querySelector('.scroll').hidden) toggleRoster(roster.querySelector('.roster-name'));
+  button.setAttribute('aria-pressed', String(editing));
+  button.textContent = editing ? 'Готово' : 'Редактировать состав';
+  if (editing) roster.querySelector('select').focus();
+}
+
+
 function distributionAdmin() {
-  const d = state.distribution || {}, teams = d.teams || [], users = adminMembers();
-  const ids = new Set(users.map(u=>u.id));
-  const filled = state.questionnaire_statuses.filter(x=>ids.has(x.id) && x.completed).length;
+  const d = state.distribution || {}, users = adminMembers();
+  const statuses = new Map(state.questionnaire_statuses.map(s => [s.id, s]));
+  const members = new Map(users.map(u => [u.id, u]));
+  const teams = (d.teams || []).map(team => rosterStats(team, statuses));
+  const filled = state.questionnaire_statuses.filter(x=>members.has(x.id) && x.completed).length;
   const bgpTeamCount = teams.length || 10;
   return (d.status==='approved'?pendingTeamAssignments(teams,users):'')+card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],
   ['Анкеты','▤',filled],
   ['Без анкеты','○',users.length-filled],
   ['Команды','▥',teams.length],
-].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} ><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="assignTeams()">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд и закрыть прием новых анкет?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение</button>`:''}</p>`)+card('Составы команд',`${teams.map(t=>`<div class="item"><h3>${esc(state.team_names[t.team_id-1]||'Команда '+t.team_id)} · ${t.member_ids.length} участников</h3><p class="muted">Среднее сходство: ${Math.round(t.average_goal_similarity*100)}% · С достижениями: ${t.achievements_count}</p><p class="small">Популярные цели (номера по анкете): ${['Питание','Восстановление','Движение'].map((name,i)=>name+': '+Object.keys(t.popular_goals[i]||{}).join(', ')).join(' · ')}</p>${t.member_ids.map(id=>`<div class="item flex"><button class="btn-secondary" onclick="showAnswers('${id}')">${esc(users.find(u=>u.id===id)?.name||id)}</button><span class="small muted">${['nutrition','movement','recovery'].map(k=>({nutrition:'Питание',movement:'Движение',recovery:'Восстановление'}[k])+': '+(users.find(u=>u.id===id)?.goals?.[k]||[]).join(', ')).join(' · ')}</span>${d.status==='draft'?`<select class="field-input" style="max-width:160px" onchange="moveMember('${id}',this.value)">${Array.from({length:teams.length},(_,i)=>`<option value="${i+1}" ${i+1===t.team_id?'selected':''}>${esc(state.team_names[i]||'Команда '+(i+1))}</option>`).join('')}</select>`:''}</div>`).join('')}</div>`).join('')||'<p class="muted">Запустите распределение после заполнения анкет.</p>'}`)+card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${Math.round(t.average_goal_similarity*100)}%</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
+].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} ><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="assignTeams()">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд и закрыть прием новых анкет?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение</button>`:''}</p>`)
+  +distributionSummary(teams, members)
+  +card('Составы команд', teams.map(team => rosterCard(team, teams, members, d.status === 'draft')).join('') ||'<p class="muted">Запустите распределение после заполнения анкет.</p>')
+  +card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${t.score}</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 
 function qReportRows(answers) {
   return qKeys.map((season, index) => {
@@ -3221,46 +4085,186 @@ function qReportRows(answers) {
     };
   });
 }
-async function showAnswers(id) {
-  try {
-    const result = await api('questionnaire_answers', {id});
-    if (!result.answers) return alert('Анкета отсутствует');
-    const rows = qReportRows(result.answers);
-    const fields = [['Цель','goal'],['Основная привычка','primary'],['Дополнительные привычки','additional'],
-      ['Собственная привычка','custom'],['Роль собственной привычки','customRole'],['Интенсивность','intensity'],
-      ['Использование трекера','tracker']];
-    const sections = rows.map(row => [row.season, ...fields.filter(([,key]) => row[key])
-      .map(([label,key]) => label + ' — ' + row[key])].join('\n'));
-    const willingness = qExpert.find(([id]) => id === result.answers.expert_willingness);
-    if (willingness) {
-      const topics = (result.answers.achievement_categories || []).map(key => qStages[qKeys.indexOf(key)]);
-      sections.push(['Готовность быть экспертом', willingness[1], topics.join(', ')].filter(Boolean).join('\n'));
-    }
-    if (result.answers.achievement_description) sections.push('Опыт и достижения\n' + result.answers.achievement_description);
-    const status = result.completed ? 'Завершено' : 'В процессе';
-    readPages('Ответы участника · ' + status, sections.join('\n\n'), JSON.stringify(result.answers,null,2));
-  } catch (error) {
-    alert(error.message);
-  }
+function answerSeason({key, goal, mode, selected, tracker}, index) {
+  const main = selected.filter(h => !h.undecided && h.scored !== false);
+  const extra = selected.filter(h => h.undecided || h.scored === false);
+  return `<article class="ar-season ar-${key}">
+    <div class="ar-title"><i>${qRouteIcon(key)}</i>
+      <div>Сезон ${index+1} · 21 день<strong>${qStages[index]}</strong></div>
+      ${mode ? `<small>${esc(mode)}</small>` : ''}</div>
+    <div class="ar-goal"><small>Цель</small>${esc(goal || 'Не выбрана')}</div>
+    <div class="ar-main"><b>★</b><div>Основное направление · в зачет
+      <strong>${main.map(h => esc(h.name)).join('<br>') || 'Не выбрано'}</strong></div></div>
+    <div class="ar-extra"><small>${extra.some(h => h.undecided) ? 'Направления без выбранной роли' : 'Дополнительные направления'}</small>
+      ${extra.map(h => `<div>${esc(h.name)}</div>`).join('') || '<span>—　Не выбраны</span>'}</div>
+    <div class="ar-tracker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-6m5 6V9m5 11V3m5 17V7"/></svg>
+      Трекер <small class="${tracker === 'Включен' ? 'ar-yes' : ''}">${tracker}</small></div>
+  </article>`;
 }
-async function exportAnswers() {
-  const levels = {never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'};
-  const expert = {yes:'Да',no:'Нет',depends:'Зависит от условий'};
-  const rows = [['ID участника','Имя','Сезон','Выбранная цель','Исходный уровень','Достижения','Описание достижений','Готовность быть экспертом',
-    'Статус заполнения','Основная привычка','Дополнительные привычки','Собственная привычка','Роль собственной привычки','Режим участия','Использование трекера']];
-  try {
-    for (const user of state.questionnaire_statuses.filter(item => item.completed && item.id !== 'admin')) {
-      const {answers = {}} = await api('questionnaire_answers',{id:user.id});
-      const achievements = (answers.achievement_categories || []).map(key => qStages[qKeys.indexOf(key)] || key).join(', ');
-      for (const row of qReportRows(answers)) {
-        rows.push([user.id,answers.name || '',row.season,row.goal,levels[row.level] || '',achievements,
-          answers.achievement_description || '',expert[answers.expert_willingness] || '','Завершено',
-          row.primary,row.additional,row.custom,row.customRole,row.intensity,row.tracker]);
+
+function answerView(user, status, data, index, count) {
+  const {rows, answers, expertInfo, changes, seasons} = participantSections(data, true);
+  const selected = rows.flatMap(row => row.selected);
+  const main = selected.filter(h => !h.undecided && h.scored !== false).length;
+  const extra = selected.filter(h => !h.undecided && h.scored === false).length;
+  const date = value => value ? new Date(value).toLocaleDateString('ru-RU') : '—';
+  const name = user.name || data.answers.name || user.id;
+  const initials = name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('');
+  const avatar = Number.isInteger(user.rating_avatar) && raceAvatars[user.rating_avatar]
+    ? `<svg width="0" height="0"><defs><image id="race-avatar-sheet" href="${raceAvatarSheet}" width="1536" height="1024"/></defs></svg>${raceAvatarImage(user.rating_avatar)}`
+    : esc(initials);
+  const tabs = ['Маршрут полумарафона','Анкета (ответы)','Эксперт','История изменений'];
+  const configured = status.configured_actions || 0;
+  const total = rows[0].selected.length;
+  const flag = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22V3m0 1q5-2 9 0t9 0v11q-5 2-9 0t-9 0"/><path fill="currentColor" stroke="none" d="M3 4h6v5H3zm6 5h6v6H9zm6-4h6v5h-6z"/></svg>';
+  return `<div class="ar-scroll">
+    <div class="ar-profile">
+      <div class="ar-avatar">${avatar}</div>
+      <div><h2 id="ar-name">${esc(name)}</h2>
+      <div class="ar-meta">${[user.city || data.answers.office,user.department].filter(Boolean).map(esc).join('　│　')}</div></div>
+      <div class="ar-status">
+        <span class="${data.completed?'ar-yes':''}">${data.completed?'<b>✓</b> Анкета завершена':'Анкета в процессе'}</span>
+        <span class="${status.ready?'ar-yes':''}">${flag} ${status.ready?'Готов к старту':'Не готов к старту'}</span>
+        <span>Анкета эксперта: ${data.expert?'заполнена':data.expert_draft?'черновик':'не заполнена'}</span>
+        <div>Заполнена:　${date(data.submitted_at || status.date)}<br>Изменена:　${date(data.updated_at)}</div>
+      </div>
+    </div>
+    <div class="ar-summary"><div class="ar-counts">
+      <div>Выбрано направлений<strong>${selected.length}</strong></div>
+      <div>Основных (в зачет)<strong>${main}</strong></div>
+      <div>Дополнительных<strong>${extra}</strong></div></div>
+      <div class="ar-actions">${flag}Настройка действий<br>1 сезона<strong>${!total?'—':configured===total?'✓　Да':configured?configured+' из '+total:'Нет'}</strong></div>
+    </div>
+    <div class="ar-tabs">${tabs.map((title,i)=>`<button aria-pressed="${!i}">${title}</button>`).join('')}</div>
+    <div class="ar-panel ar-grid">${rows.map(answerSeason).join('')}</div>
+    <div class="ar-panel" hidden>${answers}<details><summary>Действия по сезонам</summary>${seasons}</details></div>
+    <div class="ar-panel" hidden>${expertInfo}</div>
+    <div class="ar-panel" hidden>${changes}</div>
+  </div>
+  <div class="ar-footer">
+    <button data-step="-1" ${index===0?'disabled':''}>‹　Предыдущий<span> участник</span></button>
+    ${index+1} из ${count}
+    <button data-step="1" ${index===count-1?'disabled':''}>Следующий<span> участник</span>　›</button>
+    <button class="ar-full">Все ответы анкеты</button>
+  </div>`;
+}
+
+async function showAnswers(id, loaded, ids) {
+  const statuses = state.questionnaire_statuses || [];
+  ids ??= statuses.filter(s => s.completed || s.draft).map(s => String(s.id));
+  if (!ids.includes(String(id))) ids = [String(id)];
+  const dialog = document.createElement('dialog');
+  dialog.className = 'answer-report';
+  dialog.setAttribute('aria-label','Ответы участника');
+  dialog.innerHTML = '<button class="ar-close" aria-label="Закрыть">×</button><div class="ar-body">Загружаем ответы…</div>';
+  const body = dialog.querySelector('.ar-body');
+  dialog.querySelector('.ar-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => dialog.remove(), {once:true});
+  document.body.append(dialog);
+  dialog.showModal();
+  async function display(index, cached) {
+    const current = ids[index];
+    const user = state.users.find(u => String(u.id) === current) || {id:current};
+    const status = statuses.find(s => String(s.id) === current) || {};
+    body.setAttribute('aria-busy','true');
+    try {
+      const data = cached || await api('questionnaire_answers', {id:current, details:true});
+      if (!dialog.open) return;
+      if (!data.answers) throw Error('Анкета отсутствует');
+      body.innerHTML = answerView(user, status, data, index, ids.length);
+      const tabs = body.querySelectorAll('.ar-tabs button');
+      const panels = body.querySelectorAll('.ar-panel');
+      tabs.forEach((button,i) => button.onclick = () => {
+        tabs.forEach((tab,j) => tab.setAttribute('aria-pressed',String(i===j)));
+        panels.forEach((panel,j) => panel.hidden = i!==j);
+      });
+      for (const button of body.querySelectorAll('[data-step]')) {
+        button.onclick = () => {
+          if (body.getAttribute('aria-busy') !== 'true') display(index + Number(button.dataset.step));
+        };
       }
+      body.querySelector('.ar-full').onclick = () => readPages('Все ответы анкеты', JSON.stringify(data.answers,null,2));
+      dialog.querySelector('.ar-close').focus({preventScroll:true});
+    } catch (error) {
+      if (!body.querySelector('.ar-footer')) body.textContent = error.message;
+      else alert(error.message);
+    } finally {
+      body.removeAttribute('aria-busy');
     }
-    downloadCsv(rows, 'bgp_ankety.csv');
+  }
+  await display(ids.indexOf(String(id)), loaded);
+}
+function questionnaireSheets(records) {
+  const identity = ['ID участника', 'Имя'];
+  const users = {sheet:'Пользователи', headers:[...identity, 'Офис', 'Практика', 'Дата последнего изменения анкеты (МСК)',
+    'Статус заполнения', 'Прочитал правила', 'Сезон', 'Выбранная цель', 'Исходный уровень', 'Режим участия',
+    'Использование трекера', 'Количество выбранных привычек', 'Статус настройки сезона', 'Режим поддержания'],
+    widths:[22,32,24,28,30,22,22,22,48,22,24,22,24,26,24], data:[]};
+  const habits = {sheet:'Привычки', headers:[...identity, 'Сезон', 'Привычка', 'Роль', 'Собственная привычка',
+    'Конкретное действие', 'Количество', 'Когда', 'Периодичность', 'Поддержание · Движение', 'Поддержание · Восстановление'],
+    widths:[22,32,22,48,22,22,55,22,24,24,26,28], data:[]};
+  const experts = {sheet:'Эксперты', headers:[...identity, 'Готовность стать экспертом', 'Тема экспертности',
+    'Описание экспертного опыта', 'Форматы', 'Достижения', 'Описание достижений'],
+    widths:[22,32,34,36,55,48,36,55], data:[]};
+  const levels = {never:'Никогда',rarely:'Редко',sometimes:'Иногда',often:'Часто'};
+  const labels = (options, values) => (values || []).map(key => options.find(x => x[0] === key)?.[1] || key).join(', ');
+  const cells = values => values.map(value => ({
+    type: typeof value === 'number' ? Number : String, value: value ?? '', wrap:true, alignVertical:'top'
+  }));
+  for (const record of records) {
+    const {answers:a, expert, plan, habits:bySeason} = record;
+    const person = [String(record.id), a.name || record.name];
+    const topics = labels(expertTopics, a.achievement_categories);
+    const willingness = a.expert_willingness ? labels(qExpert, [a.expert_willingness]) : expert ? 'Заявка подана' : '';
+    experts.data.push(cells([...person, willingness,
+      expert ? labels(expertTopics, expert.topics) : topics, expert?.experience || a.achievement_description,
+      labels(expertFormats, expert?.formats), topics, a.achievement_description]));
+
+    const report = qReportRows(a);
+    const selected = qKeys.map(key => bySeason[key].filter(h => !h.origin));
+    qKeys.forEach((key, index) => {
+      const row = report[index];
+      const items = selected[index];
+      const legacyAction = !a.habit_route?.[key] && items.length === 1 ? a.daily_actions?.[key] : '';
+      const actionFor = habit => plan[key]?.[habit.id]?.action || legacyAction || '';
+      const configured = items.filter(h => actionFor(h).trim()).length;
+      const status = !items.length ? 'Без трекера' : configured === items.length ? 'Настроен'
+        : configured ? 'Частично настроен' : 'Не настроен';
+      const possible = selected.slice(0,index).reduce((sum, list) => sum + list.length, 0);
+      const active = bySeason[key].length - items.length;
+      const maintenance = !possible || !items.length ? 'Не применимо' : !active ? 'Выкл'
+        : active === possible ? 'Вкл' : 'Частично';
+      const user = cells([...person, a.office || record.city, record.department, '', 'Завершено',
+        record.rules ? 'Да' : 'Нет', row.season, a.custom_goals?.[key] || row.goal, levels[row.level] || '',
+        row.intensity, items.length ? 'Да' : 'Нет', items.length, status, maintenance]);
+      const updated = Date.parse(record.updated_at);
+      if (Number.isFinite(updated)) user[4] = {type:Date, value:new Date(updated + 3 * 3600000), format:'dd.mm.yyyy hh:mm'};
+      users.data.push(user);
+
+      for (const habit of items) {
+        const entry = plan[key]?.[habit.id];
+        // Count each selection once, even when it continues into later seasons.
+        const flags = qKeys.slice(1).map((next, i) => {
+          if (index >= i + 1 || !selected[i + 1].length) return 'Не применимо';
+          return bySeason[next].some(h => h.origin === key && h.source_id === habit.id) ? 'Вкл' : 'Выкл';
+        });
+        habits.data.push(cells([...person, row.season, habit.name, habit.scored === false ? 'Дополнительная' : 'Основная',
+          habit.id.startsWith('personal-custom-') ? 'Да' : 'Нет', actionFor(habit), entry?.amount, entry?.when, entry?.frequency, ...flags]));
+      }
+    });
+  }
+  return [users, habits, experts];
+}
+
+async function exportAnswers(button) {
+  button.disabled = true;
+  try {
+    const records = await api('questionnaire_export');
+    await downloadWorkbook(questionnaireSheets(records), 'bgp_ankety_' + state.today + '.xlsx');
   } catch (error) {
-    alert(error.message);
+    alert(error.message || 'Не удалось выгрузить ответы. Попробуйте ещё раз.');
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -3489,6 +4493,7 @@ function preparationRoute(answers) {
 }
 
 function preparationPage() {
+  trackJourney('prep');
   const {answers = {}, can_edit: editable} = state.questionnaire;
   const {steps, hasActions, count, total, label, ready} = preparationProgress();
   const teamsApproved = state.distribution?.status === 'approved';
@@ -3594,6 +4599,7 @@ function planIcon(key, position) {
 }
 
 function showPreparationGoals(seasonKey, position = 0) {
+  trackJourney('plan');
   const {answers, plan_habits, plan, locked_seasons = [], draft_generation: generation} = state.questionnaire;
   const owner = state.me.id;
   const seasons = qKeys.filter(key => plan_habits?.[key]?.length);
@@ -3628,14 +4634,17 @@ function showPreparationGoals(seasonKey, position = 0) {
           ${locked ? '' : `<button type="button" class="plan-edit" aria-label="Изменить выбранное действие">${planPencil}</button>`}
           <div class="plan-options">
             ${locked ? '' : `
-              <strong>Что именно ты будешь делать каждый день?</strong>
+              <strong>Что именно ты будешь делать?</strong>
               ${suggestions.map((text, i) => choice(i, text, false)).join('')}
               ${choice(-1, custom, true)}
+              <label class="plan-frequency">Как часто? (необязательно)
+                <input class="field-input" maxlength="80" placeholder="Например, по будням" value="${esc(saved?.frequency)}">
+              </label>
               <div class="plan-save">
                 <button type="button">Сохранить ответ</button>
                 <span role="status"></span>
               </div>`}
-            <output ${locked ? '' : 'class="race-sr-only"'}>${esc(previous || name)}</output>
+            <output ${locked ? '' : 'class="race-sr-only"'}>${esc([previous || name, saved?.frequency].filter(Boolean).join(' · '))}</output>
           </div>
         </div>
       </fieldset>`;
@@ -3685,12 +4694,15 @@ function showPreparationGoals(seasonKey, position = 0) {
   const cards = [...form.querySelectorAll('fieldset:not(:disabled)')];
   const saveButtons = form.querySelectorAll('.plan-save button, .plan-footer button');
   let saving = false;
-  const read = card => ({action: card.querySelector('.plan-choice:has(:checked) textarea').value.trim()});
+  const read = card => ({
+    action: card.querySelector('.plan-choice:has(:checked) textarea').value.trim(),
+    frequency: card.querySelector('.plan-frequency input').value.trim()
+  });
   for (const card of cards) {
     const {season, id} = card.dataset;
     const save = card.querySelector('.plan-save button');
     const status = card.querySelector('[role=status]');
-    let saved = plan?.[season]?.[id] ? read(card).action : null;
+    let saved = plan?.[season]?.[id] ? read(card) : null;
     const update = event => {
       if (event?.target.matches('textarea')) {
         const radio = event.target.closest('.plan-choice').querySelector('input');
@@ -3705,9 +4717,9 @@ function showPreparationGoals(seasonKey, position = 0) {
           field.style.height = field.scrollHeight + 2 + 'px';
         }
       }
-      const {action} = read(card);
+      const {action, frequency} = read(card);
       card.querySelector('output').textContent = action;
-      save.hidden = action === saved;
+      save.hidden = action === saved?.action && frequency === saved.frequency;
       status.textContent = save.hidden ? '✓ Ответ сохранён' : 'Ответ не сохранён';
     };
     save.onclick = async () => {
@@ -3719,7 +4731,7 @@ function showPreparationGoals(seasonKey, position = 0) {
       status.textContent = 'Сохраняем…';
       try {
         state = await api('preparation_confirm', {owner, generation, task:'goal', single:true, plan:{[season]:{[id]:entry}}});
-        saved = entry.action;
+        saved = entry;
         update();
         render();
       } catch (error) {
@@ -3776,6 +4788,7 @@ function showPreparationGoals(seasonKey, position = 0) {
 }
 
 function showPreparationRules() {
+  trackJourney('rules');
   const missed = [4, 9, 13, 18, 20];
   const days = Array.from({length: 21}, (_, i) =>
     `<span class="${missed.includes(i + 1) ? 'missed' : ''}">${i + 1}</span>`).join('');
@@ -3904,23 +4917,63 @@ function expertApplicationRows() {
   });
 }
 
+function downloadExcel(sheet, filename, headers, widths, data) {
+  return downloadWorkbook([{sheet, headers, widths, data}], filename);
+}
+
+async function downloadWorkbook(sheets, filename) {
+  if (!window.writeXlsxFile) await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'assets/write-excel-file/write-excel-file.min.js';
+    script.onload = resolve;
+    script.onerror = reject;
+    document.head.append(script);
+  });
+  const rows = sheets.map(({headers, data}) => {
+    const header = headers.map(value => ({value, type:String, fontWeight:'bold', color:'#FFFFFF',
+      backgroundColor:'#20564E', height:sheets.length > 1 ? 36 : 24, wrap:sheets.length > 1, alignVertical:'center'}));
+    return [header, ...data];
+  });
+  const blob = await window.writeXlsxFile(rows, {
+    sheets:sheets.map(item => item.sheet), stickyRowsCount:1, fontSize:10,
+    columns:sheets.map(item => item.widths.map(width => ({width})))
+  });
+  downloadBlob(blob, filename);
+}
+
+function exportParticipants(rows, includeStatus) {
+  const headers = ['Имя', 'Логин', 'Команда', 'Прогресс', 'Шансы'];
+  const widths = [36, 28, 28, 18, 12];
+  if (includeStatus) {
+    headers.push('Статус анкеты', 'Последний экран');
+    widths.push(22, 46);
+  }
+  const members = new Map(adminMembers().map(user => [String(user.id), user]));
+  const statuses = new Map(state.questionnaire_statuses.map(status => [status.id, status]));
+  const text = value => ({type: String, value: String(value ?? ''), wrap: true});
+  const data = rows.map(row => {
+    const user = members.get(row.querySelector('.admin-name').dataset.id);
+    const cells = [
+      text(user.name), text(user.login), text(user.team || '—'),
+      user.tracking === false ? text('Без трекера') : {type: Number, value: user.progress / 100, format: '0%'},
+      {type: Number, value: Number(user.chances)}
+    ];
+    if (includeStatus) {
+      cells.push(text(questionnaireStatuses[row.dataset.questionnaireStatus].label),
+        text(participantLastScreen(statuses.get(user.id)?.visit)));
+    }
+    return cells;
+  });
+  return downloadExcel('Участники', 'bgp_participants_' + state.today + '.xlsx', headers, widths, data);
+}
+
 async function exportExpertApplications(button) {
   const rows = expertApplicationRows();
   if (!rows.length) return;
   button.disabled = true;
   try {
-    // Load the local write-excel-file 2.3.10 bundle only on demand.
-    if (!window.writeXlsxFile) await new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = 'assets/write-excel-file/write-excel-file.min.js';
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.append(script);
-    });
     const headers = ['ID участника', 'Имя', 'Логин', 'Направления', 'Опыт и достижения',
       'Форматы участия', 'Рекомендации коллег', 'Дата обновления (МСК)'];
-    const header = headers.map(value => ({value, type: String, fontWeight: 'bold', color: '#FFFFFF',
-      backgroundColor: '#20564E', height: 24, alignVertical: 'center'}));
     const data = rows.map(row => {
       const cells = [row.id, row.name, row.login, row.topics, row.experience, row.formats, row.recommendations]
         .map(value => ({type: String, value: String(value ?? ''), wrap: true, alignVertical: 'top'}));
@@ -3930,11 +4983,8 @@ async function exportExpertApplications(button) {
       cells.push({type: Date, value: moscow, format: 'dd.mm.yyyy hh:mm', alignVertical: 'top'});
       return cells;
     });
-    const blob = await window.writeXlsxFile([header, ...data], {
-      sheet: 'Анкеты экспертов', stickyRowsCount: 1, fontSize: 10,
-      columns: [22, 32, 28, 26, 60, 44, 48, 28].map(width => ({width}))
-    });
-    downloadBlob(blob, 'bgp_experts_' + state.today + '.xlsx');
+    await downloadExcel('Анкеты экспертов', 'bgp_experts_' + state.today + '.xlsx',
+      headers, [22, 32, 28, 26, 60, 44, 48, 28], data);
   } catch (error) {
     showModal('Не удалось выгрузить анкеты', '<p>Обнови страницу и попробуй еще раз.</p>');
   } finally {
@@ -3999,7 +5049,7 @@ function expertDraftContext() {
 
 async function syncExpertDraft() {
   clearTimeout(expertDraftTimer);
-  if (!state?.me || !bgpSectionsLocked() || !navigator.onLine) return;
+  if (!state?.me || state.me.role==='admin' || !state.questionnaire?.completed || !navigator.onLine) return;
   const {owner, generation, submittedAt, draft} = expertDraftContext();
   if (!draft || draft === state.expert_draft) return;
   const current = () => state?.me?.id === owner && state.questionnaire.draft_generation === generation &&
@@ -4026,6 +5076,7 @@ async function syncExpertDraft() {
 }
 
 function showPreparationExpert() {
+  trackJourney('expert');
   const {owner, generation, key, round, submittedAt, draft} = expertDraftContext();
   const saved = draft || state.expert_application || {};
   const dialog = showModal('Анкета эксперта «Будь в форме»', `

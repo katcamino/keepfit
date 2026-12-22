@@ -28,6 +28,11 @@ async function test() {
       body:JSON.stringify(body)
     });
     if (response.headers.has('set-cookie')) cookies[role] = response.headers.get('set-cookie').split(';')[0];
+    if (action.startsWith('expert_photo?') && expected===200) {
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('content-type'),'image/jpeg');
+      return Buffer.from(await response.arrayBuffer());
+    }
     const raw = await response.text();
     assert.equal(response.status, expected, action+' '+raw.slice(0,200));
     return JSON.parse(raw);
@@ -37,9 +42,28 @@ async function test() {
       try { await api('member','health'); break; } catch { await delay(50); }
     }
     for (const {role} of users) await api(role,'login',{login:role,password:'test'});
+    await api('member','questionnaire_expert',{owner:'member'},403);
+    await api('admin','questionnaire_expert',{owner:'admin'},403);
     const visit = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').visit;
     const draft = {owner:'member', generation:'initial:new', answers:{}, position:'nutrition', changed_at:1};
     const baseline = fs.readFileSync(store);
+    const journey = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').journey;
+    const batch = {owner:'member',generation:'initial',steps:['banner1','banner1','start','scene1','skip1','card']};
+    await api('admin','journey',batch,403);
+    await api('member','journey',{...batch,owner:'admin'},409);
+    await api('member','journey',{...batch,steps:['banner2','bad']},422);
+    await api('member','journey',batch);
+    await api('member','journey',batch);
+    assert.deepEqual((await journey()).events,[...new Set(batch.steps)]);
+    assert.equal((await journey()).inactive,false);
+    assert.equal((await api('member','state')).questionnaire_statuses,undefined);
+    const idle = JSON.parse(fs.readFileSync(store));
+    idle.journeys.member.updated -= 1801;
+    fs.writeFileSync(store,JSON.stringify(idle));
+    assert.equal((await journey()).inactive,true);
+    await api('member','journey',{...batch,steps:['launch']});
+    assert.equal((await journey()).inactive,false);
+    fs.writeFileSync(store,baseline);
     assert.equal((await api('member','state')).marathon.timezone, 'Europe/Moscow');
     const moscowMinute = offset => new Date(Date.now()+10800000+offset*60000).toISOString().slice(0,16);
     await api('admin','questionnaire_settings',{closes_at:moscowMinute(2)});
@@ -74,19 +98,28 @@ async function test() {
     const first = await api('member','questionnaire_draft',draft);
     assert.equal(first.questionnaire_statuses, undefined);
     assert.deepEqual((await visit()).screens,{nutrition:false});
-    const next = {...draft, changed_at:2, position:'nutrition-1-0', screens:{nutrition:true}};
+    const next = {...draft, changed_at:2, position:'nutrition-1-0', screens:{nutrition:true}, last_advanced:'nutrition',
+      screen_ms:{nutrition:12500, expert:98, 'nutrition-1-0':-5}};
     await api('member','questionnaire_draft',next);
     await api('member','questionnaire_draft',draft,409);
     const data = JSON.parse(fs.readFileSync(store));
     data.questionnaire_drafts.member.updated_at = new Date(Date.now()-1900000).toISOString();
     fs.writeFileSync(store,JSON.stringify(data));
+    assert.equal((await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').last_advanced,'nutrition');
     assert.deepEqual(await visit(),{last:'nutrition-1-0', screens:{nutrition:true,'nutrition-1-0':false},interrupted:true});
     await api('member','questionnaire_draft',next);
     assert.equal((await visit()).interrupted,false);
+    const summary = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member');
+    assert.equal((await summary()).returns,1);
+    assert.deepEqual((await api('member','state')).questionnaire.screen_ms,{nutrition:12500});
     await api('member','questionnaire_draft',{...draft,changed_at:3});
     assert.equal((await visit()).last,'nutrition');
     const answers = {goals:{nutrition:[1],movement:[1],recovery:[1]},expert_willingness:'no'};
-    await api('member','questionnaire_save',{...draft,answers,screens:{expert:true}});
+    await api('member','questionnaire_save',{...draft,answers,screens:{expert:true},screen_ms:{nutrition:10000,review:5500}});
+    const completed = await summary();
+    assert.deepEqual(completed.screen_ms,{nutrition:12500,review:5500});
+    assert.equal(completed.returns,1);
+    assert.equal(completed.last_activity,completed.date);
     assert.deepEqual(await visit(),{last:'review',screens:{nutrition:true,'nutrition-1-0':false,expert:true,review:true},interrupted:false});
     const confirmation = {owner:'member', generation:(await api('member','state')).questionnaire.draft_generation, task:'rules'};
     await api('member','preparation_confirm',{...confirmation,task:'expert'},422);
@@ -154,6 +187,9 @@ async function test() {
     assert.equal(member.expert_draft,null);
     await api('member','questionnaire_expert_draft',{...partial,changed_at:12},409);
     await saveExpert({...partial,submittedAt:member.expert_application.updated_at});
+    const expertCard = await api('admin','questionnaire_answers',{id:'member',details:true});
+    assert.deepEqual(expertCard.expert,member.expert_application);
+    assert.deepEqual(expertCard.expert_draft.topics,partial.topics);
     assert.equal(member.expert_applications,undefined);
     assert.equal(member.expert_application.recommendations,'');
     assert.deepEqual(member.expert_application.formats,application.formats);
@@ -193,12 +229,25 @@ async function test() {
     await api('member','questionnaire_save',edit);
     await testTracker(api, store);
     await testSeasons(api, store);
-    await api('member','questionnaire_expert',application,403);
+    // Team assignment keeps applications open, but resaving the questionnaire invalidates the old generation.
+    const assigned = await api('member','state');
+    assert.equal(assigned.distribution.status,'approved');
+    assert.ok(assigned.me.team);
+    assert.notEqual(assigned.questionnaire.draft_generation,application.generation);
+    await api('member','questionnaire_expert',application,409);
+    const updatedApplication = await api('member','questionnaire_expert',{
+      ...application, generation:assigned.questionnaire.draft_generation,
+      submittedAt:assigned.expert_application.updated_at, experience:'Бег и плавание'
+    });
+    assert.equal(updatedApplication.expert_application.experience,'Бег и плавание');
     const unassigned = JSON.parse(fs.readFileSync(store));
     unassigned.users.find(u=>u.id==='member').team='';
     fs.writeFileSync(store, JSON.stringify(unassigned));
     await api('member','questionnaire_expert',{...application,generation:(await api('member','state')).questionnaire.draft_generation});
+    await api('member','journey',batch);
     await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
+    assert.deepEqual((await journey()).events,[]);
+    await api('member','journey',batch,409);
     assert.deepEqual((await api('member','state')).questionnaire.preparation,[]);
     assert.equal((await visit()).last,null);
     await api('member','questionnaire_draft',draft,409);
@@ -219,12 +268,63 @@ async function testDistribution(api, store) {
     await api('late','login',{login:'late',password:'test'});
     const draft = {owner:'late',generation:'initial:new',changed_at:1,position:'nutrition',answers:{}};
     await api('late','questionnaire_draft',draft);
-    await api('admin','questionnaire_assign',{team_count:2});
+    const legacy = JSON.parse(fs.readFileSync(store));
+    const mixed = structuredClone(legacy);
+    // Round-robin and old goals both favour a+c and b+d. Directions favour a+b and c+d.
+    for (const id of ['a','b','c','d']) {
+      mixed.users.push({...member,id,login:id,name:id});
+      const old = 'ac'.includes(id) ? 1 : 2;
+      const first = 'ab'.includes(id);
+      mixed.questionnaires[id] = structuredClone(mixed.questionnaires.member);
+      Object.assign(mixed.questionnaires[id].answers, {
+        goals:{nutrition:[old],movement:[old],recovery:[old]},
+        nutrition_intent:first?'weight':'healthier',
+        movement_intent:first?'movement-daily':'movement-training',
+        recovery_intent:first?'recovery-sleep':'recovery-rest'
+      });
+    }
+    delete mixed.questionnaires.member;
+    delete mixed.questionnaires.peer;
+    fs.writeFileSync(store,JSON.stringify(mixed));
+    const assign = () => api('admin','questionnaire_assign',{team_count:2});
+    const grouped = (await assign()).distribution;
+    assert.deepEqual(grouped.teams.map(t=>t.member_ids.join('')).sort(),['ab','cd']);
+    assert.ok(grouped.teams.every(t=>t.average_direction_similarity===1));
+    const changed = JSON.parse(fs.readFileSync(store));
+    changed.questionnaires.a.answers.goals.nutrition=[2];
+    changed.questionnaires.a.updated_at='2026-01-01T10:00:00Z';
+    fs.writeFileSync(store,JSON.stringify(changed));
+    assert.equal((await api('admin','state')).distribution.stale,false);
+    changed.questionnaires.a.answers.movement_intent='movement-sport';
+    fs.writeFileSync(store,JSON.stringify(changed));
+    const stale = (await api('admin','state')).distribution;
+    assert.equal(stale.stale,true);
+    assert.equal(stale.teams.find(t=>t.member_ids.includes('a')).average_direction_similarity,2/3);
+    await api('admin','questionnaire_finalize',{},409);
+    const marathon = structuredClone(legacy);
+    for (let i=0; i<19; i++) {
+      const id = 'runner'+i;
+      marathon.users.push({...member,id,login:id,name:id});
+      marathon.questionnaires[id] = structuredClone(mixed.questionnaires[i%2?'a':'c']);
+      marathon.questionnaires[id].answers.goals = {};
+    }
+    fs.writeFileSync(store,JSON.stringify(marathon));
+    const teams = (await api('admin','questionnaire_assign',{team_count:10})).distribution.teams;
+    assert.deepEqual(teams.map(t=>t.member_ids.length),[3,2,2,2,2,2,2,2,2,2]);
+    assert.equal(new Set(teams.flatMap(t=>t.member_ids)).size,21);
+    for (const team of teams.filter(t=>t.member_ids.some(id=>['member','peer'].includes(id)))) {
+      assert.ok(team.average_direction_similarity<=1/3);
+    }
+    fs.writeFileSync(store,JSON.stringify(legacy));
+    await assign();
     const approved = await api('admin','questionnaire_finalize',{});
     assert.equal(approved.distribution.status,'approved');
     const registered = await api('member','state');
     assert.ok(registered.me.team);
     assert.ok(registered.distribution.revision);
+    await api('member','journey',{owner:'member',generation:registered.journey_generation,steps:['pit'],revision:registered.distribution.revision});
+    const assigned = (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member').journey;
+    assert.ok(assigned.assigned && assigned.pit && !assigned.seen);
     assert.equal(registered.questionnaire.can_edit,false);
     assert.deepEqual(registered.questionnaire.locked_seasons,['nutrition']);
     const late = await api('late','state');
@@ -266,6 +366,42 @@ async function testTracker(api, store) {
   assert.equal((await read()).me.team,'test');
   await api('member','expert_question',{id:'expert',question:'Как выбрать привычку?'});
   assert.equal(JSON.parse(fs.readFileSync(store)).expert_questions.at(-1).from_user,'member');
+  const message = (await api('admin','state')).expert_messages.at(-1);
+  await api('member','expert_question',{id:'expert',reply:message.id,question:'Ответ'},403);
+  await api('admin','expert_question',{id:'expert',reply:message.id,question:'Привет!'});
+  assert.equal((await api('member','state')).expert_messages.at(-1).question,'Привет!');
+  const removeExpert = {operation:'delete',id:'expert'};
+  const photo = fs.readFileSync('public/assets/intro/garage/bay.jpg');
+  const editProfile = {operation:'update',id:'expert',category:'Питание',name:'Тест',help:'Обеды',tags:'Рацион, Обеды',secondary:'Движение, Восстановление'};
+  const upload = {...editProfile,portrait:'upload',photo_data:'data:image/jpeg;base64,'+photo.toString('base64')};
+  await api('member','expert_admin',upload,403);
+  await api('admin','expert_admin',{...upload,photo_data:'oops'},422);
+  const photoPath = id=>'expert_photo?id='+id;
+  const first = (await api('admin','expert_admin',upload)).experts[0].portrait;
+  assert.deepEqual(await api('member',photoPath(first)),photo);
+  await api('admin','expert_admin',{...editProfile,active:'0'});
+  await api('member',photoPath(first),undefined,404);
+  assert.deepEqual(await api('admin',photoPath(first)),photo);
+  const second = (await api('admin','expert_admin',upload)).experts[0].portrait;
+  assert.notEqual(first,second);
+  const photoDir = path.join(path.dirname(store),'expert-photos');
+  assert.deepEqual(fs.readdirSync(photoDir),[second]);
+  await api('admin','expert_admin',{...editProfile,portrait:''});
+  assert.deepEqual(fs.readdirSync(photoDir),[]);
+  await api('admin','expert_admin',upload);
+  await api('admin','expert_admin',{...editProfile,user_id:'member'});
+  const own = await api('member','expert_self',{...upload,basis:'personal'});
+  assert.equal(own.experts[0].secondary,editProfile.secondary);
+  assert.equal(own.experts[0].tags,editProfile.tags);
+  assert.deepEqual(await api('member',photoPath(own.experts[0].portrait)),photo);
+  await api('member','expert_admin',removeExpert,403);
+  await api('admin','expert_admin',{operation:'delete'},422);
+  assert.deepEqual((await api('admin','expert_admin',removeExpert)).experts,[]);
+  assert.deepEqual(fs.readdirSync(photoDir),[]);
+  assert.deepEqual((await read()).experts,[]);
+  await api('admin','expert_admin',removeExpert,404);
+  await api('member','expert_question',{id:'expert',question:'Ещё вопрос'},404);
+  assert.equal(JSON.parse(fs.readFileSync(store)).expert_questions.at(-1).expert_id,'expert');
   await api('admin','chances',{id:'member',value:3});
   await api('admin','chances',{id:'member',value:2.5},422);
   await api('admin','draw',{});
@@ -312,19 +448,51 @@ async function testTracker(api, store) {
     plan:Object.fromEntries(Object.entries(saved.questionnaire.plan_habits)
       .filter(([,items])=>items.length)
       .map(([key,items])=>[key,Object.fromEntries(items.map(h=>[h.id,{action:h.name,amount:'1 раз'}]))]))};
-  const single = {...setup,single:true,plan:{nutrition:{[extra.id]:{action:'Готовить обед дома'}}}};
+  const single = {...setup,single:true,plan:{nutrition:{[extra.id]:{action:'Готовить обед дома',frequency:'По будням'}}}};
+  const card = () => api('admin','questionnaire_answers',{id:'member',details:true});
+  await api('member','questionnaire_answers',{id:'member',details:true},403);
+  await api('member','preparation_confirm',{...single,plan:{nutrition:{[extra.id]:{action:'Обед',frequency:'a'.repeat(81)}}}},422);
   await api('member','preparation_confirm',single);
+  const detail = await card();
+  assert.equal(detail.plan.nutrition[extra.id].frequency,'По будням');
+  assert.equal(detail.plan.nutrition[main.id],undefined);
+  assert.ok(detail.habits.movement.some(h=>h.origin==='nutrition' && h.source_id===extra.id));
+  assert.deepEqual(detail.habits.recovery,[]);
   const partial = (await api('member','state')).questionnaire;
   assert.deepEqual(partial.plan.nutrition,single.plan.nutrition);
   assert.ok(!partial.preparation.goal);
+  const summary = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member');
+  const pending = await summary();
+  assert.deepEqual(pending.habit_counts.nutrition,[1,2]);
+  assert.deepEqual(pending.habit_labels.nutrition,['Своё направление', ...detail.habits.nutrition.slice(1).map(h=>h.name)]);
+  assert.equal(pending.habit_labels.recovery,undefined);
+  assert.deepEqual(pending.directions,{nutrition:'weight',movement:'movement-daily',recovery:'recovery-satisfied'});
+  assert.deepEqual(pending.habit_counts.movement,[1,0]);
+  assert.deepEqual(pending.habit_counts.recovery,[0,0]);
+  assert.equal(pending.completed,true);
+  assert.equal(pending.configured_actions,1);
+  assert.equal(pending.ready,false);
   await api('member','preparation_confirm',{...single,plan:{nutrition:{unknown:{action:'Ошибка'}}}},422);
   const configured = await api('member','preparation_confirm',setup);
+  assert.equal((await summary()).ready,true);
   assert.deepEqual(configured.habits.map(h=>h.id),saved.habits.map(h=>h.id));
   assert.equal(configured.habits[1].name,extra.name+' · 1 раз');
   const maintenance = {owner:'member', generation:setup.generation, task:'maintenance',
     habit:extra.id, origin:'nutrition', season:'movement', enabled:false};
   await api('member','preparation_confirm',{...maintenance,season:'nutrition'},422);
   await api('member','preparation_confirm',maintenance);
+  const excluded = await card();
+  await api('member','questionnaire_export',undefined,403);
+  const exported = await api('admin','questionnaire_export');
+  assert.deepEqual(exported.map(row=>row.id),['member']);
+  assert.deepEqual(exported[0].habits,excluded.habits);
+  assert.deepEqual(exported[0].plan,excluded.plan);
+  assert.equal(exported[0].rules,!!configured.questionnaire.preparation.rules);
+  assert.equal(excluded.history.length,detail.history.length+1);
+  assert.equal(excluded.history.at(-1).changes[0].from.source_id,extra.id);
+  assert.equal(excluded.history.at(-1).changes[0].to,null);
+  await api('member','preparation_confirm',maintenance);
+  assert.deepEqual((await card()).history,excluded.history);
   await mark('legacy',true,422);
   const optional = await mark(extra.id);
   assert.equal(optional.successful_days, 0);
@@ -341,6 +509,7 @@ async function testTracker(api, store) {
   update(data => {delete data.season_start_date;});
   nutrition.primary = 'weight-1';
   const edited = await save();
+  assert.ok((await card()).history.at(-1).changes.some(c=>c.from?.id===extra.id && !c.from.scored && c.to.scored));
   assert.equal(edited.habits[0].id, extra.id);
   assert.equal(edited.successful_days, 1);
   await mark(main.id);
@@ -371,6 +540,7 @@ async function testTracker(api, store) {
   assert.equal((await read()).successful_days, 1);
   const beforeStart = (await read()).questionnaire;
   update(data => {data.season_start_date = initial.today;});
+  assert.equal((await read()).habit_edit_start,initial.today);
   const edit = (answers,code) => api('member','questionnaire_save',{
     owner:'member',generation:beforeStart.draft_generation,answers
   },code);
@@ -425,21 +595,21 @@ async function testScores(api, update, today, habit) {
   ]);
   assert.deepEqual((await api('admin','state')).teams,state.teams);
   // A tracked zero counts. Round only once, after averaging 7/21 and 0/21.
-  update(data => {data.checks = [...marks(6,'member'),check(-7)];});
+  update(data => {data.checks = [...marks(6,'member'),check(-2)];});
   assert.equal((await read()).teams[0].progress,17);
-  assert.equal(state.habit_edit_start,date(-7));
+  assert.equal(state.habit_edit_start,date(-2));
   for (const action of ['check','bot_check']) {
     await api('member',action,check(-20,false),422);
-    await api('member',action,check(-8),422);
+    await api('member',action,check(-3),422);
     await api('member',action,check(1),422);
-    await api('member',action,check(-7));
-    state = await api('member',action,check(-7,false));
+    await api('member',action,check(-2));
+    state = await api('member',action,check(-2,false));
   }
   assert.equal(state.successful_days,6);
   assert.equal(state.me.progress,29);
   assert.equal(state.teams[0].progress,14);
   assert.equal(state.me.achievements[1].unlocked,false);
-  assert.equal(state.team_calendar[0].marks.member[date(-7)],'missed');
+  assert.equal(state.team_calendar[0].marks.member[date(-2)],'missed');
   assert.equal(state.team_calendar[0].marks.member[date(-20)],'done');
   await api('member','bot_check',check(-21),422);
   await api('member','bot_check',check(1),422);
