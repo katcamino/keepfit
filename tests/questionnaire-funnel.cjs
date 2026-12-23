@@ -12,7 +12,7 @@ async function test() {
   const store = path.join(root, 'data/store.json');
   fs.mkdirSync(path.join(root, 'data'));
   fs.mkdirSync(path.join(root, 'public/assets'), {recursive:true});
-  for (const file of ['public/index.php', 'public/assets/habit-catalog.json', 'pulse.php', 'storage.php', 'habit-route.php', 'seasons.php', 'router.php']) {
+  for (const file of ['public/index.php', 'public/assets/habit-catalog.json', 'pulse.php', 'storage.php', 'habit-route.php', 'seasons.php', 'distribution.php', 'router.php']) {
     fs.copyFileSync(file, path.join(root, file));
   }
   const users = ['admin','member'].map(role => ({id:role, role, login:role, name:role, password, team:'', goal:''}));
@@ -301,6 +301,30 @@ async function testDistribution(api, store) {
     assert.equal(stale.stale,true);
     assert.equal(stale.teams.find(t=>t.member_ids.includes('a')).average_direction_similarity,2/3);
     await api('admin','questionnaire_finalize',{},409);
+    // Identical goals, different primary habits. Only the habits distinguish these groups.
+    const habits = structuredClone(mixed);
+    for (const id of ['a','b','c','d']) {
+      const record = habits.questionnaires[id];
+      record.answers = structuredClone(mixed.questionnaires.a.answers);
+      record.plan = {};
+      const primary = 'ad'.includes(id) ? 'weight-1' : 'weight-3';
+      record.answers.habit_route = {};
+      record.answers.habit_route.nutrition = {
+        goal:'weight', primary, ids:[primary], use_tracker:true,
+        primary_habit:{id:primary,label:primary}, additional_habits:[]
+      };
+    }
+    fs.writeFileSync(store,JSON.stringify(habits));
+    const byHabit = (await assign()).distribution;
+    assert.deepEqual(byHabit.teams.map(t=>t.member_ids.join('')).sort(),['ad','bc']);
+    assert.ok(byHabit.teams.every(t=>t.compatibility===1));
+    const edited = JSON.parse(fs.readFileSync(store));
+    edited.questionnaires.a.answers.habit_route.nutrition = habits.questionnaires.b.answers.habit_route.nutrition;
+    fs.writeFileSync(store,JSON.stringify(edited));
+    const refresh = (await api('admin','state')).distribution;
+    assert.equal(refresh.stale,true);
+    assert.ok(refresh.teams.find(t=>t.member_ids.includes('a')).compatibility < 1);
+    await api('admin','questionnaire_finalize',{},409);
     const marathon = structuredClone(legacy);
     for (let i=0; i<19; i++) {
       const id = 'runner'+i;
@@ -309,6 +333,9 @@ async function testDistribution(api, store) {
       marathon.questionnaires[id].answers.goals = {};
     }
     fs.writeFileSync(store,JSON.stringify(marathon));
+    const seven = (await api('admin','questionnaire_assign',{team_count:7})).distribution.teams;
+    assert.deepEqual(seven.map(t=>t.member_ids.length),Array(7).fill(3));
+    assert.equal(new Set(seven.flatMap(t=>t.member_ids)).size,21);
     const teams = (await api('admin','questionnaire_assign',{team_count:10})).distribution.teams;
     assert.deepEqual(teams.map(t=>t.member_ids.length),[3,2,2,2,2,2,2,2,2,2]);
     assert.equal(new Set(teams.flatMap(t=>t.member_ids)).size,21);
@@ -400,7 +427,7 @@ async function testTracker(api, store) {
   assert.deepEqual(fs.readdirSync(photoDir),[]);
   assert.deepEqual((await read()).experts,[]);
   await api('admin','expert_admin',removeExpert,404);
-  await api('member','expert_question',{id:'expert',question:'Ещё вопрос'},404);
+  await api('member','expert_question',{id:'expert',question:'Еще вопрос'},404);
   assert.equal(JSON.parse(fs.readFileSync(store)).expert_questions.at(-1).expert_id,'expert');
   await api('admin','chances',{id:'member',value:3});
   await api('admin','chances',{id:'member',value:2.5},422);
@@ -430,10 +457,10 @@ async function testTracker(api, store) {
   const save = async () => api('member','questionnaire_save',{
     owner:'member', generation:(await read()).questionnaire.draft_generation, answers
   });
-  const mark = async (habit, done=true, status=200) => {
+  const mark = async (habit, done=true, status=200, date) => {
     // Marks require approved teams. Reopen collection for the trial edits between marks.
     update(data => {data.distribution.status = 'approved';});
-    try { return await api('member','bot_check',{habit,done},status); }
+    try { return await api('member','bot_check',{habit,done,date},status); }
     finally { update(data => {data.distribution.status = 'draft';}); }
   };
   const saved = await save();
@@ -464,8 +491,10 @@ async function testTracker(api, store) {
   const summary = async () => (await api('admin','state')).questionnaire_statuses.find(s=>s.id==='member');
   const pending = await summary();
   assert.deepEqual(pending.habit_counts.nutrition,[1,2]);
-  assert.deepEqual(pending.habit_labels.nutrition,['Своё направление', ...detail.habits.nutrition.slice(1).map(h=>h.name)]);
+  assert.deepEqual(pending.habit_labels.nutrition,['Свое направление', ...detail.habits.nutrition.slice(1).map(h=>h.name)]);
   assert.equal(pending.habit_labels.recovery,undefined);
+  assert.deepEqual(pending.roster_habits.nutrition,detail.habits.nutrition.map(h=>h.name));
+  assert.equal(pending.roster_habits.recovery,undefined);
   assert.deepEqual(pending.directions,{nutrition:'weight',movement:'movement-daily',recovery:'recovery-satisfied'});
   assert.deepEqual(pending.habit_counts.movement,[1,0]);
   assert.deepEqual(pending.habit_counts.recovery,[0,0]);
@@ -540,7 +569,15 @@ async function testTracker(api, store) {
   assert.equal((await read()).successful_days, 1);
   const beforeStart = (await read()).questionnaire;
   update(data => {data.season_start_date = initial.today;});
-  assert.equal((await read()).habit_edit_start,initial.today);
+  const launch = await read();
+  for (const offset of [-2,-1]) {
+    const date = new Date(Date.parse(initial.today)+offset*86400000).toISOString().slice(0,10);
+    if (offset === -2) assert.equal(launch.habit_edit_start,date);
+    const marked = await mark(extra.id,true,200,date);
+    assert.ok(marked.checks.some(c=>c.date===date && c.habit===extra.id && c.done));
+    assert.equal(marked.successful_days,1);
+    await mark(extra.id,false,200,date);
+  }
   const edit = (answers,code) => api('member','questionnaire_save',{
     owner:'member',generation:beforeStart.draft_generation,answers
   },code);

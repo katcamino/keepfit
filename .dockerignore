@@ -5,6 +5,7 @@
 !pulse.php
 !habit-route.php
 !seasons.php
+!distribution.php
 !Docker/
 !Docker/keepfit/
 !Docker/keepfit/Dockerfile

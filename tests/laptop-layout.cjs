@@ -213,7 +213,7 @@ async function fixture(screen, pattern) {
       state.season_day=0;
       state.questionnaire.preparation={goal:true,rules:true};
       render();
-      if(!document.querySelector('.home-day-badge')?.textContent.includes('3 из 3'))
+      if(!document.querySelector('.prep-summary')?.textContent.includes('3 из 3'))
         throw Error('Missing completed preparation');
       return;
     }
@@ -234,8 +234,7 @@ async function fixture(screen, pattern) {
       const route=document.querySelector('.prep-route').textContent;
       if(!document.querySelector('.prep-status').textContent.includes('проверяют составы'))
         throw Error('Missing team review status');
-      if(document.querySelector('.prep-start-date')?.textContent!=='Дата старта уточняется')
-        throw Error('Expected pending start date');
+      if(document.querySelector('.prep-start-date'))throw Error('Unexpected pending start date');
       if(document.querySelector('a.prep-tile, .prep-survey a') ||
          !document.querySelector('.prep-survey')?.textContent.includes('истек') ||
          route.includes(questionnaireGoals.movement[0]) || route.includes('Цель не выбрана') ||
@@ -261,11 +260,27 @@ async function fixture(screen, pattern) {
        document.querySelector('.top .top-exit')?.textContent !== 'Выйти' ||
        document.querySelector('.main').offsetWidth !== document.querySelector('.layout').clientWidth)
       throw Error('Expected full-width preparation with logout in header');
+    if(!variant){
+      document.querySelector('.prep-seasons-toggle[aria-expanded="true"]')?.click();
+      for(const index of [0,1,2,0]){
+        state.season_key=qKeys[index];
+        render();
+        const table=document.querySelector('.prep-route');
+        const toggle=table.querySelector('.prep-seasons-toggle');
+        const others=['2 и 3','1 и 3','1 и 2'][index];
+        if(table.tBodies.length!==1 || table.querySelector('.prep-season small').textContent!=='Сезон '+(index+1) ||
+           table.querySelector('[data-origin]').dataset.origin!==state.season_key ||
+           !table.querySelector('.prep-learn') || toggle.ariaExpanded!=='false' ||
+           toggle.textContent.trim()!=='Показать '+others+' сезоны')
+          throw Error('Expected only the current season by default: '+state.season_key);
+        toggle.click();
+        if(document.querySelectorAll('.prep-season').length!==3)throw Error('Missing seasons');
+      }
+    }
+    document.querySelector('.prep-seasons-toggle[aria-expanded="false"]')?.click();
     const stops=document.querySelectorAll('.prep-season');
-    const startDate=document.querySelector('.prep-start-date');
-    if(startDate?.querySelector('time')?.dateTime!==state.season_start_date ||
-       startDate.querySelector('strong').textContent!==(variant==='unassigned' ? 'Старт сегодня' : 'До старта 21 день'))
-      throw Error('Incorrect preparation start date or countdown');
+    if(document.querySelector('.prep-start-date, .prep .home-tracker-help'))
+      throw Error('Unexpected season start details');
     const [start,route,team,info]=document.querySelectorAll('.prep > section');
     if(start.querySelector('h1')?.textContent!=='Остался 1 шаг до готовности!' ||
        route.querySelector('thead th:first-child h2')?.textContent!=='Мой маршрут регулярных действий' ||
@@ -299,6 +314,15 @@ async function fixture(screen, pattern) {
         throw Error('Missing personal route for '+key);
     });
     if(!variant){
+      route.querySelector('.prep-seasons-toggle').click();
+      const compact=route.querySelector('table');
+      if(compact.tBodies.length!==1 || compact.querySelectorAll('.prep-season').length!==1 ||
+         [...compact.querySelectorAll('tr:not(.prep-group)')].some(row=>row.cells.length!==2) ||
+         compact.querySelector('.prep-seasons-toggle').ariaExpanded!=='false')
+        throw Error('Expected only season one in the compact route');
+      compact.querySelector('.prep-seasons-toggle').click();
+      if(route.querySelectorAll('tbody').length!==3 || route.querySelectorAll('.prep-season').length!==3)
+        throw Error('Expected all seasons after expanding the route');
       state.questionnaire.preparation={};
       api=async(action,data)=>{
         if(action==='preparation_confirm' && data.task==='maintenance'){
@@ -318,7 +342,9 @@ async function fixture(screen, pattern) {
       };
       const openTask=index=>{
         const action=['Goals','Rules','Expert'][index];
-        document.querySelector('.prep [onclick="showPreparation'+action+'()"]').click();
+        const selector=index===0 && state.questionnaire.preparation.goal
+          ? '.prep-route .prep-pick' : '.prep [onclick="showPreparation'+action+'()"]';
+        document.querySelector(selector).click();
         return document.querySelector('dialog[open]');
       };
       const movement=[{id:'personal-movement-training-2',name:'Развивать гибкость и подвижность'}];
@@ -410,10 +436,10 @@ async function fixture(screen, pattern) {
       field.value='Гулять после ужина';
       cards[1].querySelector('.plan-frequency input').value='По субботам';
       field.dispatchEvent(new Event('input',{bubbles:true}));
-      if(save.hidden || !status.textContent.includes('не сохранён'))throw Error('Missing pending status');
+      if(save.hidden || !status.textContent.includes('не сохранен'))throw Error('Missing pending status');
       save.click();
       await new Promise(resolve=>setTimeout(resolve,0));
-      if(!editor.open || !save.hidden || !status.textContent.includes('Ответ сохранён') ||
+      if(!editor.open || !save.hidden || !status.textContent.includes('Ответ сохранен') ||
          state.questionnaire.plan.movement.walk.action!==field.value || state.questionnaire.plan.movement.walk.frequency!=='По субботам' || state.questionnaire.plan.movement.run)
         throw Error('Expected only the edited action to be saved in place');
       editor.querySelector('.plan-tip summary').click();
@@ -591,14 +617,118 @@ async function fixture(screen, pattern) {
   }
   if(screen==='home'){
     habitWeek=null;
+    tab='home';
+    state.season_start_date=state.habit_check_start;
+    state.questionnaire.preparation={goal:true};
     state.habit_edit_start='2026-12-14';
-    if(!variant)state.checks=[{date:'2026-12-13',habit:1,done:true,season:'nutrition'}];
     if(variant==='disabled') state.habits=[];
     else state.habits.forEach((habit,i)=>habit.scored=i===0);
+    state.me.progress=variant==='disabled'?0:67;
+    state.users[0].tracking=variant!=='disabled';
+    render();
+    if(!$('.prep-dashboard .prep-progress') || !$('.prep-ranking') ||
+       $('.prep-ranking .prep-stat b').textContent!==(variant==='disabled'?'—':'25 из 25') ||
+       $('.prep-ranking .prep-stat:last-child b').textContent!=='1 из 10' ||
+       document.documentElement.scrollWidth>innerWidth)
+      throw Error('Incorrect home summary or overflow at '+innerWidth);
+    const [today,route,progress,team,ranking,info]=[...document.querySelectorAll('.prep-dashboard > section, .prep-sidebar > section')].map(el=>el.getBoundingClientRect());
+    if(innerWidth>860
+        ? today.right>progress.left || today.top!==progress.top || route.right>team.left ||
+          today.bottom>route.top || progress.bottom>team.top || team.bottom>ranking.top ||
+          info.top<ranking.bottom || info.left!==progress.left || progress.width>=today.width
+        : today.bottom>progress.top || progress.bottom>route.top || route.bottom>team.top ||
+          team.bottom>ranking.top || ranking.bottom>info.top)
+      throw Error('Unexpected dashboard layout at '+innerWidth);
+    if(innerWidth>860){
+      const checkColumns=()=>{
+        const left=$('.prep-dashboard > section[aria-labelledby="prep-route-title"]').getBoundingClientRect();
+        const right=$('.prep-sidebar .prep-info').getBoundingClientRect();
+        const main=$('.main:has(> .prep-dashboard)');
+        const bottom=main.getBoundingClientRect().bottom-parseFloat(getComputedStyle(main).paddingBottom);
+        const scroll=$('.prep-dashboard .prep-scroll');
+        if(scroll.scrollHeight>scroll.clientHeight+1 || Math.abs(left.bottom-right.bottom)>1 ||
+           Math.abs(left.bottom-bottom)>1 || left.bottom<innerHeight*.99-1)
+          throw Error('Dashboard columns do not fill the available height at '+innerWidth+'x'+innerHeight);
+      };
+      checkColumns();
+      if($('.prep-seasons-toggle')){
+        $('.prep-seasons-toggle').click();
+        checkColumns();
+        $('.prep-seasons-toggle').click();
+      }
+    }
+    if(variant==='disabled'){
+      if($('.home-cell,.prep-percent'))throw Error('Unexpected home marks without tracking');
+    }else{
+      const [first,second]=[...document.querySelectorAll('.prep-daily')].map(el=>el.getBoundingClientRect());
+      const ring=$('.prep-percent').getBoundingClientRect();
+      const stat=$('.prep-progress .prep-stat').getBoundingClientRect();
+      if((innerWidth>860 ? first.right>second.left || first.top!==second.top : first.bottom>second.top) ||
+         (innerWidth>=390 && (ring.right>stat.left || ring.bottom<=stat.top)))
+        throw Error('Unexpected habits or progress layout at '+innerWidth);
+      const current='.prep .home-cell[aria-current="date"]';
+      const originalState = {...state};
+      Object.assign(state,{today:'2026-12-14',season_start_date:'2026-12-14',
+        habit_check_start:'2026-12-12',habit_edit_start:'2026-12-12'});
+      render();
+      if([...document.querySelectorAll('.prep .home-primary .home-cell:enabled')].map(b=>b.dataset.day).join()!==
+         '2026-12-12,2026-12-13,2026-12-14')throw Error('Missing weekend marks on Monday');
+      state=originalState;
+      render();
+      if($('.prep-summary,.prep-next .prep-link') || document.querySelectorAll('.prep .home-primary .home-cell').length!==7 ||
+         document.querySelectorAll('.prep-daily .home-cell[aria-current="date"]:enabled').length!==2 ||
+         $(current)?.dataset.habit!=='1' || $('.prep .home-count')?.textContent!=='0/3')
+        throw Error('Expected primary week and additional daily habits on home');
+      const request=api;
+      api=async(action,data)=>{
+        if(action!=='bot_check'||data.date!==state.today||data.habit!=='1'||!data.done)
+          throw Error('Wrong home mark');
+        return {...state,checks:[data]};
+      };
+      $(current).click();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      api=request;
+      if($(current).getAttribute('aria-pressed')!=='true'||$('.home-count').textContent!=='1/3')
+        throw Error('Home mark did not update');
+      api=async(action,data)=>{
+        if(action!=='bot_check'||data.date!==state.today||data.habit!=='2'||!data.done)
+          throw Error('Wrong daily mark');
+        return {...state,checks:[...state.checks,data]};
+      };
+      $('.prep-daily button.home-cell').click();
+      await new Promise(resolve=>setTimeout(resolve,0));
+      api=request;
+      if($('.prep-daily button.home-cell').ariaPressed!=='true' || $('.home-count').textContent!=='1/3' ||
+         $('.prep-percent strong').textContent!=='67%')throw Error('Additional mark changed the primary result');
+    }
+    if(!$('.prep-route') || $('.home-dashboard,.prep-team') ||
+       document.querySelectorAll('.prep-badges .earned').length!==2 ||
+       document.querySelectorAll('.prep-badges .locked').length!==3 ||
+       !$('.prep-awards [onclick="go(\'achievements\')"]'))
+      throw Error('Expected route and personal achievements on home');
+    const progressButton = ".nav [onclick=\"go('progress')\"]";
+    const buttons=[...document.querySelectorAll('.section-bar .nav button')];
+    if(buttons.length!==5 || buttons.some(button=>button.offsetTop!==buttons[0].offsetTop ||
+       button.getBoundingClientRect().bottom>today.top || !button.offsetWidth))
+      throw Error('Expected horizontal top navigation at '+innerWidth);
+    $('.section-bar '+progressButton).click();
+    if(tab!=='progress' || !$('.section-bar '+progressButton).matches('[aria-current="page"]') ||
+       !$('.home-tracker') || $('.prep'))throw Error('Expected tracker in progress');
+    if(variant==='disabled') state.season_day=1;
+    if(variant==='closed') state.season_day=21;
+    if(!variant)state.checks=[{date:'2026-12-13',habit:1,done:true,season:'nutrition'}];
     if(variant==='closed'){
       state.habit_check_start='2026-11-18';
+      state.season_start_date=state.habit_check_start;
       state.habit_check_end='2026-12-08';
       state.checks=[{date:state.habit_check_end,habit:1,done:true}];
+    }
+  }
+  if(screen==='rating'){
+    for (const team of state.teams) {
+      team.member_count=8;
+      team.portraits=Array.from({length:6},(_,rating_avatar)=>({rating_avatar}));
+      team.portraits[0].avatar='assets/rating-avatars.jpg';
     }
   }
   if(screen==='rating' && variant==='tie'){
@@ -609,7 +739,14 @@ async function fixture(screen, pattern) {
     state.users[0].tracking=false;
   }
   expertSelected=screen==='expert'?'1':null;
-  tab=({calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
+  if(screen==='calendar' && variant==='four'){
+    state.users=state.users.slice(0,4);
+    state.team_display_name='Желтая';
+    state.team_calendar.forEach((s,index)=>s.days=Array.from({length:21},(_,i)=>({
+      date:`2027-0${index+1}-${String(i+1).padStart(2,'0')}`,weekday:i%7+1,future:true
+    })));
+  }
+  tab=({home:'progress',calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
   ratingView=screen==='people'||screen==='avatars'?'people':'teams';
   ratingSeason=null;
   if(screen==='rating' && variant==='history'){
@@ -634,13 +771,18 @@ async function fixture(screen, pattern) {
         start:finished?'2026-09-01':null,end:finished?'2026-09-21':null,status:finished?'finished':'unset'}]))};
     state.season_reports=finished?[...qKeys,'overall']:[];
     state.team_names=state.teams.map(t=>t.display_name);
-    state.distribution={status:'draft',teams:state.teams.map((t,i)=>({team_id:i+1,member_ids:['1','2','3'],popular_goals:[]}))};
+    state.distribution={status:'draft',teams:state.teams.map((t,i)=>({team_id:i+1,member_ids:['1','2','3'],compatibility:.11}))};
     state.questionnaire_statuses=state.users.map((u,i)=>i%2
       ? {...u,completed:true,visit:{last:'review',screens:{garage:true,'habits-nutrition':true,review:true}}}
       : {...u,draft:true,visit:{last:'habits-nutrition',interrupted:true,screens:{garage:true,'habits-nutrition':false}}});
     state.questionnaire_config={};
   }
   render();
+  if(screen==='rating'){
+    const row=$('.race-portraits');
+    if(!row?.querySelector('img') || row.querySelector('.race-extra')?.textContent!=='+2' || row.children.length!==7)
+      throw Error('Incorrect team portraits');
+  }
   if(screen==='rating' && variant==='history'){
     const live=$('.race-score').textContent;
     $('.race-seasons button').click();
@@ -659,11 +801,36 @@ async function fixture(screen, pattern) {
     const places=[...document.querySelectorAll('.race-place')].map(el=>el.textContent);
     if(places.length!==9 || places.slice(0,3).join()!=='P01,P01,P03') throw Error('Incorrect team places');
   }
+  if(screen==='people' && !variant){
+    const boards=[$('.race-person-progress'),$('.race-person-chances')];
+    const visible=board=>[...board.querySelectorAll('.race-position')].filter(row=>row.offsetHeight);
+    const initial=boards.map(board=>visible(board).length);
+    for(const board of boards)board.querySelector('.race-standings-toggle').click();
+    boards.forEach((board,i)=>{
+      if(board.querySelector('.page-controls') || visible(board).length!==board.querySelectorAll('.race-position').length)
+        throw Error('Expanded rating must show every participant');
+      board.querySelector('.race-standings-toggle').click();
+      if(visible(board).length!==initial[i])throw Error('Rating did not collapse');
+    });
+  }
   if(screen==='people' && variant==='disabled'){
     if($('.race-person-progress .race-my-team') || !$('.race-person-chances .race-my-team'))
       throw Error('Opt-out should affect only the progress board');
   }
   if(screen==='home'){
+    const track=$('.home-season-track');
+    if(track?.children.length!==21 || track.querySelectorAll('.past').length!==state.season_day-1 ||
+       track.querySelectorAll('.current').length!==1 || !track.children[state.season_day-1].matches('.current') ||
+       $('.home-season-progress strong').textContent!== 'День '+state.season_day+' из 21' ||
+       !$('.home-season-name svg'))
+      throw Error('Incorrect season progress');
+    if(variant!=='disabled'){
+      const left=variant==='closed'?0:3;
+      if(+$('.skip-count strong').textContent!==left ||
+         +$('.score-ring').getAttribute('aria-valuenow')!==state.successful_days ||
+         document.querySelectorAll('.rhythm-bars i').length!==7)
+        throw Error('Incorrect progress summary');
+    }
     if(!variant){
       $('.home-week-nav [data-direction="previous"]').click();
       if(!$('.home-cell[data-day="2026-12-13"]:disabled[aria-pressed=true]') ||
@@ -677,11 +844,20 @@ async function fixture(screen, pattern) {
     if(variant==='closed' && ($('.home-cell:enabled') || !$('.home-cell[aria-pressed=true]')))
       throw Error('Expected read-only marks in the final week');
     if(variant==='disabled'){
-      if($('.home-cell,.home-result') || !$('.home-tracker').textContent.includes('без трекера'))
+      if($('.home-cell,.home-result,.personal-calendar') || !$('.home-tracker').textContent.includes('без трекера'))
         throw Error('Unexpected tracker or result for an opted-out season');
     }else{
-      const roles=[...document.querySelectorAll('.home-habit-name > span')].map(el=>el.textContent);
-      if(roles.join()!=='Основная,Дополнительная,Дополнительная') throw Error('Incorrect tracker roles');
+      if(document.querySelectorAll('.home-primary .home-habit').length!==1 ||
+         document.querySelectorAll('.home-habit-group[aria-label="Дополнительные"] .home-habit').length!==2)
+        throw Error('Incorrect tracker groups');
+      const current=document.querySelectorAll('.home-cell[aria-current="date"]');
+      if(current.length!==(variant==='closed'?0:3)) throw Error('Incorrect current day column');
+      for(const cell of current){
+        const header=$('.home-week-labels time[aria-current="date"]');
+        if(Math.abs(cell.getBoundingClientRect().left-header.getBoundingClientRect().left)>1 ||
+           getComputedStyle(cell).backgroundColor===getComputedStyle($('.home-cell')).backgroundColor)
+          throw Error('Current day must be aligned and highlighted');
+      }
     }
   }
   if(screen==='admin'){
@@ -706,6 +882,11 @@ async function fixture(screen, pattern) {
     notice.dispatchEvent(new Event('input',{bubbles:true}));
     state.questionnaire_statuses[0].directions={nutrition:'weight',movement:'movement-daily',recovery:1};
     state.questionnaire_statuses[1].directions={nutrition:'weight',movement:'movement-sport',recovery:2};
+    const originalNames=state.users.slice(0,2).map(u=>u.name);
+    state.users[0].name='Анна';
+    state.users[1].name='Иван';
+    state.questionnaire_statuses[0].roster_habits={nutrition:['Планировать питание'],movement:['Разминка','Ходьба']};
+    state.questionnaire_statuses[1].roster_habits={nutrition:['Есть овощи'],movement:['Ходьба']};
     openAdmin('teams');
     const roster=$('.roster');
     const totals = () => [...document.querySelectorAll('.distribution-totals dd')].map(el=>el.textContent).join(',');
@@ -713,19 +894,30 @@ async function fixture(screen, pattern) {
     if(totals()!=='25,10,3,22' || bars.length!==10 || bars[0].querySelector('strong').textContent!=='3 чел.' ||
        !bars[0].closest('section').nextElementSibling.contains(roster))
       throw Error('Wrong distribution summary');
-    if(roster.querySelector('strong').textContent!=='11%' || roster.querySelectorAll('.roster-common .roster-chip').length!==1)
+    if(roster.querySelector('strong').textContent.replace(/\s/g,'')!=='11%' || roster.querySelectorAll('.roster-common .roster-chip').length!==1)
       throw Error('Incorrect direction matches');
     const directions=roster.querySelector('td .roster-seasons');
     const rosterSeasons=[...directions.querySelectorAll('.roster-season')];
     if(rosterSeasons.length!==3 || rosterSeasons.some((el,i)=>!el.offsetHeight || !el.innerText.includes((i+1)+' сезон · '+qStages[i])) ||
-       !rosterSeasons[0].innerText.includes('Хочу изменить вес') || !rosterSeasons[1].innerText.includes('Хочу больше двигаться') ||
+       !rosterSeasons[0].innerText.includes('Планировать питание') || !rosterSeasons[1].innerText.includes('Разминка') ||
        !rosterSeasons[2].innerText.includes('Нет данных') || directions.innerText.includes(questionnaireGoals.recovery[0]))
       throw Error('Roster should show each season and its direction immediately');
+    const shared=roster.querySelector('tbody tr td:nth-child(7)').innerText;
+    if(!shared.includes('Ходьба') || !shared.includes('Иван') || shared.includes('Анна') || shared.includes('Питание') || roster.innerText.includes('Хочу изменить вес'))
+      throw Error('Expected only shared habits and teammates');
+    roster.querySelector('.roster-directions summary').click();
+    const common=roster.querySelector('.roster-common').innerText;
+    if(!common.includes('Ходьба') || !common.includes(state.users[0].name) || !common.includes(state.users[1].name) || common.includes('Разминка'))
+      throw Error('Expected team habit summary with both names');
     roster.querySelector('.roster-name').click();
     if(!roster.querySelector('.scroll').hidden)throw Error('Roster should collapse');
     roster.querySelector('.roster-edit').click();
     if(!roster.querySelector('select').offsetWidth)throw Error('Missing team selector');
-    state.questionnaire_statuses.slice(0,2).forEach(s=>delete s.directions);
+    state.questionnaire_statuses.slice(0,2).forEach((s,i)=>{
+      delete s.directions;
+      delete s.roster_habits;
+      state.users[i].name=originalNames[i];
+    });
     if($('#bgp-team-count').value!=='10')throw Error('Wrong draft size');
     state.distribution.teams[1].member_ids=['4'];
     state.distribution.teams[2].member_ids=[];
@@ -939,24 +1131,32 @@ async function fixture(screen, pattern) {
   if(screen==='team'){
     if($('.team-shared,.team-chat-btn'))throw Error('Unexpected team controls');
     const cards=document.querySelectorAll('.team-directions');
-    for(const [index,common,expected] of [
-      [0,{nutrition:'healthier'},'Твои направления'],
+    for(const [index,common,expected,direction] of [
+      [0,{nutrition:'healthier'},'У тебя все получится!','Пить воду'],
+      [0,null,'У тебя все получится!'],
       [1,{movement:'movement-daily'},'Хочу больше двигаться'],
       [2,{recovery:1},'Спать свою норму часов'],
-      [3,[],'нет общих направлений'],
-      [4,null,'нет данных']
+      [3,[],'нет совпадений'],
+      [3,{nutrition:'satisfied'},'нет совпадений'],
+      [4,null,'нет данных'],
+      [1,{movement:'movement-daily'},'Больше ходить','Больше ходить']
     ]){
-      state.users[index].team_profile={common_directions:common};
+      state.users[index].team_profile={common_goals:common,common_direction:direction};
       cards[index].click();
-      const dialog=$('dialog[open]');
-      if(!dialog?.textContent.includes(expected))throw Error('Missing team directions '+expected);
-      dialog.close();
+      const match=cards[index].textContent;
+      if($('dialog[open]') || !match.includes(expected) || (index===1 && !match.includes(direction?'Браво! У вас общая цель!':'Общая цель')))
+        throw Error('Missing team match '+expected);
+      cards[index].click();
+      if(cards[index].textContent || cards[index].ariaExpanded!=='false')throw Error('Photo not restored');
     }
   }
   if(screen==='rename')$('.team-edit').click();
   if(screen==='avatars')openRaceAvatarPicker();
   if(screen==='photo'){
-    openTeamPhoto();
+    const edit=$('.team-member .team-photo-edit');
+    const box=edit.getBoundingClientRect();
+    if(document.querySelectorAll('.team-photo-edit').length!==1 || !edit.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)))throw Error('Missing photo overlay');
+    edit.click();
     $('.team-photo-preview').hidden=false;
   }
   if(screen==='expert') $('.colleague-story summary')?.click();
@@ -966,7 +1166,19 @@ async function fixture(screen, pattern) {
     field.value=fill(field.maxLength);
     field.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  if(screen==='calendar')$('.calendar-open').click();
+  if(screen==='calendar'){
+    const calendar=$('.team-roster + .team-stats + .team-calendar');
+    if(!calendar?.offsetHeight || !$('.team-roster').offsetHeight || $('.calendar-open,.calendar-back'))throw Error('Missing inline telemetry');
+    const filter=$('.team-calendar-filter');
+    filter.selectedIndex=filter.selectedIndex===1?2:1;
+    filter.dispatchEvent(new Event('change'));
+    if($('.calendar-season') || calendar.querySelectorAll('thead th').length!==22)throw Error('Expected one row of dates');
+    const firstDay=state.team_calendar.find(s=>s.key===filter.value).days[0];
+    if(calendar.querySelector('thead th[title]').title!==(firstDay?.date || ''))throw Error('Incorrect calendar season');
+    const roster=$('.team-roster').getBoundingClientRect();
+    const stats=$('.team-stats').getBoundingClientRect();
+    if(stats.top<roster.bottom || stats.bottom>calendar.getBoundingClientRect().top)throw Error('Expected stats between portraits and telemetry');
+  }
   if(screen==='answers')return showAnswers('1');
 }
 
@@ -1096,6 +1308,8 @@ function check() {
   if (directory?.querySelector('#expert-results') && (directory.querySelectorAll('.colleague').length!==12 ||
       directory.querySelector('.page-controls'))) errors.push('Incomplete expert directory');
   if((!directory && !banners && !admin && !routeScroll && root.scrollHeight>innerHeight)||root.scrollWidth>innerWidth)errors.push([root.scrollWidth,root.scrollHeight]);
+  const track=document.querySelector('.team-track');
+  if(track?.children.length===4 && Math.abs(track.lastElementChild.getBoundingClientRect().right-track.getBoundingClientRect().right)>1)errors.push('Uneven team roster');
   for(const el of document.querySelectorAll('dialog[open],.team-messages,.team-calendar-scroll,.scroll,.q-habit-card,.team-member')){
     if(el.offsetHeight&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1))errors.push(el.classList[0]);
   }
@@ -1106,7 +1320,7 @@ function check() {
     if(banners?.contains(button) || ((admin || directory) && active===document))button.scrollIntoView({block:'center',behavior:'instant'});
     const r=button.getBoundingClientRect();
     if(r.bottom>innerHeight+1||r.top< -1||r.right>innerWidth+1||r.left< -1)errors.push(button.className||button.tagName);
-    if(!button.disabled && button.matches('.q-controls button,.page-controls button,.btn-primary,.team-chat-btn,.calendar-open,.text-entry button,.text-reader button,.nav button')){
+    if(!button.disabled && button.matches('.q-controls button,.page-controls button,.btn-primary,.team-chat-btn,.text-entry button,.text-reader button,.nav button')){
       const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
       if(!button.contains(hit))errors.push('Covered '+(button.id||button.className||button.title));
     }
@@ -1147,6 +1361,58 @@ async function run(){
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
   await evaluate('window.fixture='+fixture.toString()+';window.checkLayout='+check.toString()+';true');
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='home'){
+    for(const width of [320,390,768]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height:844,mobile:false,deviceScaleFactor:1});
+      await evaluate(`(async()=>{
+        await fixture('home','Ж');
+        await document.fonts.ready;
+        state.checks=[
+          {habit:1,date:state.today,done:true,season:'nutrition'},
+          {habit:2,date:state.today,done:false,season:'nutrition'},
+          {habit:3,date:state.today,done:true,season:'movement'}
+        ];
+        render();
+        const calendar=()=>document.querySelector('.personal-calendar');
+        const rows=calendar().querySelectorAll('tbody tr');
+        if(rows.length!==3 || rows[0].cells.length!==8 ||
+          !rows[0].cells[2].querySelector('.calendar-done') ||
+          !rows[1].cells[2].querySelector('.calendar-missed') ||
+          !rows[2].cells[2].querySelector('.calendar-unmarked') ||
+          !rows[0].cells[3].querySelector('.calendar-future') ||
+          calendar().querySelector('.calendar-partial') || document.documentElement.scrollWidth>innerWidth)
+          throw Error('Incorrect personal telemetry at '+width);
+        for(const week of [0,1,2]){
+          calendar().querySelectorAll('.personal-weeks button')[week].click();
+          if(calendar().querySelector('thead th:nth-child(2)').firstChild.textContent!==String(week*7+1))
+            throw Error('Incorrect telemetry week');
+        }
+        for(const el of document.querySelectorAll('.home-heading,.home-result,.home-season-progress')){
+          if(el.scrollWidth>el.clientWidth+1)throw Error('Home overflow '+el.className+' '+innerWidth);
+        }
+        const sample={...state,season_day:1,checks:[]};
+        const expect=left=>{
+          const actual=remainingSkips(sample,homeChecks(sample));
+          if(actual!==left)throw Error('Expected '+left+' skips, got '+actual);
+        };
+        expect(5);
+        sample.checks.push({date:sample.today,habit:2,done:false});
+        expect(5);
+        sample.checks.push({date:sample.today,habit:1,done:false});
+        expect(4);
+        sample.checks.push({date:sample.today,habit:1,done:true});
+        expect(5);
+        sample.season_day=7;
+        expect(0);
+        sample.season_day=21;
+        sample.checks=Array.from({length:20},(_,i)=>({date:homeDay(homeDate(sample.today,-i-1)),habit:1,done:true}));
+        expect(1);
+        sample.checks.push({date:sample.today,habit:1,done:true});
+        expect(0);
+        return true;
+      })()`);
+    }
+  }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='expert'){
     for(const width of [390,1366]){
       await call('Emulation.setDeviceMetricsOverride',{width,height:800,mobile:false,deviceScaleFactor:1});
@@ -1155,7 +1421,7 @@ async function run(){
         state.experts=[
           {id:'a',name:'Анна',category:'Питание',tags:'Обеды',help:'Готовлю дома'},
           {id:'b',name:'Иван',category:'Движение',secondary:'Восстановление',tags:'Бег, Сон',help:'Бегаю по утрам',competencies:'Первый марафон'},
-          {id:'c',name:'Пётр',category:'Движение',tags:'Сон',active:false}
+          {id:'c',name:'Петр',category:'Движение',tags:'Сон',active:false}
         ];
         state.questionnaire.answers={habit_route:{recovery:{goal:'recovery-sleep'}}};
         render();
@@ -1217,6 +1483,7 @@ async function run(){
   screens.push('registration:closed','registration:started','registration:assign','registration:active','registration:finished');
   screens.push('admin:report','achievements:history','home:disabled','home:closed','rating:tie','people:disabled','pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
   screens.push('rating:history');
+  screens.push('calendar:four');
   const desktopScreens=[...screens,'legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
   for(const key of ['nutrition','movement','recovery']){
@@ -1461,7 +1728,7 @@ async function run(){
       await document.querySelector('[data-team]').onclick();
       if(!document.querySelector('.team-shell'))throw Error('Expected team page');
       go('home');
-      if(!document.querySelector('.side') || document.querySelector('.prep-reveal, .pit-scene'))
+      if(!document.querySelector('.section-bar .nav') || document.querySelector('.prep-reveal, .pit-scene'))
         throw Error('Repeated reveal after viewing');
       return true;
     })()`);
@@ -1489,7 +1756,8 @@ async function run(){
       await evaluate("fixture('preparation:closed','Ответ ')");
       await evaluate(`(()=>{
         state.questionnaire.plan_habits={movement:[{id:'walk',name:'Ш'.repeat(250)}]};
-        document.querySelector('.prep-link[onclick="showPreparationGoals()"]').click();
+        render();
+        document.querySelector('.prep-route .prep-pick').click();
         const dialog=document.querySelector('dialog[open]');
         if(dialog.scrollWidth>dialog.clientWidth || document.documentElement.scrollWidth>innerWidth)
           throw Error('Mobile plan overflow at '+innerWidth);
@@ -1516,7 +1784,7 @@ async function run(){
         render();
         showPreparationGoals('nutrition');
         const view=document.querySelector('dialog[open].plan-dialog');
-        if(document.querySelector('.prep-survey a') || !view.querySelector('.plan-intro').textContent.includes('Сбор анкет завершён') ||
+        if(document.querySelector('.prep-survey a') || !view.querySelector('.plan-intro').textContent.includes('Сбор анкет завершен') ||
            view.textContent.includes('План доступен только для просмотра') ||
            !view.textContent.includes('Ужинать без телефона') || view.querySelector('textarea,.plan-edit,.plan-save') ||
            !view.querySelector('button[value=next]'))

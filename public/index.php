@@ -5,6 +5,7 @@ require __DIR__ . '/../storage.php';
 require __DIR__ . '/../pulse.php';
 require __DIR__ . '/../habit-route.php';
 require __DIR__ . '/../seasons.php';
+require __DIR__ . '/../distribution.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (pulseMode()) {
@@ -129,7 +130,9 @@ function seasonWindow(array $data, string $season): array {
     return [
         'configured' => $configured !== null,
         'start' => array_key_first($dates),
-        'edit_start' => max($start, $today->modify('-2 days'))->format('Y-m-d'),
+        // Personal marks can precede launch. Only dates in $dates count towards scores.
+        'check_start' => ($configured && $today >= $start ? $start->modify('-2 days') : $start)->format('Y-m-d'),
+        'edit_start' => ($today < $start ? $start : $today->modify('-2 days'))->format('Y-m-d'),
         'end' => array_key_last($dates),
         'closed' => $today > $end,
         'day' => max(0, min(21, (int)$start->diff($today)->format('%r%a') + 1)),
@@ -231,6 +234,33 @@ function teamStandings(array $data, array $results): array {
     rankSeasonRows($teams);
     return array_values($teams);
 }
+function canViewTeamPhotos(array $viewer, bool $approved): bool {
+    return $approved && ($viewer['role'] === 'admin' || !empty($viewer['team']));
+}
+
+function standingsWithPortraits(array $teams, array $members, array $users, bool $showPhotos): array {
+    $groups = [];
+    foreach ($members as $member) {
+        $name = $member['team'] ?? '';
+        $user = $users[$member['id']] ?? [];
+        if ($name === '' || ($user['role'] ?? '') === 'admin') continue;
+        $portrait = ['rating_avatar' => $user['rating_avatar'] ?? null];
+        if ($showPhotos && !empty($user['team'])) {
+            $portrait['photo'] = $user['team_photo'] ?? null;
+            $portrait['avatar'] = $user['avatar'] ?? '';
+        }
+        $bucket = !empty($portrait['photo']) || !empty($portrait['avatar']) ? 'photos' : 'avatars';
+        $groups[$name][$bucket][] = $portrait;
+    }
+    foreach ($teams as $i => $team) {
+        $parts = $groups[$team['name']] ?? [];
+        $group = array_merge($parts['photos'] ?? [], $parts['avatars'] ?? []);
+        $teams[$i]['member_count'] = count($group);
+        $teams[$i]['portraits'] = array_slice($group, 0, 6);
+    }
+    return $teams;
+}
+
 function teamNames():array{return ['Бирюзовая','Синяя','Зеленая','Красная','Желтая','Оранжевая','Фиолетовая','Розовая','Белая','Бордовая'];}
 function pitStopTeams(): array {
     $colors = ['#89dacf','#839fff','#87c982','#f37e78','#eed46f','#f4ac68','#b99af4','#ed9fc4','#edf2f2','#ca7995'];
@@ -328,6 +358,7 @@ function participantSummary(array $data, string $id): array {
     $directions = questionnaireDirections($answers);
     $counts = [];
     $labels = [];
+    $rosterHabits = [];
     $configured = 0;
     foreach (MARATHON_SEASONS as $key => $title) {
         $route = $answers['habit_route'][$key] ?? null;
@@ -335,8 +366,9 @@ function participantSummary(array $data, string $id): array {
             $items = habits($data, $id, $key);
             foreach ($items as $item) {
                 if ($item['id'] === 'legacy') continue;
+                if (isset($item['scored'])) $rosterHabits[$key][] = $item['name'];
                 $labels[$key][] = str_starts_with($item['id'], 'personal-custom-')
-                    ? 'Своё направление' : $item['name'];
+                    ? 'Свое направление' : $item['name'];
             }
             $main = count(array_filter($items, fn($item) => $item['scored'] ?? true));
             $counts[$key] = [$main, count($items) - $main];
@@ -357,6 +389,7 @@ function participantSummary(array $data, string $id): array {
     return [
         'directions' => $directions,
         'habit_labels' => $labels,
+        'roster_habits' => $rosterHabits,
         'habit_counts' => $counts,
         'configured_actions' => $configured,
         'ready' => $record && $total > 0 && $configured === $total,
@@ -419,132 +452,6 @@ function questionnaireStatus(array $d,array $u):array {
     ];
 }
 
-function questionnaireDirections(array $answers): array {
-    $directions = [];
-    foreach (MARATHON_SEASONS as $key => $_) {
-        $intent = $answers[$key . '_intent'] ?? $answers['habit_route'][$key]['goal'] ?? null;
-        $legacy = $answers['goals'][$key][0] ?? null;
-        // Numeric answers keep legacy forms eligible and readable in the survey.
-        $directions[$key] = is_string($intent) && $intent !== '' ? $intent : (is_int($legacy) ? $legacy : null);
-    }
-    return $directions;
-}
-
-function distributionDirections(array $d, string $id): array {
-    $directions = questionnaireDirections($d['questionnaires'][$id]['answers'] ?? []);
-    return array_filter($directions, 'is_string');
-}
-
-function directionSimilarity(array $a, array $b): float {
-    return count(array_intersect_assoc($a, $b)) / count(MARATHON_SEASONS);
-}
-
-function distributionMembers(array $d): array {
-    $ids = [];
-    foreach ($d['users'] as $user) {
-        $id = $user['id'];
-        if (($user['role'] ?? '') === 'admin' || ($user['participating'] ?? true) === false) continue;
-        $answers = $d['questionnaires'][$id]['answers'] ?? [];
-        if (!in_array(null, questionnaireDirections($answers), true)) $ids[] = (string)$id;
-    }
-    sort($ids, SORT_STRING);
-    return $ids;
-}
-
-function distributionStats(array $d, array $groups): array {
-    $result = [];
-    foreach ($groups as $index => $group) {
-        $previous = [];
-        $sum = $pairs = $achievements = 0;
-        foreach ($group as $id) {
-            $directions = distributionDirections($d, $id);
-            foreach ($previous as $other) {
-                $sum += directionSimilarity($directions, $other);
-                $pairs++;
-            }
-            $previous[] = $directions;
-            $answers = $d['questionnaires'][$id]['answers'] ?? [];
-            if (!empty($answers['achievement_categories']) || trim((string)($answers['achievement_description'] ?? '')) !== '') {
-                $achievements++;
-            }
-        }
-        $result[] = [
-            'team_id' => $index + 1,
-            'member_ids' => $group,
-            'average_direction_similarity' => $pairs ? $sum / $pairs : null,
-            'achievements_count' => $achievements,
-        ];
-    }
-    return $result;
-}
-
-const DISTRIBUTION_VERSION = '2.0';
-
-function distributionSignature(array $d): string {
-    $records = [];
-    foreach (distributionMembers($d) as $id) $records[$id] = distributionDirections($d, $id);
-    return hash('sha256', json_encode([DISTRIBUTION_VERSION, $records], JSON_THROW_ON_ERROR));
-}
-
-function buildDistribution(array $d, int $teamCount = 10): array {
-    $ids = distributionMembers($d);
-    $n = count($ids);
-    if (!in_array($teamCount, [2,10], true)) throw new RuntimeException('Выберите 2 или 10 команд');
-    if ($n < $teamCount) throw new RuntimeException('Для '.$teamCount.' команд требуется минимум '.$teamCount.' участников с корректными анкетами. Сейчас: '.$n);
-    $groups = array_fill(0, $teamCount, []);
-    $profiles = [];
-    foreach ($ids as $i => $id) {
-        $groups[$i % $teamCount][] = $id;
-        $profiles[$id] = distributionDirections($d, $id);
-    }
-
-    // Count matches against each team once per round. Swaps preserve team sizes.
-    for ($iteration = 0; $iteration < 100; $iteration++) {
-        $counts = [];
-        foreach ($groups as $team => $members) {
-            foreach ($members as $id) {
-                foreach ($profiles[$id] as $season => $choice) {
-                    $counts[$team][$season][$choice] = ($counts[$team][$season][$choice] ?? 0) + 1;
-                }
-            }
-        }
-        $gain = 0;
-        $swap = null;
-        for ($a = 0; $a < $teamCount; $a++) {
-            for ($b = $a + 1; $b < $teamCount; $b++) {
-                foreach ($groups[$a] as $ia => $x) {
-                    foreach ($groups[$b] as $ib => $y) {
-                        $delta = 0;
-                        foreach (MARATHON_SEASONS as $season => $_) {
-                            $left = $profiles[$x][$season] ?? null;
-                            $right = $profiles[$y][$season] ?? null;
-                            if ($left === $right) continue;
-                            // Subtract the departing member's own vote from each old count.
-                            if ($left !== null) $delta += ($counts[$b][$season][$left] ?? 0) - ($counts[$a][$season][$left] - 1);
-                            if ($right !== null) $delta += ($counts[$a][$season][$right] ?? 0) - ($counts[$b][$season][$right] - 1);
-                        }
-                        if ($delta > $gain) {
-                            $gain = $delta;
-                            $swap = [$a, $ia, $b, $ib];
-                        }
-                    }
-                }
-            }
-        }
-        if (!$swap) break;
-        [$a, $ia, $b, $ib] = $swap;
-        [$groups[$a][$ia], $groups[$b][$ib]] = [$groups[$b][$ib], $groups[$a][$ia]];
-    }
-    foreach ($groups as &$group) sort($group, SORT_STRING);
-    unset($group);
-    return [
-        'distribution_id'=>1, 'status'=>'draft', 'team_count'=>$teamCount,
-        'algorithm_version'=>DISTRIBUTION_VERSION, 'created_at'=>date(DATE_ATOM), 'approved_at'=>null,
-        'source_signature'=>distributionSignature($d), 'teams'=>distributionStats($d, $groups),
-    ];
-}
-
-function distributionView(array $d):array{$dist=$d['distribution']??null;if(!$dist)return ['status'=>'not_started','stale'=>false,'teams'=>[]];$groups=array_map(fn($x)=>$x['member_ids'],$dist['teams']);$dist['teams']=distributionStats($d,$groups);$dist['stale']=$dist['status']==='draft'&&($dist['source_signature']??'')!==distributionSignature($d);return $dist;}
 function journeySummary(array $data, array $person): array {
     $id = $person['id'];
     $events = $data['journeys'][$id] ?? [];
@@ -631,14 +538,14 @@ function expertProfiles(array $data): array {
     // Sample stories are never attached to a participant account.
     $stories = [
         1 => ['Рацион, Обеды в офисе, Заготовки','По воскресеньям готовлю основу для пяти разных обедов.','Раньше к среде мне надоедала еда из контейнеров. Теперь запекаю овощи, варю крупу и меняю соусы и начинки. Поделюсь списком покупок и идеями для короткого обеденного перерыва.'],
-        2 => ['Снижение веса, Ходьба, Привычки','За год прошёл путь от редких прогулок до ежедневной ходьбы.','Когда решил снизить вес, начал брать завтрак на работу и выходить на одну остановку раньше. Веду дневник прогулок. Расскажу, как возвращался в ритм после командировок.','Движение'],
+        2 => ['Снижение веса, Ходьба, Привычки','За год прошел путь от редких прогулок до ежедневной ходьбы.','Когда решил снизить вес, начал брать завтрак на работу и выходить на одну остановку раньше. Веду дневник прогулок. Расскажу, как возвращался в ритм после командировок.','Движение'],
         3 => ['Стресс, Эмоции, Питание','Полгода веду дневник питания и эмоций.','Заметила, что в дни с плотным графиком часто пропускаю обед. Стала отмечать паузы и настроение. Могу показать свой шаблон дневника и рассказать, что получилось изменить.','Восстановление'],
-        4 => ['Бег, Первые 5 км, Тренировки','Начал с минуты бега между прогулками и финишировал на полумарафоне.','Первую пятёрку мы с коллегами готовили вместе. Теперь бегаю три раза в неделю. Расскажу, как выбирал свой первый старт и где найти компанию для пробежек.'],
-        5 => ['Ходьба, Активные перерывы','Собрала команду для обеденных прогулок вокруг офиса.','Начали вдвоём с короткого круга после обеда. Сейчас у нас три маршрута разной длины. Поделюсь идеями, как собрать коллег и вписать движение между встречами.'],
+        4 => ['Бег, Первые 5 км, Тренировки','Начал с минуты бега между прогулками и финишировал на полумарафоне.','Первую пятерку мы с коллегами готовили вместе. Теперь бегаю три раза в неделю. Расскажу, как выбирал свой первый старт и где найти компанию для пробежек.'],
+        5 => ['Ходьба, Активные перерывы','Собрала команду для обеденных прогулок вокруг офиса.','Начали вдвоем с короткого круга после обеда. Сейчас у нас три маршрута разной длины. Поделюсь идеями, как собрать коллег и вписать движение между встречами.'],
         6 => ['Растяжка, Сила, Домашние тренировки','Два года тренируюсь дома с ковриком и парой гантелей.','Начинал с коротких разминок после работы. Теперь чередую силовые занятия с растяжкой. Покажу, как веду журнал тренировок и выбираю занятия для поездок.','Восстановление'],
         7 => ['Сон, Режим дня, Отдых','Наладила режим сна после нескольких месяцев поздних созвонов.','Месяц записывала время отбоя и утреннее самочувствие. Для меня самым сложным было закончить работу вовремя. Поделюсь вечерним распорядком и способом отложить телефон.'],
         8 => ['Стресс, Дыхание, Перерывы','Практикую короткие дыхательные паузы между встречами.','Три года назад попробовал медитацию. Долгие занятия мне не подошли, а пятиминутные паузы прижились. Расскажу, как нахожу для них время даже в дни переговоров.'],
-        9 => ['Сон, Йога, Отдых','Уже год заканчиваю день лёгкой йогой без телефона.','В поездках мне было трудно переключаться с работы на отдых. Собрала несколько любимых движений, для которых даже не нужен коврик. Буду рада обменяться вечерними ритуалами.','Движение'],
+        9 => ['Сон, Йога, Отдых','Уже год заканчиваю день легкой йогой без телефона.','В поездках мне было трудно переключаться с работы на отдых. Собрала несколько любимых движений, для которых даже не нужен коврик. Буду рада обменяться вечерними ритуалами.','Движение'],
     ];
     $users = array_column($data['users'], null, 'id');
     $profiles = $data['experts'];
@@ -662,6 +569,14 @@ function expertProfiles(array $data): array {
     return $profiles;
 }
 
+function teamDirections(array $data, string $id, string $season): array {
+    $names = [];
+    foreach (habits($data, $id, $season) as $habit) {
+        if (isset($habit['scored'])) $names[] = $habit['name'];
+    }
+    return $names;
+}
+
 function view(array $data): array {
     $user = user($data);
     $uid = $user['id'];
@@ -677,7 +592,13 @@ function view(array $data): array {
     foreach ($data['checks'] as $check) $checksByUser[$check['user']][] = $check;
     $results = [];
     $people = [];
-    $myDirections = array_filter(questionnaireDirections($data['questionnaires'][$uid]['answers'] ?? []));
+    $myGoals = array_filter(questionnaireDirections($data['questionnaires'][$uid]['answers'] ?? []));
+    $myDirections = [];
+    if ($team !== '') {
+        foreach (array_unique([$season, ...array_keys(MARATHON_SEASONS)]) as $key) {
+            $myDirections[$key] = teamDirections($data, $uid, $key);
+        }
+    }
     foreach ($data['users'] as $person) {
         $id = $person['id'];
         if (!$admin && $person['role'] === 'admin') {
@@ -702,9 +623,19 @@ function view(array $data): array {
             $entry['team'] = $person['team'] ?? '';
         }
         if ($team !== '' && ($person['team'] ?? '') === $team && $person['role'] !== 'admin') {
-            $directions = array_filter(questionnaireDirections($data['questionnaires'][$id]['answers'] ?? []));
+            $goals = array_filter(questionnaireDirections($data['questionnaires'][$id]['answers'] ?? []));
+            $commonDirection = null;
+            foreach ($myDirections as $key => $names) {
+                if (!$names) continue;
+                $matches = array_intersect($names, teamDirections($data, $id, $key));
+                if ($matches) {
+                    $commonDirection = reset($matches);
+                    break;
+                }
+            }
             $entry['team_profile'] = [
-                'common_directions' => $myDirections && $directions ? array_intersect_assoc($myDirections, $directions) : null,
+                'common_direction' => $commonDirection,
+                'common_goals' => $myGoals && $goals ? array_intersect_assoc($myGoals, $goals) : null,
                 'position' => $person['position'] ?? '',
                 'avatar' => $person['avatar'] ?? '',
                 'photo' => $person['team_photo'] ?? null,
@@ -722,6 +653,8 @@ function view(array $data): array {
     $ratingHistory = [];
     if ($admin || $approved) {
         $avatars = array_column($data['users'], null, 'id');
+        $showPhotos = canViewTeamPhotos($user, $approved);
+        $teams = standingsWithPortraits($teams, $snapshot['members'] ?? $data['users'], $avatars, $showPhotos);
         foreach (MARATHON_SEASONS as $key => $title) {
             $past = $data['season_results'][$key] ?? null;
             if (!$past || $key === $season) continue;
@@ -736,7 +669,8 @@ function view(array $data): array {
                 ];
             }
             $ratingHistory[$key] = [
-                'title' => $title, 'teams' => $past['teams'], 'users' => $rows,
+                'title' => $title, 'users' => $rows,
+                'teams' => standingsWithPortraits($past['teams'], $past['members'], $avatars, $showPhotos),
                 'my_team' => $past['members'][$uid]['team'] ?? '',
             ];
         }
@@ -788,7 +722,7 @@ function view(array $data): array {
         'seconds_to_midnight' => max(1, strtotime('tomorrow') - time()),
         'season_start_date' => $window['configured'] ? $window['start'] : null,
         'season_day' => $seasonDay,
-        'habit_check_start' => $window['start'],
+        'habit_check_start' => $window['check_start'],
         'habit_edit_start' => $window['edit_start'],
         'habit_check_end' => $window['end'],
         'checks' => $checks,
@@ -967,8 +901,7 @@ if (str_starts_with($path, '/api/')) {
         reply(['error'=>'Фото не найдено'],404);
     }
     if ($action === 'team_photo') {
-        $team = $me['team'] ?? '';
-        if ($team === '' || $me['role'] === 'admin' || ($d['distribution']['status'] ?? '') !== 'approved') {
+        if (!canViewTeamPhotos($me, ($d['distribution']['status'] ?? '') === 'approved') || ($post && $me['role'] === 'admin')) {
             reply(['error' => 'Команда еще не назначена'], 403);
         }
         $dir = DATA_DIR . '/team-photos';
@@ -977,7 +910,7 @@ if (str_starts_with($path, '/api/')) {
             $id = $_GET['id'] ?? '';
             if (is_string($id) && preg_match('/\A[a-f0-9]{32}\.jpg\z/', $id)) {
                 foreach ($d['users'] as $member) {
-                    if (($member['team'] ?? '') !== $team || ($member['team_photo'] ?? null) !== $id) continue;
+                    if (empty($member['team']) || $member['role'] === 'admin' || ($member['team_photo'] ?? null) !== $id) continue;
                     $file = @fopen($dir . '/' . $id, 'rb');
                     if (!$file) break;
                     header('Content-Type: image/jpeg');
@@ -1087,7 +1020,7 @@ elseif ($action === 'preparation_confirm') {
             || !in_array($id, array_column($status['plan_habits'][$origin] ?? [], 'id'), true)
             || array_search($season, $keys, true) <= array_search($origin, $keys, true)
             || !is_bool($input['enabled'] ?? null)) reply(['error'=>'Проверь привычку и сезон.'], 422);
-        if (in_array($season, $status['locked_seasons'], true)) reply(['error'=>'Срок изменения сезона истёк.'], 409);
+        if (in_array($season, $status['locked_seasons'], true)) reply(['error'=>'Срок изменения сезона истек.'], 409);
         $beforeHabits = participantHabits($d, $me['id']);
         if ($input['enabled']) {
             unset($d['questionnaires'][$me['id']]['excluded_maintenance'][$origin][$id][$season]);
@@ -1364,7 +1297,7 @@ elseif ($action === 'check' || $action === 'bot_check') {
     $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     $window = seasonWindow($d, seasonKey($d));
     if (!$parsed || $parsed->format('Y-m-d') !== $date || $window['closed']
-        || ($window['dates'][$date]['future'] ?? true)) {
+        || $date < $window['check_start'] || $date > date('Y-m-d')) {
         reply(['error'=>'Эту дату нельзя выбрать для отметки'], 422);
     }
     if ($date < $window['edit_start']) {

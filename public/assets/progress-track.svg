@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="sky" cx=".68" cy=".7" r=".65"><stop stop-color="#fff"/><stop offset=".18" stop-color="#9fc6bb"/><stop offset=".52" stop-color="#28433f"/><stop offset="1" stop-color="#081210"/></radialGradient>
+  <linearGradient id="road" x2="0" y2="1"><stop stop-color="#c6eee1"/><stop offset=".4" stop-color="#375350"/><stop offset="1" stop-color="#091311"/></linearGradient>
+  <linearGradient id="metal" x2=".2" y2="1"><stop stop-color="#ccfff1"/><stop offset=".2" stop-color="#365754"/><stop offset=".5" stop-color="#0c1719"/><stop offset="1"/></linearGradient>
+  <linearGradient id="rubber"><stop stop-color="#030706"/><stop offset=".2" stop-color="#284243"/><stop offset=".4" stop-color="#0a1112"/><stop offset=".9" stop-color="#030505"/><stop offset="1" stop-color="#36504d"/></linearGradient>
+  <pattern id="grid" width="100" height="70" patternUnits="userSpaceOnUse" patternTransform="skewX(-46) rotate(-6)"><path fill="#d2fff5" d="M0 0h50v35H0zm50 35h50v35H50z"/></pattern>
+  <filter id="blur"><feGaussianBlur stdDeviation="5"/></filter>
+  <rect id="wheel" width="40" height="51" rx="10" fill="url(#rubber)" stroke="#567676"/>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h640v180H0z"/>
+ <path fill="url(#grid)" opacity=".21" d="M150 40Q310-50 530 0Q414 109 160 77Z"/>
+ <path d="M0 122L400 100 640 47M0 145L400 105 640 81M0 98L400 99 640 18" fill="none" stroke="#adf8e3" stroke-width="4" filter="url(#blur)"/>
+ <path fill="url(#road)" d="M0 180Q42 105 425 105L640 82V180Z"/>
+ <g fill="none" stroke="#d4f7ef">
+  <path d="M0 122L400 103 640 64M640 95L400 105 640 89M640 151L400 106 640 135M640 117L400 105 640 107" opacity=".8"/>
+  <path d="M170 195Q-20 109 422 106" stroke-width="29"/>
+  <path d="M170 195Q-20 109 422 106" stroke="#96383c" stroke-dasharray="17 17" stroke-width="23"/>
+  <path d="M206 188Q6 110 422 106" stroke-width="3"/>
+ </g>
+ <ellipse cx="407" cy="158" rx="129" ry="10" filter="url(#blur)"/>
+ <g stroke="#071113" stroke-width="2">
+  <path fill="url(#metal)" d="M328 86h105l-4 14h-98zM344 99h6v30h-6zm68 0h6v30h-6z"/>
+  <use href="#wheel" x="305" y="103"/><use href="#wheel" x="443" y="103"/>
+  <path d="M316 121l182 25m-180 0 175-23" stroke-width="5"/>
+  <path fill="url(#metal)" d="M328 115l38-8 16-21h22l20 19 39 15-12 30H335z"/>
+  <path d="M379 106q2-23 42-4l-3 6h-36zM389 88V76h12v12m-19-12h25" stroke-width="4"/>
+  <path fill="url(#metal)" stroke="#70948a" d="M366 107l52-1 35 42h-30z"/>
+  <path stroke="#b42529" d="M413 107l36 41m-90-43 39 5"/>
+  <use href="#wheel" x="341" y="108"/><use href="#wheel" x="477" y="108"/>
+  <path fill="url(#metal)" d="M384 146h91l8 13h-104z"/>
+  <path stroke="#911619" d="M388 151h87"/>
+ </g>
+</svg>

@@ -40,10 +40,10 @@ docker build --pull=false -f "$service_dir/Docker/keepfit/Dockerfile" -t "$servi
 for ((attempt = 1; attempt <= 30; attempt++)); do
     status=$(docker exec "$service" curl -sS -m 3 -o /dev/null -w '%{http_code}' http://127.0.0.1/keepfit/api/health 2>/dev/null) || status=000
     if [[ $status == 200 ]]; then
-        echo 'bgp-keepfit готов и подключён к MariaDB.'
+        echo 'bgp-keepfit готов и подключен к MariaDB.'
         exit 0
     fi
     sleep 2
 done
-echo 'bgp-keepfit не прошёл проверку /keepfit/api/health после выкладки.' >&2
+echo 'bgp-keepfit не прошел проверку /keepfit/api/health после выкладки.' >&2
 exit 1
