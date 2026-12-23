@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 222">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#b7650b"/><stop offset=".09" stop-color="#ffce50"/>
+      <stop offset=".23" stop-color="#fff5b0"/><stop offset=".36" stop-color="#ffda63"/>
+      <stop offset=".65" stop-color="#ee9614"/><stop offset=".82" stop-color="#b85a08"/>
+      <stop offset=".96" stop-color="#ffcc47"/><stop offset="1" stop-color="#fff4b5"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fffada"/><stop offset=".33" stop-color="#ffde67"/>
+      <stop offset=".8" stop-color="#c27412"/><stop offset="1" stop-color="#ffe186"/>
+    </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#131a18"/><stop offset=".2" stop-color="#52615c"/>
+      <stop offset=".75" stop-color="#060b09"/><stop offset="1" stop-color="#38483e"/>
+    </linearGradient>
+    <path id="handle" d="M56 42H16Q15 99 77 109"/>
+    <path id="glint" d="M0-12Q1-1 9 0 1 1 0 12-1 1-9 0-1-1 0-12"/>
+  </defs>
+  <g fill="none" stroke="url(#edge)" stroke-width="11" stroke-linejoin="round">
+    <use href="#handle"/><use href="#handle" transform="translate(220) scale(-1 1)"/>
+  </g>
+  <g fill="url(#gold)" stroke="#ffdc72">
+    <path d="M96 122Q104 163 75 172V179H145V172Q116 163 124 122Z"/>
+    <path d="M44 23H176C173 94 156 125 110 133 64 125 47 94 44 23Z"/>
+    <rect x="39" y="16" width="142" height="12" rx="6"/>
+    <rect x="91" y="130" width="38" height="9" rx="4"/>
+    <rect x="69" y="171" width="82" height="9" rx="4"/>
+  </g>
+  <path fill="#fffce1" opacity=".55" d="M56 31H70Q71 91 89 112 61 95 56 31"/>
+  <circle cx="110" cy="73" r="29" fill="#ad570c" stroke="url(#edge)" stroke-width="4"/>
+  <path fill="url(#edge)" d="m110 50 6.7 14 15.3 2-11 11 2.6 15-13.6-7-13.6 7 2.6-15-11-11 15.3-2Z"/>
+  <rect x="58" y="180" width="104" height="29" rx="4" fill="url(#base)" stroke="#857553"/>
+  <rect x="82" y="185" width="56" height="18" rx="2" fill="url(#gold)"/>
+  <rect x="51" y="208" width="118" height="6" rx="3" fill="url(#gold)"/>
+  <g fill="#fffde1"><use href="#glint" x="61" y="17"/><use href="#glint" x="181" y="116"/><use href="#glint" x="30" y="132"/></g>
+</svg>

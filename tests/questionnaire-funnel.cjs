@@ -437,6 +437,25 @@ async function testTracker(api, store) {
   await api('admin','draw_cancel',{});
   await api('admin','chances',{id:'member',value:'3'});
   assert.equal((await read()).me.chances,3);
+  const beforeDraw = fs.readFileSync(store);
+  try {
+    await api('admin','draw_winner',{},409);
+    update(data => data.users.forEach(u => u.chances = u.role === 'admin' ? 7 : 0));
+    await api('admin','draw',{});
+    await api('admin','draw_winner',{},422);
+    await api('admin','draw_cancel',{});
+    await api('admin','chances',{id:'member',value:3});
+    await api('admin','draw',{});
+    await api('member','draw_winner',{},403);
+    const winner = (await api('admin','draw_winner',{})).draw.winner;
+    assert.equal(winner.id,'member');
+    assert.equal(winner.total,3);
+    assert.ok(winner.ticket >= 1 && winner.ticket <= 3);
+    await api('admin','draw_winner',{},409);
+    await api('admin','draw_cancel',{},409);
+    assert.deepEqual((await api('admin','state')).draw.winner,winner);
+    assert.deepEqual((await read()).draw.winner,{ticket:winner.ticket,total:3,won:true});
+  } finally { fs.writeFileSync(store,beforeDraw); }
   const renamed = await api('member','team_name',{name:'Команда теста'});
   assert.equal(renamed.team_display_name,'Команда теста');
   await api('member','team_chat',{text:'Привет!'});

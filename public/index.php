@@ -698,6 +698,11 @@ function view(array $data): array {
     $metrics = array_values(array_filter($data['metrics'], fn($metric) => $metric['user'] === $uid));
     $assignment = $admin ? null : pitStopAssignment($data, $user);
     $view = $user['pit_stop_view'] ?? [];
+    $draw = $data['draw'] ?? ['finalized'=>false];
+    if (!$admin && isset($draw['winner'])) {
+        $winner = $draw['winner'];
+        $draw['winner'] = ['ticket'=>$winner['ticket'], 'total'=>$winner['total'], 'won'=>$winner['id'] === $uid];
+    }
     $response = [
         'me' => [
             'id' => $uid,
@@ -735,7 +740,7 @@ function view(array $data): array {
             $m['from_user'] === $uid || ($m['recipient'] ?? null) === $uid || ($admin && empty($m['recipient'])))),
         'notices' => $data['notices'],
         'season' => $data['season'],
-        'draw' => $data['draw'],
+        'draw' => $draw,
         'questionnaire' => questionnaireStatus($data, $user),
         'journey_generation' => $data['questionnaire_config']['draft_generation'] ?? 'initial',
         'expert_application' => $data['expert_applications'][$user['id']] ?? null,
@@ -1339,7 +1344,34 @@ elseif ($action === 'chances' && $me['role'] === 'admin') {
     if (!$found) reply(['error'=>'Участник не найден'],404);
 }
 elseif($action==='draw'&&$me['role']==='admin'){if(!empty($d['draw']['finalized']))reply(['error'=>'Шансы уже финализированы'],422);$d['draw']['finalized']=true;$d['draw']['date']=date(DATE_ATOM);}
-elseif($action==='draw_cancel'&&$me['role']==='admin'){if(empty($d['draw']['finalized']))reply(['error'=>'Шансы еще не финализированы'],422);$d['draw']['finalized']=false;$d['draw']['date']=null;}
+elseif ($action === 'draw_cancel' && $me['role'] === 'admin') {
+    if (isset($d['draw']['winner'])) reply(['error'=>'Розыгрыш уже состоялся'],409);
+    if (empty($d['draw']['finalized'])) reply(['error'=>'Шансы еще не финализированы'],422);
+    $d['draw']['finalized'] = false;
+    $d['draw']['date'] = null;
+}
+elseif ($action === 'draw_winner' && $me['role'] === 'admin') {
+    if (empty($d['draw']['finalized'])) reply(['error'=>'Сначала зафиксируйте шансы'],409);
+    if (isset($d['draw']['winner'])) reply(['error'=>'Победитель уже выбран. Обновите страницу.'],409);
+    $total = 0;
+    $pool = [];
+    foreach ($d['users'] as $person) {
+        $count = (int)($person['chances'] ?? 0);
+        if ($person['role'] === 'admin' || $count <= 0) continue;
+        $total += $count;
+        $pool[$total] = $person;
+    }
+    if (!$total) reply(['error'=>'Нет билетов для розыгрыша'],422);
+    $ticket = random_int(1, $total);
+    foreach ($pool as $lastTicket => $person) {
+        if ($ticket > $lastTicket) continue;
+        $d['draw']['winner'] = [
+            'id'=>$person['id'], 'name'=>$person['name'], 'login'=>$person['login'] ?? '',
+            'ticket'=>$ticket, 'total'=>$total, 'date'=>date(DATE_ATOM)
+        ];
+        break;
+    }
+}
 elseif ($action === 'expert_question') {
     $id = $input['id'] ?? '';
     $q = trim((string)($input['question'] ?? ''));

@@ -647,7 +647,8 @@ async function fixture(screen, pattern) {
         const bottom=main.getBoundingClientRect().bottom-parseFloat(getComputedStyle(main).paddingBottom);
         const scroll=$('.prep-dashboard .prep-scroll');
         if(scroll.scrollHeight>scroll.clientHeight+1 || Math.abs(left.bottom-right.bottom)>1 ||
-           Math.abs(left.bottom-bottom)>1 || left.bottom<innerHeight*.99-1)
+           Math.abs(left.bottom-bottom)>1 || left.bottom<innerHeight*.95-1 ||
+           Math.abs(main.closest('.shell').getBoundingClientRect().bottom-left.bottom-innerHeight*.05)>1)
           throw Error('Dashboard columns do not fill the available height at '+innerWidth+'x'+innerHeight);
       };
       checkColumns();
@@ -708,9 +709,12 @@ async function fixture(screen, pattern) {
       throw Error('Expected route and personal achievements on home');
     const progressButton = ".nav [onclick=\"go('progress')\"]";
     const buttons=[...document.querySelectorAll('.section-bar .nav button')];
-    if(buttons.length!==5 || buttons.some(button=>button.offsetTop!==buttons[0].offsetTop ||
+    const columns = innerWidth <= 480 ? 3 : 6;
+    if(buttons.length!==6 || !buttons[5].textContent.includes('Лототрон') || buttons.some((button,i)=>button.offsetTop!==buttons[i-i%columns].offsetTop ||
        button.getBoundingClientRect().bottom>today.top || !button.offsetWidth))
       throw Error('Expected horizontal top navigation at '+innerWidth);
+    buttons[5].click();
+    if(tab!=='draw' || !$('.lottery') || $('.lottery .btn-primary'))throw Error('Expected member lottery');
     $('.section-bar '+progressButton).click();
     if(tab!=='progress' || !$('.section-bar '+progressButton).matches('[aria-current="page"]') ||
        !$('.home-tracker') || $('.prep'))throw Error('Expected tracker in progress');
@@ -749,6 +753,7 @@ async function fixture(screen, pattern) {
   tab=({home:'progress',calendar:'team',rename:'team',photo:'team',question:'experts',expert:'experts',people:'rating',avatars:'rating',answers:'admin'})[screen]||screen;
   ratingView=screen==='people'||screen==='avatars'?'people':'teams';
   ratingSeason=null;
+  if(screen==='draw') [state.users[0],state.users[1]]=[state.users[1],state.users[0]];
   if(screen==='rating' && variant==='history'){
     state.season='Движение';
     state.rating_history={nutrition:{title:'Питание',my_team:'Синяя',
@@ -801,10 +806,17 @@ async function fixture(screen, pattern) {
     const places=[...document.querySelectorAll('.race-place')].map(el=>el.textContent);
     if(places.length!==9 || places.slice(0,3).join()!=='P01,P01,P03') throw Error('Incorrect team places');
   }
-  if(screen==='people' && !variant){
-    const boards=[$('.race-person-progress'),$('.race-person-chances')];
+  if(screen==='draw' && ($('.race-person-progress') || !$('.race-person-chances .race-my-team .race-avatar') ||
+      document.querySelectorAll('.race-my-team .race-chance-cells .is-filled').length!==7 ||
+      [...document.querySelectorAll('.race-place')].some(place=>place.textContent!=='P01')))
+    throw Error('Expected only the chances board with shared first place');
+  if((screen==='people' || screen==='draw') && !variant){
+    const boards=screen==='draw'?[$('.race-person-chances')]:[$('.race-person-progress'),$('.race-person-chances')];
     const visible=board=>[...board.querySelectorAll('.race-position')].filter(row=>row.offsetHeight);
     const initial=boards.map(board=>visible(board).length);
+    if(screen==='draw' && innerWidth>950 &&
+       Math.abs($('.lottery').getBoundingClientRect().bottom - boards[0].querySelector('.race-standings-toggle').getBoundingClientRect().bottom)>1)
+      throw Error('Lottery and chances rating must end at the same height');
     for(const board of boards)board.querySelector('.race-standings-toggle').click();
     boards.forEach((board,i)=>{
       if(board.querySelector('.page-controls') || visible(board).length!==board.querySelectorAll('.race-position').length)
@@ -1412,6 +1424,25 @@ async function run(){
         return true;
       })()`);
     }
+    await call('Emulation.setDeviceMetricsOverride',{width:1366,height:850,mobile:false,deviceScaleFactor:1});
+    await evaluate(`(async()=>{
+      await fixture('home','Ж');
+      state.me.role='admin';
+      state.draw={finalized:true};
+      state.users=[{id:'2',role:'member',chances:3}];
+      go('draw');
+      const request=api, confirmDraw=window.confirm;
+      try {
+        window.confirm=()=>true;
+        api=async action=>{
+          if(action!=='draw_winner')throw Error(action);
+          return {...state,draw:{finalized:true,winner:{name:'Тест',login:'test',ticket:2,total:3,date:new Date()}}};
+        };
+        await runLottery($('.lottery .btn-primary'));
+        if($('.lottery strong')?.textContent!=='Тест' || $('.lottery button'))throw Error('Missing lottery result');
+      } finally { api=request; window.confirm=confirmDraw; }
+      return true;
+    })()`);
   }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='expert'){
     for(const width of [390,1366]){
