@@ -42,6 +42,8 @@ function setMarathonDates(array &$data, array $input): void {
         reply(['error'=>'Расписание изменилось. Обновите страницу.'], 409);
     }
     $starts = [];
+    $today = date('Y-m-d');
+    $unlock = ($input['unlock'] ?? false) === true;
     $previousEnd = null;
     foreach (MARATHON_SEASONS as $key => $title) {
         $value = $input['starts'][$key] ?? null;
@@ -51,8 +53,13 @@ function setMarathonDates(array &$data, array $input): void {
             reply(['error'=>"Укажите корректную дату начала сезона «{$title}»."], 422);
         }
         $old = $calendar['items'][$key]['start'];
-        if ($calendar['scheduled'] && $old !== $value && ($old <= date('Y-m-d') || $value < date('Y-m-d'))) {
-            reply(['error'=>'Можно менять только будущие сезоны. Новая дата должна быть не раньше сегодняшней.'], 409);
+        if ($calendar['scheduled'] && $old !== $value) {
+            if ($old <= $today && !$unlock) {
+                reply(['error'=>'Сначала отмените фиксацию дат начавшихся сезонов.'], 409);
+            }
+            if ($old > $today && $value < $today) {
+                reply(['error'=>'Новая дата будущего сезона должна быть не раньше сегодняшней.'], 409);
+            }
         }
         if ($previousEnd && $value <= $previousEnd) {
             reply(['error'=>"Сезон «{$title}» должен начаться после окончания предыдущего сезона."], 422);
@@ -60,10 +67,17 @@ function setMarathonDates(array &$data, array $input): void {
         $previousEnd = $date->modify('+20 days')->format('Y-m-d');
         $starts[$key] = $value;
     }
+    // Rebuild only affected snapshots, keeping other seasons' original rosters.
+    $rebuild = [];
+    foreach ($starts as $key => $start) {
+        if ($calendar['items'][$key]['start'] !== $start && isset($data['season_results'][$key])) {
+            $rebuild[$key] = true;
+        }
+    }
     // A single date from the legacy manual mode must not follow the active season.
     unset($data['season_start_date']);
     $data['season_start_dates'] = $starts;
-    advanceMarathon($data, marathonCalendar($data));
+    advanceMarathon($data, marathonCalendar($data), $rebuild);
 }
 
 function rankSeasonRows(array &$rows): void {
@@ -153,15 +167,20 @@ function marathonDue(array $data, array $calendar): bool {
     return $calendar['phase'] === 'finished' && !isset($data['season_results']['overall']);
 }
 
-function advanceMarathon(array &$data, array $calendar): void {
+function advanceMarathon(array &$data, array $calendar, array $rebuild = []): void {
     // Keep an old single-date override on its original season when switching.
     if (isset($data['season_start_date'])) {
         $key = seasonKey($data);
         $data['season_start_dates'][$key] = $calendar['items'][$key]['start'];
         unset($data['season_start_date']);
     }
+    if ($rebuild) unset($data['season_results']['overall']);
     foreach ($calendar['items'] as $key => $item) {
-        if ($item['status'] !== 'finished' || isset($data['season_results'][$key])) continue;
+        if (isset($data['season_results'][$key]) && !isset($rebuild[$key])) continue;
+        if ($item['status'] !== 'finished') {
+            unset($data['season_results'][$key]);
+            continue;
+        }
         $data['season_results'][$key] = archiveSeason($data, $key, $item);
     }
     $data['season'] = MARATHON_SEASONS[$calendar['current']];

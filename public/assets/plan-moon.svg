@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 138">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#f8ffe3"/><stop offset=".36" stop-color="#d8f6af" stop-opacity=".85"/><stop offset="1" stop-color="#d6f5ad" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx=".35" cy=".29" r=".72">
+      <stop stop-color="#fffdd5"/><stop offset=".35" stop-color="#eaf7ac"/><stop offset=".68" stop-color="#bbd477"/><stop offset=".9" stop-color="#718c3f"/><stop offset="1" stop-color="#384825"/>
+    </radialGradient>
+    <linearGradient id="rim" x2=".25" y2="1">
+      <stop stop-color="#ffffdc"/><stop offset=".58" stop-color="#d3e993"/><stop offset="1" stop-color="#566331"/>
+    </linearGradient>
+    <linearGradient id="inner" x2=".7" y2=".65">
+      <stop stop-color="#5a7132"/><stop offset=".55" stop-color="#91ad50"/><stop offset="1" stop-color="#fffbb4"/>
+    </linearGradient>
+    <path id="star" d="M0-14Q2-2 11 0Q2 2 0 14Q-2 2-11 0Q-2-2 0-14" fill="#fffddd" stroke="#f8ffc2" stroke-width="1.5"/>
+    <filter id="blur" x="-60%" width="220%" y="-100%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="arch" d="M59 102a91 91 0 0 1 182 0M76 102a74 74 0 0 1 148 0" stroke="#ecffbf" stroke-width="2" fill="none"/>
+  </defs>
+  <ellipse cx="150" cy="85" rx="149" ry="116" fill="url(#light)"/>
+  <use href="#arch" filter="url(#blur)"/><use href="#arch" opacity=".65"/>
+  <ellipse cx="150" cy="107" rx="138" ry="29" fill="url(#light)"/>
+  <ellipse cx="150" cy="127" rx="38" ry="5" filter="url(#blur)" opacity=".75"/>
+  <path d="M151 38C100 37 87 101 130 121C155 133 183 119 191 96Q192 92 188 93C149 107 127 65 152 42Q155 38 151 38" fill="url(#inner)"/>
+  <path d="M150 38C124 38 104 57 105 82C106 130 171 142 190 96C147 115 118 66 150 38Z" fill="url(#moon)" stroke="url(#rim)" stroke-width="1.7"/>
+  <path d="M111 90C105 66 122 43 145 41Q112 52 111 90" fill="#ffffdd" opacity=".8"/>
+  <path d="M135 82Q152 116 188 97Q148 121 135 82" fill="#fcffcd" opacity=".75"/>
+  <g transform="translate(165 69)">
+    <use href="#star" filter="url(#blur)"/><use href="#star"/>
+    <use href="#star" transform="translate(20 -20) scale(.55)"/>
+    <use href="#star" transform="translate(27 9) scale(.38)"/>
+  </g>
+</svg>

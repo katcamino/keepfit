@@ -89,6 +89,7 @@ function seasonAdmin() {
   const plan = state.marathon;
   if (!plan) return '';
   const status = {unset:'Дата не задана',planned:'Запланирован',active:'Идет сейчас',finished:'Завершен'};
+  const hasLocked = plan.scheduled && plan.items.nutrition.start <= state.today;
   const fields = Object.entries(plan.items).map(([key,item], i) => {
     const locked = plan.scheduled && item.start <= state.today;
     return `<div class="season-field">
@@ -103,9 +104,10 @@ function seasonAdmin() {
     <p>${plan.scheduled ? seasonStatus() || esc(state.season)+' — день '+state.season_day+' из 21' : 'Автоматическое расписание еще не настроено.'}</p>
     <p class="small muted">Каждый сезон длится 21 день. Можно оставить перерыв между сезонами. Часовой пояс — ${esc(plan.timezone)}.</p>
     <div class="season-grid">${fields}</div>
-    ${plan.scheduled ? '<p class="small muted">Даты начавшихся сезонов зафиксированы.</p>' : ''}
+    ${hasLocked ? '<p class="small muted" data-lock-note>Даты начавшихся сезонов зафиксированы.</p>' : ''}
     <div class="season-actions">
-      ${plan.scheduled && plan.items.recovery.start <= state.today ? '' : '<button type="submit" class="btn-primary">Сохранить расписание</button>'}
+      <button type="submit" class="btn-primary">Сохранить расписание</button>
+      ${hasLocked ? '<button type="button" class="btn-secondary" data-unlock>Отменить фиксацию</button>' : ''}
       <span role="status" class="small"></span>
     </div>
   </form>
@@ -119,12 +121,16 @@ function bindSeasonAdmin() {
   if (!form) return;
   const {marathon:plan, today} = state;
   const inputs = [...form.querySelectorAll('input')];
+  const locked = inputs.filter(input => input.disabled);
+  const button = form.querySelector('[type=submit]');
+  const unlock = form.querySelector('[data-unlock]');
+  let unlocked = false;
   const message = form.querySelector('[role=status]');
   function preview(fill) {
     let previous = '';
     message.textContent = '';
     for (const input of inputs) {
-      const min = previous || (plan.scheduled ? today : '');
+      const min = plan.scheduled && !locked.includes(input) && previous < today ? today : previous;
       input.min = input.disabled ? '' : min;
       if (fill && !input.value && previous) input.value = previous;
       const start = input.value;
@@ -133,6 +139,20 @@ function bindSeasonAdmin() {
       previous = start && homeDay(homeDate(start,21));
     }
   }
+  button.hidden = locked.length === inputs.length;
+  if (unlock) unlock.onclick = () => {
+    unlocked = !unlocked;
+    for (const input of locked) {
+      input.disabled = !unlocked;
+      if (!unlocked) input.value = plan.items[input.name].start;
+    }
+    button.hidden = inputs.every(input => input.disabled);
+    unlock.textContent = unlocked ? 'Вернуть фиксацию' : 'Отменить фиксацию';
+    form.querySelector('[data-lock-note]').textContent = unlocked
+      ? 'После сохранения даты начавшихся сезонов снова зафиксируются.'
+      : 'Даты начавшихся сезонов зафиксированы.';
+    preview(false);
+  };
   preview(false);
   form.oninput = () => preview(false);
   form.onchange = event => preview(event.target === inputs[0] && !plan.scheduled);
@@ -140,13 +160,19 @@ function bindSeasonAdmin() {
     event.preventDefault();
     const starts = Object.fromEntries(inputs.map(input => [input.name,input.value]));
     if (!plan.scheduled && starts.nutrition <= today &&
-        !confirm('1-й сезон уже начинается или прошел. В зачет попадут имеющиеся отметки за выбранные даты. Даты начавшихся сезонов нельзя будет изменить. Сохранить?')) return;
-    if (plan.scheduled && inputs.some(input => !input.disabled && input.value === today) &&
-        !confirm('Сезон начнется сегодня. Изменить дату после сохранения нельзя. Продолжить?')) return;
-    const button = form.querySelector('button');
+        !confirm('В зачет попадут имеющиеся отметки за выбранные даты. Сохранить?')) return;
+    const changed = locked.filter(input => input.value !== plan.items[input.name].start);
+    if (changed.length) {
+      const warning = changed.some(input => plan.items[input.name].status === 'finished')
+        ? 'Итоги изменённых сезонов и марафона будут пересчитаны по текущим отметкам и составам команд. Если финиш ещё впереди, отчёт появится после него.'
+        : 'В зачёт попадут только отметки за новые даты.';
+      if (!confirm(warning + ' Сохранить расписание?')) return;
+    } else if (plan.scheduled && inputs.some(input => !locked.includes(input) && input.value === today) &&
+        !confirm('Сезон начнется сегодня. Продолжить?')) return;
     button.disabled = true;
+    if (unlock) unlock.disabled = true;
     try {
-      const updated = await api('season_schedule',{starts, revision:plan.revision});
+      const updated = await api('season_schedule',{starts, revision:plan.revision, unlock:unlocked && changed.length > 0});
       if (!form.isConnected) return;
       delete form.dataset.edited;
       adminDrafts.delete(draftKey(form));
@@ -157,6 +183,7 @@ function bindSeasonAdmin() {
       $('#season-schedule [role=status]').textContent = 'Расписание сохранено';
     } catch (error) {
       button.disabled = false;
+      if (unlock) unlock.disabled = false;
       message.textContent = error.message;
     }
   };
@@ -1928,7 +1955,7 @@ function openDashboard(data) {
   syncExpertDraft();
   ratingView = 'teams';
   ratingSeason = null;
-  tab = 'home';
+  tab = data.me.role === 'admin' ? 'admin' : 'home';
 }
 
 function showRatingView(view) {
@@ -2506,7 +2533,7 @@ function bindTeam() {
         goal = directionLabel({directions: goals}, key);
         if (goal) break;
       }
-      const title = direction ? 'Браво! У вас общая цель!' : goal ? 'Общая цель' : '';
+      const title = direction ? 'Браво! У вас общая цель!' : goal ? 'Кажется, что вы движетесь в одном направлении' : '';
       const value = direction || goal || (goals == null ? 'Пока нет данных' : 'Пока нет совпадений');
       button.innerHTML = `<span class="team-match"><small>${esc(member.name)}</small>
         ${title ? `<span>${title}</span>` : ''}<strong>${esc(value)}</strong>
@@ -2639,7 +2666,9 @@ function questionnaireConfirmation() {
     <a href="${questionnaireEditPath}">Изменить ответы</a>`);
 }
 
-function page(){const u=state.me;if(tab==='home')return preparationPage();
+function page(){
+  const u = state.me;
+  if (tab === 'home' && state.questionnaire.answers) return preparationPage();
 if(tab==='progress')return progressPage();
 if(tab==='rating')return ratingPage();
 if(tab==='team')return teamPage();
@@ -3857,6 +3886,7 @@ function bindQuestionnaire() {
     try {
       await flow.pending;
       state = await api('questionnaire_save', {answers: flow.answers, owner: flow.owner, generation: flow.generation, screens: flow.screens, screen_ms: flow.screenMs});
+      collapsedRouteSeason = null;
       try {
         const key = qDraftKey(flow.owner);
         const local = JSON.parse(localStorage.getItem(key));
@@ -4454,14 +4484,13 @@ const planPencil = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 </svg>`;
 
 function actionEditDeadline(key) {
-  if (key === 'nutrition') return 'закрытия сбора анкет или начала сезона';
   const start = state.marathon?.items?.[key]?.start;
-  if (!start) return 'начала сезона';
+  if (!start) return 'Первый день сезона';
   const zone = state.marathon.timezone;
   const label = zone === 'Europe/Moscow' ? 'мск' : zone;
   const date = homeDate(start).toLocaleDateString('ru-RU', {day:'numeric', month:'long', timeZone:'UTC'});
-  const deadline = '00:00 ' + date + (label ? ' (' + label + ')' : '');
-  return `<time datetime="${esc(start)}T00:00" title="${esc(deadline)}" aria-label="${esc(deadline)}">${date}</time>`;
+  const deadline = 'До конца дня ' + date + (label ? ' (' + label + ')' : '');
+  return `<time datetime="${esc(start)}" title="${esc(deadline)}" aria-label="${esc(deadline)}">${date}</time>`;
 }
 
 function routeIcon(key) {
@@ -4502,16 +4531,16 @@ async function toggleMaintenance(button) {
   }
 }
 
-let expandedRouteSeason = null;
+let collapsedRouteSeason = null;
 
 function routeSeasonIndex() {
   return Math.max(0, qKeys.indexOf(state.season_key));
 }
 
 function toggleRouteSeasons(button) {
-  expandedRouteSeason = button.getAttribute('aria-expanded') === 'true' ? null : routeSeasonIndex();
+  collapsedRouteSeason = button.getAttribute('aria-expanded') === 'true' ? routeSeasonIndex() : null;
   const section = button.closest('section');
-  button.closest('.prep-scroll').outerHTML = preparationRoute(state.questionnaire.answers);
+  section.innerHTML = preparationRoute(state.questionnaire.answers);
   section.querySelector('.prep-seasons-toggle').focus({preventScroll:true});
 }
 
@@ -4521,8 +4550,8 @@ function preparationRoute(answers) {
   const habits = [];
   const rows = qReportRows(answers);
   const current = routeSeasonIndex();
-  if (expandedRouteSeason !== current) expandedRouteSeason = null;
-  const compact = expandedRouteSeason === null;
+  if (collapsedRouteSeason !== current) collapsedRouteSeason = null;
+  const compact = collapsedRouteSeason !== null;
   const indexes = rows.map((_, i) => i);
   const others = indexes.filter(i => i !== current).map(i => i + 1).join(' и ');
   const seasons = (compact ? [current] : indexes).map(index => {
@@ -4533,19 +4562,20 @@ function preparationRoute(answers) {
     const habit = main ? readable(habitTitle(main), season + ' · Основная привычка', 38)
       : tracker === 'Нет' ? 'Без трекера' : 'Привычка не выбрана';
     const locked = state.questionnaire.locked_seasons?.includes(key);
-    function addHabit(content, active = true, id, label, primary = false) {
-      habits.push({key, index, content, active, id, label, primary});
+    const actionLocked = state.questionnaire.locked_action_seasons?.includes(key);
+    function addHabit(content, active = true, id, label, primary = false, position) {
+      habits.push({key, index, content, active, id, label, primary, position});
     }
     items.forEach(({id, name, scored}, position) => {
       const action = state.questionnaire.plan?.[key]?.[id]?.action;
-      const status = locked ? 'Посмотреть план' : action ? 'Изменить действие' : 'Действие не выбрано';
+      const status = actionLocked ? 'Посмотреть план' : action ? 'Изменить действие' : 'Действие не выбрано';
       const primary = scored ?? position === 0;
       const label = [season, action || name, status].join(' · ');
       const pick = `<button type="button" class="prep-link prep-pick${action ? ' prep-saved' : ''}"
         onclick="showPreparationGoals('${key}', ${position})"
-        aria-label="${esc(label)}">${action ? `<span>${esc(action)}</span>${locked ? '' : planPencil}` : status}</button>`;
+        aria-label="${esc(label)}">${action ? `<span>${esc(action)}</span>${actionLocked ? '' : planPencil}` : status}</button>`;
       const direction = position ? readable(habitTitle(name), season + ' · Привычка', 38) : habit;
-      addHabit(action ? pick : `<span>${direction} · </span>${pick}`, true, id, action || name, primary);
+      addHabit(action ? pick : `<span>${direction}${compact ? '' : ' · '}</span>${pick}`, true, id, action || name, primary, position);
     });
     if (!items.length) addHabit(habit, !!main, undefined, main, !!main);
     if (items.length < 2 && additional) {
@@ -4561,7 +4591,7 @@ function preparationRoute(answers) {
       range = first.getUTCMonth() === last.getUTCMonth() ? dates.formatRange(first, last)
         : `${dates.format(first)} – ${dates.format(last)}`;
     }
-    return {key, index, season, range, locked, tracking:tracker !== 'Нет'};
+    return {key, index, season, range, locked, actionLocked, tracking:tracker !== 'Нет'};
   });
   function included(h, i) {
     return h.active && seasons[i].index >= h.index && seasons[i].tracking &&
@@ -4570,6 +4600,11 @@ function preparationRoute(answers) {
   function phase(h, i) {
     const {tracking, locked, season, index} = seasons[i];
     if (!h.active || index < h.index || !tracking) return '–';
+    if (compact && h.position != null) {
+      return `<button type="button" class="prep-learn" aria-haspopup="dialog"
+        aria-label="Освоение · Открыть план · ${esc(h.label)}"
+        onclick="showPreparationGoals('${h.key}', ${h.position})">Освоение</button>`;
+    }
     if (index === h.index) return '<span class="prep-learn">Освоение</span>';
     const on = included(h, i);
     if (locked || !h.id) return on ? '<span class="prep-keep">Поддержание</span>' : '–';
@@ -4578,6 +4613,10 @@ function preparationRoute(answers) {
       title="${title}" aria-label="${esc([title, h.label, season].join(' · '))}"
       onclick="toggleMaintenance(this)">${on ? 'Поддержание' : 'Вернуть'}<svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h12M8 2v12"/></svg></button>`;
   }
+  const count = i => habits.filter(h => included(h, i)).length;
+  const deadline = ({key, actionLocked}) => actionLocked ? 'Срок истек' : actionEditDeadline(key);
+  const role = h => h.active && h.primary ? '<span class="prep-role">идет в зачет</span>' : '';
+  const edit = state.questionnaire.can_edit ? `<a href="${questionnaireEditPath}">Изменить маршрут</a>` : 'Срок редактирования анкеты истек.';
   return `<div class="prep-scroll" role="region" aria-labelledby="prep-route-title" tabindex="0">
     <table class="prep-route${compact ? ' is-compact' : ''}" aria-label="Привычки по сезонам">
       <thead><tr><th scope="col" aria-label="Регулярные действия">
@@ -4598,19 +4637,26 @@ function preparationRoute(answers) {
           <th scope="row" class="prep-setting">
             <div class="prep-setting-line">
               <div>${h.content}</div>
-              ${h.active && h.primary ? '<span class="prep-role">идет в зачет</span>' : ''}
+              ${compact ? '' : role(h)}
             </div>
           </th>
-          ${seasons.map((_, i) => `<td>${phase(h, i)}</td>`).join('')}
+          ${seasons.map((_, i) => `<td>${compact ? role(h) : ''}${phase(h, i)}</td>`).join('')}
         </tr>`).join('')}
       </tbody>`).join('')}
-      <tfoot>
+      ${compact ? '' : `<tfoot>
         <tr><th scope="row">Всего привычек</th>${seasons.map((_, i) =>
-          `<td><strong>${habits.filter(h => included(h, i)).length}</strong></td>`).join('')}</tr>
-        <tr><th scope="row">Можно изменить до</th>${seasons.map(({key, locked}) =>
-          `<td>${locked ? 'Срок истек' : actionEditDeadline(key)}</td>`).join('')}</tr>
-      </tfoot>
+          `<td><strong>${count(i)}</strong></td>`).join('')}</tr>
+        <tr><th scope="row">Последний день правки действий</th>${seasons.map(s =>
+          `<td>${deadline(s)}</td>`).join('')}</tr>
+      </tfoot>`}
     </table>
+  </div>
+  <div class="prep-survey${compact ? ' prep-route-summary' : ''}">
+    ${compact ? `<div>${teamIcon('M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5')}
+      <span>Всего привычек<strong>${count(0)}</strong></span></div>
+    <div>${teamIcon(progressIcons.calendar)}
+      <span>Последний день правки действий<strong>${deadline(seasons[0])}</strong></span></div>
+    <div>${edit}</div>` : edit}
   </div>`;
 }
 
@@ -4658,7 +4704,7 @@ function dashboardAchievements() {
 
 function preparationPage() {
   trackJourney('prep');
-  const {answers = {}, can_edit: editable} = state.questionnaire;
+  const {answers = {}} = state.questionnaire;
   const firstName = (state.me.name?.trim() || answers.name?.trim() || '').split(/\s+/)[0];
   const {steps, hasActions, count, total, label, ready} = preparationProgress();
   const teamsApproved = state.distribution?.status === 'approved';
@@ -4705,21 +4751,18 @@ function preparationPage() {
       ${dashboard && !waiting ? `<div class="prep-today"><h1 id="prep-title">${state.today > state.habit_check_end ? 'Итоги сезона' : 'Твои привычки на сегодня'}</h1>
         <time datetime="${state.today}">${teamIcon(progressIcons.calendar)}${homeDateLabel.format(homeDate(state.today))}</time></div>
         ${tracker ? '' : '<p>В этом сезоне ежедневные отметки не нужны.</p>'}` : `<div class="prep-summary" role="status">
-        <span>Подготовка к старту</span><strong><b>${label}</b> шагов</strong>
+        <strong><b>${label}</b> шагов</strong>
         <progress aria-label="Выполнено шагов" aria-valuetext="${label}. ${steps.filter(step => step.done).map(step => step.title).join('. ')}" value="${count}" max="${total}"></progress>
       </div>
       <h1 id="prep-title">${next}</h1>
       <p>${description}</p>`}
       ${tracker}
-      ${ready ? '' : `<button class="prep-action" onclick="showPreparationGoals()">${hasActions ? 'Настроить ежедневные действия' : 'Открыть план'} →</button>`}
+      ${ready ? '' : `<button class="prep-action${hasActions ? ' prep-action--pulse' : ''}" onclick="showPreparationGoals()">${hasActions ? 'Настроить ежедневные действия' : 'Открыть план'} →</button>`}
       ${!ready && hasActions ? '<small>После этого твоя подготовка к программе будет завершена.</small>' : ''}
     </div>
   </section>
   <section aria-labelledby="prep-route-title">
     ${preparationRoute(answers)}
-    <div class="prep-survey">
-      ${editable ? `<a href="${questionnaireEditPath}">Изменить маршрут</a>` : 'Срок редактирования анкеты истек.'}
-    </div>
   </section>
   ${dashboard ? `<div class="prep-sidebar">${dashboardProgress()}` : ''}
   ${assigned ? dashboardAchievements() : `<section class="prep-team" aria-labelledby="prep-team-title">
@@ -4760,36 +4803,28 @@ function preparationDialog(task, title, body, label) {
   };
 }
 
-function planIcon(key, position) {
-  const paths = {
-    nutrition: [
-      'M4 3v6a4 4 0 0 0 8 0V3M8 3v18M4 8h8M20 21V3c-4 0-5 5-5 11h5',
-      'M2 11h20a10 9 0 0 1-20 0ZM8 21h8M8 8c2-2-2-3 0-5M12 8c2-2-2-3 0-5M16 8c2-2-2-3 0-5',
-      'M5 18C0 6 11 5 21 3c-1 12-5 19-16 15ZM3 21Q8 13 16 9'
-    ],
-    movement: ['M2 12h5l3-9 4 18 3-9h5'],
-    recovery: ['M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z']
-  };
-  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-    stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[key][position] || paths[key][0]}"/></svg>`;
+function planIcon(key) {
+  const icons = {nutrition: 'bowl', movement: 'shoe', recovery: 'moon'};
+  return `<img src="${basePath}assets/plan-${icons[key]}.svg" alt="">`;
 }
 
-function showPreparationGoals(seasonKey, position = 0) {
+function showPreparationGoals(seasonKey, position = 0, priorSteps = []) {
   trackJourney('plan');
-  const {answers, plan_habits, plan, locked_seasons = [], draft_generation: generation} = state.questionnaire;
+  const {answers, plan_habits, plan, locked_action_seasons = [], draft_generation: generation} = state.questionnaire;
   const owner = state.me.id;
   const seasons = qKeys.filter(key => plan_habits?.[key]?.length);
   const current = seasonKey || seasons[0];
   const next = seasons[seasons.indexOf(current) + 1];
+  const actionText = entry => entry && [entry.action, entry.amount, entry.when, entry.frequency].filter(Boolean).join(' · ');
   const sections = qReportRows(answers).map(({season, goal}, index) => {
     const key = qKeys[index];
     if (!current) return `<p class="plan-empty">${season} · ${esc(goal)} · Без трекера</p>`;
     if (key !== current) return '';
-    const locked = locked_seasons.includes(key);
+    const locked = locked_action_seasons.includes(key);
     const options = Object.values(qHabitCatalog[key] || {}).flat();
     const cards = (plan_habits?.[key] || []).map(({id, name, scored}, position) => {
       const saved = plan?.[key]?.[id];
-      const previous = saved && [saved.action, saved.amount, saved.when].filter(Boolean).join(' · ');
+      const previous = actionText(saved);
       const suggestions = options.find(h => 'personal-' + h.id === id)?.actions || [];
       const group = 'choice-' + key + '-' + position;
       const selected = previous ? suggestions.indexOf(previous) : suggestions.length ? 0 : -1;
@@ -4800,45 +4835,45 @@ function showPreparationGoals(seasonKey, position = 0) {
         <div>${isCustom ? `<label for="${group}-${value}">Свой вариант</label>` : ''}
           <textarea rows="1" maxlength="266" aria-label="${isCustom ? 'Свое действие' : 'Изменить вариант ' + (value + 1)}"
             ${isCustom ? `aria-describedby="${group}-hint"` : ''}
-            placeholder="${isCustom ? 'Например, гулять 15 минут после обеда' : 'Напиши свое действие…'}">${esc(text)}</textarea>
-          ${isCustom ? `<small id="${group}-hint">Укажи, как часто или в какой момент дня будешь это делать.</small>` : ''}
+            placeholder="${isCustom ? 'Например, каждый день гулять 15 минут после обеда' : 'Напиши свое действие…'}">${esc(text)}</textarea>
+          ${isCustom ? `<small id="${group}-hint">Если уместно, укажи частоту и время суток.</small>` : ''}
         </div></div>`;
       return `<fieldset data-season="${key}" data-id="${esc(id)}" ${locked ? 'disabled' : ''} aria-labelledby="${group}-title">
         <div class="plan-tab"><b>${season}</b> · Сезон ${index + 1}${plan_habits[key].length > 1 ? scored === false ? ' · Дополнительная' : ' · Основная' : ''}</div>
         <div class="plan-body">
-          <h3 id="${group}-title">${planIcon(key, position)}${esc(name.replace(/\.$/, ''))}</h3>
+          <h3 id="${group}-title">${planIcon(key)}<span>${esc(name.replace(/\.$/, ''))}</span></h3>
           ${locked ? '' : `<button type="button" class="plan-edit" aria-label="Изменить выбранное действие">${planPencil}</button>`}
           <div class="plan-options">
-            ${locked ? '' : `
+            ${locked ? `<output>${esc(previous || name)}</output>` : `
+            <div class="plan-choices">
               <strong>Что именно ты будешь делать?</strong>
               ${suggestions.map((text, i) => choice(i, text, false)).join('')}
               ${choice(-1, custom, true)}
-              <label class="plan-frequency">Как часто? (необязательно)
-                <input class="field-input" maxlength="80" placeholder="Например, по будням" value="${esc(saved?.frequency)}">
-              </label>
+            </div>
+            <div class="plan-result">
+              <strong>Твоё действие</strong>
+              <output>${esc(previous || name)}</output>
               <div class="plan-save">
                 <button type="button">Сохранить ответ</button>
                 <span role="status"></span>
-              </div>`}
-            <output ${locked ? '' : 'class="race-sr-only"'}>${esc([previous || name, saved?.frequency].filter(Boolean).join(' · '))}</output>
+              </div>
+            </div>`}
           </div>
         </div>
       </fieldset>`;
     }).join('');
     return `<div class="plan-season">${cards}</div>`;
   }).join('');
-  const readOnly = locked_seasons.includes(current);
+  const readOnly = locked_action_seasons.includes(current);
   const dialog = showModal(readOnly ? 'Мои ежедневные <em>действия</em>' : 'Настрой свои ежедневные <em>действия</em>', `
     <p class="plan-intro">${readOnly
-      ? (current === 'nutrition' && state.questionnaire.globally_closed
-        ? 'Сбор анкет завершен. Действия первого сезона изменить нельзя.'
-        : 'Сезон уже начался. Изменить действия нельзя.')
-      : 'Для каждой привычки выбери действие на каждый день или напиши свое.'}</p>
+      ? 'Срок изменения действий этого сезона истёк.'
+      : 'Выбери действие или напиши своё. Частоту и время можно изменить в тексте.'}</p>
     <div class="plan-tips">
       <details class="plan-tip">
         <summary>Как сформулировать действие?</summary>
-        <p>Напиши, что и сколько будешь делать. Укажи, как часто или в какой момент дня. Например, «Гулять 15 минут после обеда».</p>
-        <p>Менять действия можно до начала соответствующего сезона. Для первого сезона редактирование также закрывается при завершении сбора анкет.</p>
+        <p>Напиши, что, когда и как часто будешь делать. Например, «Каждое утро делать зарядку 5 минут» или «Раз в 2 дня после обеда гулять 15 минут».</p>
+        <p>Действия можно менять до конца первого дня каждого сезона.</p>
       </details>
       <button type="button" aria-haspopup="dialog">А если я хочу выполнять действие не каждый день?</button>
     </div>
@@ -4849,8 +4884,10 @@ function showPreparationGoals(seasonKey, position = 0) {
     </dialog>
     <form class="habit-plan">
       <div class="plan-grid">${sections}</div>
-      ${next && current === 'nutrition' && !locked_seasons.includes(current) ? `<div class="plan-note">
-        <strong>Для старта достаточно настроить первый сезон</strong>
+      ${next && current === 'nutrition' && !locked_action_seasons.includes(current) ? `<div class="plan-note">
+        <strong><svg viewBox="0 0 32 28" fill="currentColor" aria-hidden="true">
+          <path transform="translate(8 2) skewX(-15)" d="M0 25V0h22v17H2v8zM2 1v5h5V1zm10 0v5h5V1zM7 6v5h5V6zm10 0v5h5V6zM2 11v5h5v-5zm10 0v5h5v-5z" fill-rule="evenodd"/>
+        </svg>Для старта достаточно настроить первый сезон</strong>
         <span>Действия для следующих сезонов можно выбрать позже в личном кабинете.</span>
       </div>` : ''}
       <p role="alert"></p>
@@ -4860,6 +4897,15 @@ function showPreparationGoals(seasonKey, position = 0) {
       </div>
     </form>`, '×', 'plan-dialog');
   dialog.querySelector(':scope > form[method="dialog"] button').setAttribute('aria-label', 'Закрыть');
+  const back = document.createElement('button');
+  back.className = 'plan-back';
+  back.textContent = '← Назад';
+  back.onclick = () => {
+    dialog.close();
+    if (priorSteps.length) showPreparationGoals(priorSteps.at(-1), 0, priorSteps.slice(0, -1));
+  };
+  dialog.prepend(back);
+  dialog.focus();
   const schedule = dialog.querySelector('.plan-schedule');
   dialog.querySelector('.plan-tips > button').onclick = () => schedule.showModal();
   schedule.onclick = event => {
@@ -4870,10 +4916,12 @@ function showPreparationGoals(seasonKey, position = 0) {
   const cards = [...form.querySelectorAll('fieldset:not(:disabled)')];
   const saveButtons = form.querySelectorAll('.plan-save button, .plan-footer button');
   let saving = false;
-  const read = card => ({
-    action: card.querySelector('.plan-choice:has(:checked) textarea').value.trim(),
-    frequency: card.querySelector('.plan-frequency input').value.trim()
-  });
+  const read = card => {
+    const action = card.querySelector('.plan-choice:has(:checked) textarea').value.trim();
+    const {season, id} = card.dataset;
+    const original = plan?.[season]?.[id];
+    return original?.frequency && action === actionText(original) ? original : {action};
+  };
   for (const card of cards) {
     const {season, id} = card.dataset;
     const save = card.querySelector('.plan-save button');
@@ -4893,9 +4941,9 @@ function showPreparationGoals(seasonKey, position = 0) {
           field.style.height = field.scrollHeight + 2 + 'px';
         }
       }
-      const {action, frequency} = read(card);
+      const action = actionText(read(card));
       card.querySelector('output').textContent = action;
-      save.hidden = action === saved?.action && frequency === saved.frequency;
+      save.hidden = action === actionText(saved);
       status.textContent = save.hidden ? '✓ Ответ сохранен' : 'Ответ не сохранен';
     };
     save.onclick = async () => {
@@ -4930,7 +4978,7 @@ function showPreparationGoals(seasonKey, position = 0) {
     card.oninput = update;
     update();
   }
-  if (seasonKey) {
+  if (seasonKey && !priorSteps.length) {
     const target = [...form.querySelectorAll('fieldset')].filter(card => card.dataset.season === seasonKey)[position];
     target?.scrollIntoView({block: 'start'});
     if (target && plan?.[seasonKey]?.[target.dataset.id]?.action) target.querySelector('.plan-edit')?.click();
@@ -4948,14 +4996,14 @@ function showPreparationGoals(seasonKey, position = 0) {
     }
     saveButtons.forEach(button => button.disabled = true);
     try {
-      if (cards.length || !seasons.length || seasons.every(key => locked_seasons.includes(key))) {
+      if (cards.length || !seasons.length || seasons.every(key => locked_action_seasons.includes(key))) {
         state = await api('preparation_confirm', {owner, generation, task:'goal', plan:updates});
       }
       const open = dialog.open;
       dialog.close();
       if (!open || advance) render();
       else go('home');
-      if (open && advance) showPreparationGoals(next);
+      if (open && advance) showPreparationGoals(next, 0, [...priorSteps, current]);
     } catch (error) {
       form.querySelector('[role=alert]').textContent = error.message;
       saveButtons.forEach(button => button.disabled = false);
@@ -5168,6 +5216,13 @@ async function exportExpertApplications(button) {
   }
 }
 
+async function deleteExpertApplication(button) {
+  const {id, submittedAt, name} = button.dataset;
+  if (!confirm(`Удалить анкету эксперта «${name}»? Восстановить её будет нельзя. Основная анкета и профиль эксперта сохранятся.`)) return;
+  button.disabled = true;
+  await act('expert_application_delete', {id, submittedAt});
+}
+
 function expertApplicationsAdmin() {
   const rows = expertApplicationRows();
   if (!rows.length) return card('Анкеты экспертов', '<p class="muted">Заявок пока нет.</p>');
@@ -5182,6 +5237,9 @@ function expertApplicationsAdmin() {
       ${state.experts.some(x=>String(x.user_id)===entry.id) ? '<span class="muted">Профиль эксперта создан</span>' :
         `<button class="btn-secondary" data-id="${esc(entry.id)}" onclick="prepareExpert(this.dataset.id)">Подготовить назначение</button>`}
       <b>Рекомендации коллег</b><p>${esc(entry.recommendations || 'Нет рекомендаций')}</p>
+      <button type="button" class="btn-secondary btn-danger" data-id="${esc(entry.id)}"
+        data-name="${esc(entry.name || entry.id)}" data-submitted-at="${esc(entry.updated_at)}"
+        onclick="deleteExpertApplication(this)">Удалить анкету</button>
     </details>`;
   }).join(''));
 }

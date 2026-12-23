@@ -40,6 +40,7 @@ async function evaluate(expression) {
 }
 
 async function fixture(screen, pattern) {
+  collapsedRouteSeason=null;
   const [page,variant,selection]=screen.split(':');
   screen=page;
   document.querySelectorAll('dialog[open]').forEach(d=>d.close());
@@ -211,6 +212,7 @@ async function fixture(screen, pattern) {
     tab='home';
     if(variant==='ready'){
       state.season_day=0;
+      state.questionnaire.answers=answers;
       state.questionnaire.preparation={goal:true,rules:true};
       render();
       if(!document.querySelector('.prep-summary')?.textContent.includes('3 из 3'))
@@ -261,20 +263,24 @@ async function fixture(screen, pattern) {
        document.querySelector('.main').offsetWidth !== document.querySelector('.layout').clientWidth)
       throw Error('Expected full-width preparation with logout in header');
     if(!variant){
-      document.querySelector('.prep-seasons-toggle[aria-expanded="true"]')?.click();
       for(const index of [0,1,2,0]){
         state.season_key=qKeys[index];
         render();
+        const others=['2 и 3','1 и 3','1 и 2'][index];
+        const collapse=document.querySelector('.prep-seasons-toggle');
+        if(collapse.getClientRects().length) throw Error('Season toggle should be hidden');
+        if(document.querySelectorAll('.prep-season').length!==3 || collapse.ariaExpanded!=='true' ||
+           collapse.textContent.trim()!=='Скрыть '+others+' сезоны')
+          throw Error('Expected all seasons by default: '+state.season_key);
+        collapse.click();
+        render();
         const table=document.querySelector('.prep-route');
         const toggle=table.querySelector('.prep-seasons-toggle');
-        const others=['2 и 3','1 и 3','1 и 2'][index];
         if(table.tBodies.length!==1 || table.querySelector('.prep-season small').textContent!=='Сезон '+(index+1) ||
            table.querySelector('[data-origin]').dataset.origin!==state.season_key ||
            !table.querySelector('.prep-learn') || toggle.ariaExpanded!=='false' ||
            toggle.textContent.trim()!=='Показать '+others+' сезоны')
-          throw Error('Expected only the current season by default: '+state.season_key);
-        toggle.click();
-        if(document.querySelectorAll('.prep-season').length!==3)throw Error('Missing seasons');
+          throw Error('Expected only the current season after collapsing: '+state.season_key);
       }
     }
     document.querySelector('.prep-seasons-toggle[aria-expanded="false"]')?.click();
@@ -399,7 +405,7 @@ async function fixture(screen, pattern) {
       state.questionnaire.plan_habits={movement:[...movement,
         {id:'walk',name:'Гулять',scored:false},{id:'run',name:'Бегать',scored:false}]};
       state.questionnaire.plan={movement:{walk:{action:'Гулять после обеда'}}};
-      state.questionnaire.plan.movement[movement[0].id]={action:'Сделать растяжку'};
+      state.questionnaire.plan.movement[movement[0].id]={action:'Сделать растяжку',frequency:'По вечерам'};
       state.marathon.items.movement={status:'planned',title:'Движение',start:'2027-01-27'};
       state.marathon.timezone='Europe/Moscow';
       render();
@@ -413,7 +419,7 @@ async function fixture(screen, pattern) {
          rows[1].querySelector('.prep-role') || rows[2].querySelector('.prep-role') ||
          rows[1].querySelector('.prep-saved')?.textContent.trim()!=='Гулять после обеда' ||
          step.querySelectorAll('.prep-saved svg').length!==2 ||
-         step.querySelector('tfoot tr:last-child td:nth-child(3) time')?.title!=='00:00 27 января (мск)' ||
+         step.querySelector('tfoot tr:last-child td:nth-child(3) time')?.title!=='До конца дня 27 января (мск)' ||
          step.querySelector('tfoot tr:last-child td:nth-child(3)')?.textContent!=='27 января' ||
          getComputedStyle(rows[0].querySelector('.prep-saved')).fontWeight!=='600' ||
          getComputedStyle(rows[1].querySelector('.prep-saved')).fontWeight!=='600' ||
@@ -427,6 +433,8 @@ async function fixture(screen, pattern) {
       const cards=[...editor.querySelectorAll('.plan-season fieldset')];
       if(cards.length!==3 || (innerWidth>=1051 && cards.some(card=>card.offsetTop!==cards[0].offsetTop)))
         throw Error('Expected three daily action cards in one row');
+      if(cards[0].querySelector('.plan-choice:has(:checked) textarea').value!=='Сделать растяжку · По вечерам')
+        throw Error('Missing previously saved frequency');
       cards[1].querySelector('.plan-edit').click();
       if(document.activeElement.value!=='Гулять после обеда')
         throw Error('Pencil should focus the saved action');
@@ -434,13 +442,13 @@ async function fixture(screen, pattern) {
       const status=cards[1].querySelector('[role=status]');
       if(!save.hidden)throw Error('Saved action shown as pending');
       field.value='Гулять после ужина';
-      cards[1].querySelector('.plan-frequency input').value='По субботам';
+      if(editor.querySelector('.plan-frequency') || editor.textContent.includes('Как часто?'))throw Error('Unexpected frequency field');
       field.dispatchEvent(new Event('input',{bubbles:true}));
       if(save.hidden || !status.textContent.includes('не сохранен'))throw Error('Missing pending status');
       save.click();
       await new Promise(resolve=>setTimeout(resolve,0));
       if(!editor.open || !save.hidden || !status.textContent.includes('Ответ сохранен') ||
-         state.questionnaire.plan.movement.walk.action!==field.value || state.questionnaire.plan.movement.walk.frequency!=='По субботам' || state.questionnaire.plan.movement.run)
+         state.questionnaire.plan.movement.walk.action!==field.value || 'frequency' in state.questionnaire.plan.movement.walk || state.questionnaire.plan.movement.run)
         throw Error('Expected only the edited action to be saved in place');
       editor.querySelector('.plan-tip summary').click();
       if(!editor.querySelector('.plan-tip').open)throw Error('Missing daily action help');
@@ -455,11 +463,11 @@ async function fixture(screen, pattern) {
       if(schedule.open || !editor.open || field.value!=='Гулять после ужина')
         throw Error('Closing schedule help should preserve the editor');
       editor.close();
-      state.questionnaire.locked_seasons=['movement'];
+      state.questionnaire.locked_action_seasons=['movement'];
       render();
       if(document.querySelector('.prep-saved svg') || !document.querySelector('.prep-route tfoot').textContent.includes('Срок истек') || !document.querySelector('.prep-saved'))
         throw Error('Locked actions should only allow viewing');
-      state.questionnaire.locked_seasons=[];
+      state.questionnaire.locked_action_seasons=[];
       delete state.marathon.items.movement;
       delete state.questionnaire.plan;
       state.questionnaire.plan_habits={movement};
@@ -557,7 +565,7 @@ async function fixture(screen, pattern) {
           const form=dialog.querySelector('.habit-plan');
           const [first,second,custom]=form.querySelectorAll('textarea');
           const preview=form.querySelector('output');
-          if(!form.checkValidity() || preview.textContent!=='Делать растяжку не менее 10 минут в день')
+          if(!form.checkValidity() || preview.textContent!=='Каждый вечер делать растяжку не менее 10 минут')
             throw Error('Incorrect default action');
           const change=(field,value)=>{
             field.value=value;
@@ -625,6 +633,15 @@ async function fixture(screen, pattern) {
     else state.habits.forEach((habit,i)=>habit.scored=i===0);
     state.me.progress=variant==='disabled'?0:67;
     state.users[0].tracking=variant!=='disabled';
+    if(variant==='launch'){
+      Object.assign(state,{today:'2026-12-16',season_start_date:'2026-12-16',
+        habit_check_start:'2026-12-16',habit_edit_start:'2026-12-16',season_day:1});
+      const card=document.createElement('div');
+      card.innerHTML=homeWeekCard(state.today,new Map(),state.habits[0],true);
+      if([...card.querySelectorAll('.home-primary .home-cell:enabled')].map(b=>b.dataset.day).join()!==
+         state.today)throw Error('Only today should be editable on launch day');
+      return;
+    }
     render();
     if(!$('.prep-dashboard .prep-progress') || !$('.prep-ranking') ||
        $('.prep-ranking .prep-stat b').textContent!==(variant==='disabled'?'—':'25 из 25') ||
@@ -669,7 +686,7 @@ async function fixture(screen, pattern) {
         throw Error('Unexpected habits or progress layout at '+innerWidth);
       const current='.prep .home-cell[aria-current="date"]';
       const originalState = {...state};
-      Object.assign(state,{today:'2026-12-14',season_start_date:'2026-12-14',
+      Object.assign(state,{today:'2026-12-14',season_start_date:'2026-12-12',season_day:3,
         habit_check_start:'2026-12-12',habit_edit_start:'2026-12-12'});
       render();
       if([...document.querySelectorAll('.prep .home-primary .home-cell:enabled')].map(b=>b.dataset.day).join()!==
@@ -1099,6 +1116,14 @@ async function fixture(screen, pattern) {
     openAdmin('seasons');
     if(variant==='report'){
       if($('#season-schedule input:enabled')) throw Error('Finished schedule must be locked');
+      const unlock = $('#season-schedule [data-unlock]');
+      unlock.click();
+      if ($('#season-schedule input:disabled') || $('#season-schedule [type=submit]').hidden)
+        throw Error('Season dates did not unlock');
+      $('#start-nutrition').value='2026-08-01';
+      unlock.click();
+      if ($('#season-schedule input:enabled') || $('#start-nutrition').value!=='2026-09-01')
+        throw Error('Lock did not restore saved dates');
       api=async()=>({title:'Весь марафон',start:'2026-09-01',end:'2026-11-02',
         members:[{id:'member-1',name,place:1,days:63,tracking_count:3,progress:100}],teams:state.teams});
       await $('[data-report="overall"]').onclick();
@@ -1156,7 +1181,7 @@ async function fixture(screen, pattern) {
       state.users[index].team_profile={common_goals:common,common_direction:direction};
       cards[index].click();
       const match=cards[index].textContent;
-      if($('dialog[open]') || !match.includes(expected) || (index===1 && !match.includes(direction?'Браво! У вас общая цель!':'Общая цель')))
+      if($('dialog[open]') || !match.includes(expected) || (index===1 && !match.includes(direction?'Браво! У вас общая цель!':'Кажется, что вы движетесь в одном направлении')))
         throw Error('Missing team match '+expected);
       cards[index].click();
       if(cards[index].textContent || cards[index].ariaExpanded!=='false')throw Error('Photo not restored');
@@ -1373,6 +1398,36 @@ async function run(){
   await call('Page.navigate',{url:pathToFileURL(path.join(temp,'test.html')).href});
   await new Promise(resolve=>setTimeout(resolve,500));
   await evaluate('window.fixture='+fixture.toString()+';window.checkLayout='+check.toString()+';true');
+  let count=0;
+  if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='plan'){
+    for(const [width,height] of [[960,580],[960,640],[1000,580],[1120,660],[1280,610],[1024,768],[1280,720],[1366,650],[1440,754],[1920,1080],[2878,1530]]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
+      await evaluate("fixture('preparation:unassigned','Ответ ')");
+      count+=await evaluate(`(async()=>{
+        let checks=0;
+        for(const goal of ['variety','healthier']){
+          const habits=qHabitCatalog.nutrition[goal].slice(0,3)
+            .map((h,i)=>({id:'personal-'+h.id,name:h.label,scored:i===0}));
+          if(habits.length!==3)throw Error('Missing plan examples');
+          for(let count=1;count<=3;count++){
+            state.questionnaire.plan_habits={nutrition:habits.slice(0,count),movement:[{id:'walk',name:'Гулять'}]};
+            showPreparationGoals('nutrition');
+            const dialog=document.querySelector('dialog[open].plan-dialog');
+            await document.fonts.ready;
+            for(const custom of [false,true]){
+              if(custom)dialog.querySelector('.plan-choice input[value="-1"]').click();
+              const bottom=dialog.querySelector('.plan-footer').getBoundingClientRect().bottom;
+              if(dialog.scrollWidth>dialog.clientWidth || dialog.scrollHeight>dialog.clientHeight || bottom>innerHeight)
+                throw Error(['Plan overflow',innerWidth,innerHeight,goal,count,custom,dialog.scrollHeight,bottom].join(' '));
+              checks++;
+            }
+            dialog.close();
+          }
+        }
+        return checks;
+      })()`);
+    }
+  }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='home'){
     for(const width of [320,390,768]){
       await call('Emulation.setDeviceMetricsOverride',{width,height:844,mobile:false,deviceScaleFactor:1});
@@ -1513,7 +1568,7 @@ async function run(){
   for(let i=1;i<=6;i++)screens.push('diagnostics:'+i);
   screens.push('registration:closed','registration:started','registration:assign','registration:active','registration:finished');
   screens.push('admin:report','achievements:history','home:disabled','home:closed','rating:tie','people:disabled','pit:result','preparation','preparation:closed','preparation:unassigned','preparation:ready');
-  screens.push('rating:history');
+  screens.push('rating:history','home:launch');
   screens.push('calendar:four');
   const desktopScreens=[...screens,'legacy:movement','legacy:recovery','legacy:expert','legacy:review'];
   for(let i=1;i<9;i++)desktopScreens.push('intro:'+i);
@@ -1524,7 +1579,6 @@ async function run(){
     }
   }
   desktopScreens.push(...await evaluate("Object.entries(questionnaireQuestions).flatMap(([key,goals])=>goals.flatMap((questions,i)=>questions.map((_,j)=>'legacy:'+key+'-'+(i+1)+'-'+j)))"));
-  let count=0;
   const sizes=[[1000,580],[1024,768],[1024,1366],[1280,1024],[2880,1530],[2560,1440],[3840,2160],[3440,1440],[1920,1200],[1600,1200],[1920,1080],[1920,940],[1920,880],[1920,810],[1600,900],[1600,850],[1536,761],[1536,710],[1366,681],[1366,650],[1280,610],[1200,580]];
   for(const [width,height] of sizes){
     await call('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
@@ -1765,6 +1819,78 @@ async function run(){
     })()`);
     count++;
   }
+  if(!process.env.LAYOUT_SCREEN || ['preparation','expanded'].includes(process.env.LAYOUT_SCREEN)){
+    for(const [width,height] of [[1440,754],[2880,1507],[2871,1509],[1280,720],[1366,711],[1536,741],...sizes]){
+      await call('Emulation.setDeviceMetricsOverride',{width,height,mobile:false,deviceScaleFactor:1});
+      await evaluate("fixture('preparation:unassigned','Ответ ')");
+      await evaluate(`(async()=>{
+        state.season_start_date='2027-01-06';
+        state.distribution.status='not_started';
+        const q=state.questionnaire;
+        q.plan_habits={
+          nutrition:[{id:'meal',name:'Соблюдать комфортный режим питания без поздних приемов пищи'}],
+          movement:[{id:'walk',name:'Пробовать новые виды физической активности'}],
+          recovery:[{id:'rest',name:'Делать осознанные перерывы на отдых в течение дня'}]
+        };
+        q.answers={daily_actions:Object.fromEntries(Object.entries(q.plan_habits).map(([key,[item]])=>[key,item.name]))};
+        delete q.plan;
+        for(const ready of [false,true]){
+          q.preparation={goal:ready,rules:true};
+          if(ready)q.plan={nutrition:{meal:{action:'Утром собирать 1 ланч-бокс по принципу гарвардской тарелки'}},
+            movement:{walk:{action:'Делить свою норму шагов на 2 прогулки утром и вечером'}},
+            recovery:{rest:{action:'После обеда проходить 1 новый маршрут на прогулке'}}};
+          render();
+          document.querySelector('.prep-seasons-toggle[aria-expanded="false"]')?.click();
+          await document.fonts.ready;
+          const root=document.documentElement;
+          const gap=innerHeight-Math.max(...[...document.querySelectorAll('.prep > section')].map(el=>el.getBoundingClientRect().bottom))-scrollY;
+          if(document.querySelectorAll('.prep-season').length!==3 || root.scrollHeight>innerHeight ||
+             root.scrollWidth>innerWidth || gap<innerHeight*.03-1)
+            throw Error('Expanded preparation overflow '+[innerWidth,innerHeight,ready,root.scrollHeight,gap]);
+          document.querySelector('.prep-seasons-toggle').click();
+          const table=document.querySelector('.prep-route.is-compact');
+          const footer=document.querySelector('.prep-survey');
+          if(!table.querySelector('td .prep-role') || !table.querySelector('button.prep-learn') ||
+             footer.querySelector('strong')?.textContent!=='1' || footer.querySelectorAll('svg').length!==2)
+            throw Error('Missing single-season controls or summary');
+          const space=footer.getBoundingClientRect().top-table.getBoundingClientRect().bottom;
+          if(root.scrollHeight>innerHeight || root.scrollWidth>innerWidth ||
+             table.parentElement.scrollWidth>table.parentElement.clientWidth ||
+             table.parentElement.scrollHeight>table.parentElement.clientHeight)
+            throw Error('Single season overflow '+[innerWidth,innerHeight,ready,root.scrollHeight,table.offsetHeight]);
+          if(innerWidth>=1440 && innerHeight>=750 && innerWidth/innerHeight>=1.6 &&
+             parseFloat(getComputedStyle(table).fontSize)<parseFloat(getComputedStyle(table.parentElement).fontSize)*1.2)
+            throw Error('Single season text too small '+[innerWidth,innerHeight]);
+          if(space < -1 || space > parseFloat(getComputedStyle(table.parentElement).paddingBottom)+1)
+            throw Error('Unused space below single season '+[innerWidth,innerHeight,ready,space]);
+        }
+        state.me.team='Север';
+        state.distribution={status:'approved',reveal_seen:true};
+        state.habits=[{id:1,name:q.plan.nutrition.meal.action,scored:true}];
+        render();
+        document.querySelector('.prep-seasons-toggle[aria-expanded="false"]')?.click();
+        const page=document.documentElement;
+        if(!document.querySelector('.prep-dashboard .prep-summary') || !document.querySelector('.home-primary') ||
+           document.querySelectorAll('.prep-season').length!==3 || page.scrollHeight>innerHeight || page.scrollWidth>innerWidth)
+          throw Error('Pre-start dashboard overflow '+[innerWidth,innerHeight,page.scrollHeight]);
+        state.season_start_date=state.habit_check_start=state.today;
+        state.habit_check_end='2027-01-05';
+        state.season_day=state.successful_days=1;
+        state.me.name='Екатерина';
+        state.checks=[{habit:1,date:state.today,done:true,season:'nutrition'}];
+        render();
+        document.querySelector('.prep-seasons-toggle[aria-expanded="false"]')?.click();
+        await document.fonts.ready;
+        const route=document.querySelector('.prep-scroll');
+        if(!document.querySelector('.prep-dashboard .prep-today') || !document.querySelector('.home-primary .home-cell[aria-pressed=true]') ||
+           document.querySelectorAll('.prep-season').length!==3 || route.scrollHeight>route.clientHeight+1 ||
+           page.scrollHeight>innerHeight || page.scrollWidth>innerWidth)
+          throw Error('Active dashboard overflow '+[innerWidth,innerHeight,page.scrollHeight,document.querySelector('#prep-title')?.textContent]);
+        return true;
+      })()`);
+      count++;
+    }
+  }
   if(!process.env.LAYOUT_SCREEN || process.env.LAYOUT_SCREEN==='preparation'){
     await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
     for(const width of [320,390,768]){
@@ -1786,9 +1912,11 @@ async function run(){
       count++;
       await evaluate("fixture('preparation:closed','Ответ ')");
       await evaluate(`(()=>{
+        state.season_key='movement';
         state.questionnaire.plan_habits={movement:[{id:'walk',name:'Ш'.repeat(250)}]};
         render();
-        document.querySelector('.prep-route .prep-pick').click();
+        document.querySelector('.prep-seasons-toggle[aria-expanded="true"]')?.click();
+        document.querySelector('.prep-route button.prep-learn').click();
         const dialog=document.querySelector('dialog[open]');
         if(dialog.scrollWidth>dialog.clientWidth || document.documentElement.scrollWidth>innerWidth)
           throw Error('Mobile plan overflow at '+innerWidth);
@@ -1796,7 +1924,7 @@ async function run(){
         state.questionnaire.plan={movement:{walk:{action:'Ш'.repeat(250)}}};
         render();
         if(!document.querySelector('.prep-saved svg') ||
-           !document.querySelector('.prep-route tfoot').textContent.includes('начала сезона') ||
+           !document.querySelector('.prep-route-summary').textContent.includes('Первый день сезона') ||
            document.documentElement.scrollWidth>innerWidth)
           throw Error('Incorrect unscheduled action or mobile overflow at '+innerWidth);
         delete state.questionnaire.plan;
@@ -1808,18 +1936,18 @@ async function run(){
            document.documentElement.scrollWidth>innerWidth)
           throw Error('Incorrect preparation without trackers at '+innerWidth);
         Object.assign(state.questionnaire,{
-          globally_closed:true,can_edit:false,locked_seasons:['nutrition'],
+          globally_closed:true,can_edit:false,locked_seasons:['nutrition'],locked_action_seasons:['nutrition'],
           plan_habits:{nutrition:[{id:'meal',name:'Ужин'}],movement:[{id:'walk',name:'Прогулка'}]},
           plan:{nutrition:{meal:{action:'Ужинать без телефона'}}}
         });
         render();
         showPreparationGoals('nutrition');
         const view=document.querySelector('dialog[open].plan-dialog');
-        if(document.querySelector('.prep-survey a') || !view.querySelector('.plan-intro').textContent.includes('Сбор анкет завершен') ||
+        if(document.querySelector('.prep-survey a') || !view.querySelector('.plan-intro').textContent.includes('Срок изменения действий') ||
            view.textContent.includes('План доступен только для просмотра') ||
            !view.textContent.includes('Ужинать без телефона') || view.querySelector('textarea,.plan-edit,.plan-save') ||
            !view.querySelector('button[value=next]'))
-          throw Error('Closed collection must keep season one read-only and preserve navigation');
+          throw Error('Expired action deadline must keep season one read-only and preserve navigation');
         view.close();
         return true;
       })()`);

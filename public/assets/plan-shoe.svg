@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 138">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#f8ffe3"/><stop offset=".36" stop-color="#d8f6af" stop-opacity=".85"/><stop offset="1" stop-color="#d6f5ad" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sole" x2="0" y2="1">
+      <stop stop-color="#ffffe9"/><stop offset=".45" stop-color="#dfe8c6"/><stop offset=".8" stop-color="#8c9a74"/><stop offset="1" stop-color="#455039"/>
+    </linearGradient>
+    <linearGradient id="mesh" x1=".65" y1="0" x2=".35" y2=".95">
+      <stop stop-color="#efffa6"/><stop offset=".42" stop-color="#a1cf52"/><stop offset=".76" stop-color="#57892f"/><stop offset="1" stop-color="#283d1c"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2=".15" y2="1">
+      <stop stop-color="#94b96a"/><stop offset=".48" stop-color="#456632"/><stop offset="1" stop-color="#192916"/>
+    </linearGradient>
+    <pattern id="knit" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0l2 2 2-2" stroke="#1b300e" stroke-width=".8" fill="none"/>
+    </pattern>
+    <path id="upper" d="M85 100Q84 88 92 64Q94 55 100 59Q117 77 131 60L129 50Q130 45 136 48Q147 59 151 68L182 87C196 93 214 89 217 104L194 115H97Z"/>
+    <g id="lace" fill="none" stroke-linecap="round">
+      <path d="M0 0l10-6" stroke="#304323" stroke-width="6"/>
+      <path d="M0-1l10-6" stroke="#effacb" stroke-width="3.6"/>
+    </g>
+    <filter id="blur" x="-60%" width="220%" y="-100%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="arch" d="M59 102a91 91 0 0 1 182 0M76 102a74 74 0 0 1 148 0" stroke="#ecffbf" stroke-width="2" fill="none"/>
+  </defs>
+  <ellipse cx="150" cy="85" rx="149" ry="116" fill="url(#light)"/>
+  <use href="#arch" filter="url(#blur)"/><use href="#arch" opacity=".65"/>
+  <ellipse cx="150" cy="107" rx="138" ry="29" fill="url(#light)"/>
+  <ellipse cx="150" cy="125" rx="66" ry="5" filter="url(#blur)" opacity=".83"/>
+  <path d="M94 69Q82 52 88 53L100 63" fill="none" stroke="#4f7338" stroke-width="5"/>
+  <use href="#upper" fill="url(#mesh)" stroke="#eaffb5" stroke-width="1.3"/>
+  <use href="#upper" fill="url(#knit)" opacity=".25"/>
+  <path d="M97 60Q119 76 132 56L138 64Q117 83 97 60" fill="#192718"/>
+  <path d="M94 62Q113 82 133 63" stroke="#bedc81" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M85 98L90 74Q112 76 122 95L153 74L161 81L128 109Z" fill="url(#panel)"/>
+  <path d="M93 85Q111 86 122 101Q149 79 183 90Q156 91 132 109L115 108Z" fill="url(#sole)"/>
+  <path d="M126 70L138 58L183 87L169 92Z" fill="url(#panel)"/>
+  <use href="#lace" x="135" y="71"/><use href="#lace" x="144" y="76"/>
+  <use href="#lace" x="153" y="81"/><use href="#lace" x="162" y="86"/>
+  <path d="M179 106Q196 91 211 97L217 104L192 112Z" fill="url(#panel)"/>
+  <path d="M84 105L88 119Q108 126 130 119Q159 129 196 121Q219 116 219 103Z" fill="#1e2d17"/>
+  <path d="M82 97C103 94 118 107 145 105S199 112 218 101Q223 109 206 115C173 127 143 114 126 116Q109 120 86 114Z" fill="url(#sole)"/>
+  <path d="M84 97C103 94 118 107 145 105S199 112 217 102" fill="none" stroke="#ffffea" stroke-width="2"/>
+  <path d="M88 104Q105 104 126 111L91 110Z" fill="#77964d"/>
+  <path d="M153 121l5-8m10 9 5-8m10 7 4-7" stroke="#506044" stroke-width="2"/>
+</svg>

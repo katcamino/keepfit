@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 138">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#f8ffe3"/><stop offset=".36" stop-color="#d8f6af" stop-opacity=".85"/><stop offset="1" stop-color="#d6f5ad" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="clay" cx=".62" cy="1" r=".87">
+      <stop stop-color="#171b13"/><stop offset=".58" stop-color="#414936"/><stop offset=".88" stop-color="#939e7d"/><stop offset="1" stop-color="#e4efcd"/>
+    </radialGradient>
+    <linearGradient id="leaf" x2=".8" y2="1">
+      <stop stop-color="#a8cf59"/><stop offset=".44" stop-color="#5a932c"/><stop offset="1" stop-color="#1b4010"/>
+    </linearGradient>
+    <g id="sprig">
+      <path d="M0 0C-23-15-6-39 3-33S14-14 0 0" fill="url(#leaf)"/>
+      <path d="M0-1Q-3-13 2-29" stroke="#bce866" opacity=".34" fill="none"/>
+    </g>
+    <filter id="blur" x="-60%" width="220%" y="-100%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+    <path id="arch" d="M59 102a91 91 0 0 1 182 0M76 102a74 74 0 0 1 148 0" stroke="#ecffbf" stroke-width="2" fill="none"/>
+  </defs>
+  <ellipse cx="150" cy="85" rx="149" ry="116" fill="url(#light)"/>
+  <use href="#arch" filter="url(#blur)"/><use href="#arch" opacity=".65"/>
+  <ellipse cx="150" cy="107" rx="138" ry="29" fill="url(#light)"/>
+  <ellipse cx="150" cy="129" rx="49" ry="5" filter="url(#blur)" opacity=".86"/>
+  <ellipse cx="150" cy="87" rx="52" ry="8" fill="#263814"/>
+  <use href="#sprig" transform="translate(121 90) rotate(-39)"/>
+  <use href="#sprig" transform="translate(135 87) rotate(-14) scale(.9)"/>
+  <use href="#sprig" transform="translate(144 86) rotate(24) scale(1.23)"/>
+  <use href="#sprig" transform="translate(167 85) rotate(6) scale(.8)"/>
+  <use href="#sprig" transform="translate(173 86) rotate(40)"/>
+  <use href="#sprig" transform="translate(148 87) rotate(-41)"/>
+  <use href="#sprig" transform="translate(158 88) rotate(31) scale(.85)"/>
+  <use href="#sprig" transform="translate(118 92) rotate(-63) scale(.65)"/>
+  <use href="#sprig" transform="translate(124 92) rotate(30) scale(.78)"/>
+  <use href="#sprig" transform="translate(145 93) rotate(-34) scale(.7)"/>
+  <use href="#sprig" transform="translate(146 92) rotate(34) scale(.58)"/>
+  <use href="#sprig" transform="translate(165 94) rotate(-15) scale(.64)"/>
+  <use href="#sprig" transform="translate(174 92) rotate(57) scale(.8)"/>
+  <path d="M97 86Q150 96 203 86C201 144 99 144 97 86" fill="url(#clay)"/>
+  <path d="M97 86Q150 96 203 86" fill="none" stroke="#e9f4d1" stroke-width="1.6"/>
+</svg>

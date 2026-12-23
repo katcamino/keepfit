@@ -216,8 +216,17 @@ async function test() {
     assert.deepEqual(closedStatus.locked_seasons,['nutrition']);
     await api('member','questionnaire_draft',edit,403);
     await api('member','questionnaire_save',edit,403);
+    const closedStore = fs.readFileSync(store);
+    const today = (await api('member','state')).today;
+    const setStart = start => fs.writeFileSync(store,JSON.stringify({...JSON.parse(closedStore),season_start_dates:{nutrition:start}}));
+    setStart(today);
+    const firstDay = await api('member','preparation_confirm',{...goalTask,single:true,plan:{nutrition:plan.nutrition}});
+    assert.deepEqual(firstDay.questionnaire.locked_action_seasons,[]);
+    assert.equal(firstDay.questionnaire.can_edit,false);
+    setStart(new Date(Date.parse(today)-86400000).toISOString().slice(0,10));
     await api('member','preparation_confirm',{...goalTask,plan},409);
     await api('member','preparation_confirm',{...goalTask,single:true,plan:{nutrition:plan.nutrition}},409);
+    fs.writeFileSync(store,closedStore);
     const later = await api('member','preparation_confirm',{...goalTask,plan:{
       movement:{1:{action:'Гулять вечером'}}, recovery:{1:{action:'Читать перед сном'}}
     }});
@@ -240,6 +249,16 @@ async function test() {
       submittedAt:assigned.expert_application.updated_at, experience:'Бег и плавание'
     });
     assert.equal(updatedApplication.expert_application.experience,'Бег и плавание');
+    const deletion = {id:'member', submittedAt:updatedApplication.expert_application.updated_at};
+    await api('member','expert_application_delete',deletion,403);
+    await api('admin','expert_application_delete',{...deletion,submittedAt:assigned.expert_application.updated_at},409);
+    const afterDelete = await api('admin','expert_application_delete',deletion);
+    assert.equal(afterDelete.expert_applications.member,undefined);
+    await api('admin','expert_application_delete',deletion,404);
+    const applicant = await api('member','state');
+    assert.equal(applicant.expert_application,null);
+    assert.equal(applicant.questionnaire.completed,true);
+    assert.deepEqual(applicant.experts,updatedApplication.experts);
     const unassigned = JSON.parse(fs.readFileSync(store));
     unassigned.users.find(u=>u.id==='member').team='';
     fs.writeFileSync(store, JSON.stringify(unassigned));
@@ -589,19 +608,18 @@ async function testTracker(api, store) {
   const beforeStart = (await read()).questionnaire;
   update(data => {data.season_start_date = initial.today;});
   const launch = await read();
+  assert.equal(launch.habit_check_start,initial.today);
+  assert.equal(launch.habit_edit_start,initial.today);
   for (const offset of [-2,-1]) {
     const date = new Date(Date.parse(initial.today)+offset*86400000).toISOString().slice(0,10);
-    if (offset === -2) assert.equal(launch.habit_edit_start,date);
-    const marked = await mark(extra.id,true,200,date);
-    assert.ok(marked.checks.some(c=>c.date===date && c.habit===extra.id && c.done));
-    assert.equal(marked.successful_days,1);
-    await mark(extra.id,false,200,date);
+    await mark(extra.id,true,422,date);
   }
   const edit = (answers,code) => api('member','questionnaire_save',{
     owner:'member',generation:beforeStart.draft_generation,answers
   },code);
   assert.deepEqual((await read()).questionnaire.locked_seasons,['nutrition']);
-  await api('member','preparation_confirm',{...setup,generation:beforeStart.draft_generation},409);
+  const updated = await api('member','preparation_confirm',{...single,generation:beforeStart.draft_generation});
+  assert.equal(updated.questionnaire.plan.nutrition[extra.id].action,'Готовить обед дома');
   for (const patch of [{primary:'custom'},{custom:'Другая привычка'}]) {
     const invalid = structuredClone(answers);
     Object.assign(invalid.habit_route.nutrition,patch);
@@ -701,8 +719,8 @@ async function testSeasons(api, store) {
   const today = (await get()).today;
   const day = offset => new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10);
   const plan = (n,m,r) => ({nutrition:day(n),movement:day(m),recovery:day(r)});
-  const save = async (starts,code=200) => api('admin','season_schedule',{
-    starts,revision:(await get()).marathon.revision
+  const save = async (starts,code=200,unlock=false) => api('admin','season_schedule',{
+    starts,unlock,revision:(await get()).marathon.revision
   },code);
   const report = key => api('admin','season_report?season='+key);
   try {
@@ -721,6 +739,11 @@ async function testSeasons(api, store) {
     assert.equal(launch.season_day,1);
     assert.equal(launch.marathon.phase,'active');
     await save(plan(1,23,44),409);
+    await save(plan(1,23,44),409,'true');
+    await save(plan(3,23,44),422,true);
+    assert.equal((await save(plan(-1,23,44),200,true)).season_day,2);
+    await save(plan(0,23,44),409);
+    assert.equal((await save(plan(1,23,44),200,true)).marathon.phase,'planned');
     await save(plan(0,24,46));
     await api('admin','season_report?season=nutrition',undefined,404);
 
@@ -746,6 +769,7 @@ async function testSeasons(api, store) {
     const second = await save(plan(-21,0,23));
     assert.equal(second.season_key,'movement');
     assert.equal(second.season_day,1);
+    assert.deepEqual((await api('member','state')).questionnaire.locked_action_seasons,['nutrition']);
     await api('member','bot_check',{season:'nutrition',date:today,done:true},409);
     assert.equal((await api('member','state')).successful_days,0);
 
@@ -764,6 +788,14 @@ async function testSeasons(api, store) {
     const person = totals.members.find(m=>m.name==='member');
     assert.deepEqual([person.days,person.tracking_count,person.progress],[2,2,5]);
     assert.equal(totals.teams.find(t=>t.name==='test').progress,2);
+    const archived = read();
+    const originalMovement = await report('movement');
+    await save(plan(-84,-42,-21),200,true);
+    assert.equal((await report('nutrition')).members.find(m=>m.name==='member').days,0);
+    assert.deepEqual(await report('movement'),originalMovement);
+    assert.equal((await report('overall')).members.find(m=>m.name==='member').days,1);
+    assert.deepEqual((await save(plan(-84,-42,0),200,true)).season_reports,['nutrition','movement']);
+    write(archived);
     await api('admin','questionnaire_reset',{confirm:'СБРОСИТЬ'});
     assert.deepEqual(await report('overall'),totals);
     assert.equal((await report('nutrition')).members.find(m=>m.name==='member').days,1);

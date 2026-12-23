@@ -130,9 +130,7 @@ function seasonWindow(array $data, string $season): array {
     return [
         'configured' => $configured !== null,
         'start' => array_key_first($dates),
-        // Personal marks can precede launch. Only dates in $dates count towards scores.
-        'check_start' => ($configured && $today >= $start ? $start->modify('-2 days') : $start)->format('Y-m-d'),
-        'edit_start' => ($today < $start ? $start : $today->modify('-2 days'))->format('Y-m-d'),
+        'edit_start' => max($start, $today->modify('-2 days'))->format('Y-m-d'),
         'end' => array_key_last($dates),
         'closed' => $today > $end,
         'day' => max(0, min(21, (int)$start->diff($today)->format('%r%a') + 1)),
@@ -413,6 +411,8 @@ function questionnaireStatus(array $d,array $u):array {
     $global=$registrationDeadline!==false&&$registrationDeadline<=$now;
     if (($d['distribution']['status'] ?? '') === 'approved') $global = true;
     $locked = [];
+    $actionLocks = [];
+    $today = date("Y-m-d", $now);
     $planHabits = [];
     $preparation = $q['preparation'] ?? [];
     if ($q) {
@@ -421,6 +421,9 @@ function questionnaireStatus(array $d,array $u):array {
             if (($global && $key === array_key_first(MARATHON_SEASONS))
                 || in_array($item['status'], ['active','finished'], true)
                 || isset($d['season_results'][$key])) $locked[] = $key;
+            if (($item['start'] !== null && $item['start'] < $today) || isset($d['season_results'][$key])) {
+                $actionLocks[] = $key;
+            }
             // Older confirmations covered goals only, before participants could set daily actions.
             elseif ($planHabits[$key] && !isset($q['plan'])) unset($preparation['goal']);
         }
@@ -445,6 +448,7 @@ function questionnaireStatus(array $d,array $u):array {
         'draft_changed_at'=>$draft['changed_at']??0,
         'draft_generation'=>($cfg['draft_generation']??'initial').':'.($q['revision']??$q['updated_at']??'new'),
         'locked_seasons'=>$locked,
+        'locked_action_seasons'=>$actionLocks,
         'can_edit'=>!$global && ($deadline===null || $now<$deadline),
         'globally_closed'=>$global,
         'seconds_to_close'=>$registrationDeadline===false ? null : max(0, $registrationDeadline-$now),
@@ -727,7 +731,7 @@ function view(array $data): array {
         'seconds_to_midnight' => max(1, strtotime('tomorrow') - time()),
         'season_start_date' => $window['configured'] ? $window['start'] : null,
         'season_day' => $seasonDay,
-        'habit_check_start' => $window['check_start'],
+        'habit_check_start' => $window['start'],
         'habit_edit_start' => $window['edit_start'],
         'habit_check_end' => $window['end'],
         'checks' => $checks,
@@ -1044,7 +1048,7 @@ elseif ($action === 'preparation_confirm') {
         $requiredSeason = null;
         $savedSeason = false;
         foreach ($status['plan_habits'] as $season => $items) {
-            if (in_array($season, $status['locked_seasons'], true)) {
+            if (in_array($season, $status['locked_action_seasons'], true)) {
                 if (isset($submitted[$season])) reply(['error'=>'Редактирование действий этого сезона закрыто. Обнови страницу.'],409);
                 continue;
             }
@@ -1084,6 +1088,16 @@ elseif ($action === 'preparation_confirm') {
     } else {
         $d['questionnaires'][$me['id']]['preparation'][$task] = true;
     }
+}
+elseif ($action === 'expert_application_delete' && $me['role'] === 'admin') {
+    $id = $input['id'] ?? null;
+    if (!is_string($id) || !isset($d['expert_applications'][$id])) {
+        reply(['error'=>'Анкета эксперта не найдена. Обнови страницу.'], 404);
+    }
+    if (($input['submittedAt'] ?? null) !== $d['expert_applications'][$id]['updated_at']) {
+        reply(['error'=>'Участник обновил анкету. Обнови страницу и проверь ответы перед удалением.'], 409);
+    }
+    unset($d['expert_applications'][$id]);
 }
 elseif (in_array($action, ['questionnaire_expert', 'questionnaire_expert_draft'], true)) {
     $isDraft = $action === 'questionnaire_expert_draft';
@@ -1302,7 +1316,7 @@ elseif ($action === 'check' || $action === 'bot_check') {
     $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
     $window = seasonWindow($d, seasonKey($d));
     if (!$parsed || $parsed->format('Y-m-d') !== $date || $window['closed']
-        || $date < $window['check_start'] || $date > date('Y-m-d')) {
+        || $date < $window['start'] || $date > date('Y-m-d')) {
         reply(['error'=>'Эту дату нельзя выбрать для отметки'], 422);
     }
     if ($date < $window['edit_start']) {
