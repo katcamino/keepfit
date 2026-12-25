@@ -9,12 +9,13 @@ require __DIR__ . '/../distribution.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if (pulseMode()) {
-    if (!str_starts_with($path, '/keepfit/')) {
+    header('Cache-Control: no-store');
+    header('Referrer-Policy: no-referrer');
+    if ($path !== '/keepfit' && !str_starts_with($path, '/keepfit/')) {
         http_response_code(404);
         exit;
     }
-    $path = substr($path, strlen('/keepfit'));
-    header('Referrer-Policy: no-referrer');
+    $path = substr($path, strlen('/keepfit')) ?: '/';
 }
 
 if ($path === '/api/health') {
@@ -37,7 +38,6 @@ if (str_starts_with($path, '/api/')) {
     if (pulseMode()) {
         session_name('keepfit_session');
         session_set_cookie_params(['path' => '/keepfit/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
-        header('Cache-Control: no-store');
     }
     set_exception_handler(function (Throwable $error): never {
         error_log('Keepfit request failed: ' . get_class($error));
@@ -800,7 +800,7 @@ if (str_starts_with($path, '/api/')) {
         $d = marathonDb($write);
         $uid = linkPulseUser($d, $profile, $exchange);
         if ($uid === null) {
-            reply(['error' => 'Откройте сервис из каталога Pulse'], 401);
+            reply(['error' => 'Требуется вход в Pulse'], 401);
         }
         if ($exchange) {
             save($d);
@@ -1526,5 +1526,10 @@ if (pulseMode() && !in_array($path, ['/', '/anketa', '/app'], true)) {
 }
 header('Content-Type: text/html; charset=utf-8');
 $shell = file_get_contents(__DIR__ . '/app.html');
+if (pulseMode()) {
+    $shell = str_replace('<html lang="ru">', '<html lang="ru" data-auth="pulse">', $shell);
+    $shell = str_replace(['="assets/', '="manifest.webmanifest"'], ['="/keepfit/assets/', '="/keepfit/manifest.webmanifest"'], $shell);
+    $shell = str_replace('src="/keepfit/assets/app.js"', 'src="/keepfit/assets/app.js?v=' . filemtime(__DIR__ . '/assets/app.js') . '"', $shell);
+}
 $catalog = json_encode(habitRouteCatalog(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_THROW_ON_ERROR);
 echo str_replace('<!-- habit-route-catalog -->', '<script id="habit-route-catalog" type="application/json">' . $catalog . '</script>', $shell);

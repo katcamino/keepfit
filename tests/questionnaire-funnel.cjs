@@ -114,8 +114,11 @@ async function test() {
     assert.deepEqual((await api('member','state')).questionnaire.screen_ms,{nutrition:12500});
     await api('member','questionnaire_draft',{...draft,changed_at:3});
     assert.equal((await visit()).last,'nutrition');
-    const answers = {goals:{nutrition:[1],movement:[1],recovery:[1]},expert_willingness:'no'};
+    const description = 'Я🙂'.repeat(500);
+    const answers = {goals:{nutrition:[1],movement:[1],recovery:[1]},expert_willingness:'no',achievement_description:description};
+    await api('member','questionnaire_save',{...draft,answers:{...answers,achievement_description:description+'я'}},422);
     await api('member','questionnaire_save',{...draft,answers,screens:{expert:true},screen_ms:{nutrition:10000,review:5500}});
+    assert.equal(JSON.parse(fs.readFileSync(store)).questionnaires.member.answers.achievement_description,description);
     const completed = await summary();
     assert.deepEqual(completed.screen_ms,{nutrition:12500,review:5500});
     assert.equal(completed.returns,1);
@@ -270,6 +273,26 @@ async function test() {
     assert.deepEqual((await api('member','state')).questionnaire.preparation,[]);
     assert.equal((await visit()).last,null);
     await api('member','questionnaire_draft',draft,409);
+    if (process.env.KEEPFIT_TEST_SNAPSHOT) {
+      const before = JSON.parse(fs.readFileSync(process.env.KEEPFIT_TEST_SNAPSHOT));
+      const member = before.users.find(u => u.role==='member' && u.team && before.questionnaires[u.id]
+        && before.checks.some(c=>c.user===u.id && c.done));
+      assert.ok(member && before.teams.length && before.distribution.status==='approved');
+      member.password = password;
+      fs.writeFileSync(store, JSON.stringify(before));
+      const login = await api('member','login',{login:member.login,password:'test'});
+      assert.equal(login.me.team, member.team);
+      assert.equal(login.questionnaire.completed, true);
+      await api('member','team_chat',{text:'Проверка обновления'});
+      const state = await api('member','state');
+      assert.deepEqual(state.teams,login.teams);
+      assert.deepEqual(state.team_calendar,login.team_calendar);
+      const after = JSON.parse(fs.readFileSync(store));
+      for (const key of ['users','teams','distribution','questionnaires','checks','metrics','draw']) {
+        assert.ok(require('node:util').isDeepStrictEqual(after[key],before[key]), key+' changed');
+      }
+      console.log('Snapshot upgrade passed');
+    }
     console.log('Questionnaire funnel API passed');
   } finally {
     if (server.exitCode === null) { server.kill(); await once(server,'exit'); }
@@ -280,11 +303,18 @@ async function testDistribution(api, store) {
   const snapshot = fs.readFileSync(store);
   const data = JSON.parse(snapshot);
   const member = data.users.find(u => u.id === 'member');
+  const solo = (await api('admin','questionnaire_assign',{team_count:1})).distribution;
+  assert.deepEqual(solo.teams.map(t => t.member_ids), [['member']]);
+  assert.equal(solo.teams[0].compatibility, null);
+  assert.equal((await api('admin','questionnaire_finalize',{})).distribution.status, 'approved');
+  assert.ok((await api('member','state')).me.team);
+  await api('admin','questionnaire_cancel',{});
   for (const id of ['peer','late']) data.users.push({...member,id,login:id,name:id});
   data.questionnaires.peer = structuredClone(data.questionnaires.member);
   fs.writeFileSync(store,JSON.stringify(data));
   try {
     await api('late','login',{login:'late',password:'test'});
+    await api('admin','questionnaire_assign',{team_count:1},422);
     const draft = {owner:'late',generation:'initial:new',changed_at:1,position:'nutrition',answers:{}};
     await api('late','questionnaire_draft',draft);
     const legacy = JSON.parse(fs.readFileSync(store));
@@ -436,7 +466,13 @@ async function testTracker(api, store) {
   assert.deepEqual(fs.readdirSync(photoDir),[]);
   await api('admin','expert_admin',upload);
   await api('admin','expert_admin',{...editProfile,user_id:'member'});
-  const own = await api('member','expert_self',{...upload,basis:'personal'});
+  const limit = 'Я🙂'.repeat(300);
+  const profile = {...upload,basis:'personal',help:limit,competencies:limit+'ю'};
+  await api('member','expert_self',{...profile,help:limit+'ю'},422);
+  const own = await api('member','expert_self',profile);
+  const persisted = (await read()).experts[0];
+  assert.equal(persisted.help,limit);
+  assert.equal(persisted.competencies,limit);
   assert.equal(own.experts[0].secondary,editProfile.secondary);
   assert.equal(own.experts[0].tags,editProfile.tags);
   assert.deepEqual(await api('member',photoPath(own.experts[0].portrait)),photo);

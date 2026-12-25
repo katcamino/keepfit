@@ -97,7 +97,7 @@ function qHabitChoices(answers, key, draft = null) {
       return `<article class="q-habit-card ${custom ? 'q-own-card' : ''} ${selected ? 'is-selected' : ''} ${main ? 'is-primary' : ''}">
         <button type="button" class="q-habit-pick" ${custom ? 'data-custom-edit' : `data-habit-pick="${esc(id)}" aria-pressed="${selected}"`}>
           ${custom ? '' : `<span class="q-habit-card-art">
-            <img src="assets/habit-photos/${key}/${esc(id)}.jpg?v=2" alt="" width="313" height="313" decoding="async">
+            <img src="${basePath}assets/habit-photos/${key}/${esc(id)}.jpg?v=2" alt="" width="313" height="313" decoding="async">
           </span>`}
           <span class="q-habit-card-copy">
             <span class="q-habit-card-meta">${role}<span class="q-habit-check" aria-hidden="true">${selected ? '✓' : ''}</span></span>

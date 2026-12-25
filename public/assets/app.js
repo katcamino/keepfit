@@ -1,15 +1,35 @@
-const pulseMode = location.pathname.startsWith('/keepfit/');
+const pulseMode = document.documentElement?.dataset.auth === 'pulse' ||
+  location.pathname === '/keepfit' || location.pathname.startsWith('/keepfit/');
 const basePath = pulseMode ? '/keepfit/' : '/';
+const homePath = pulseMode ? '/keepfit' : '/';
 const questionnairePath = basePath + 'anketa';
 const questionnaireEditPath = `${questionnairePath}?edit=1`;
 const dashboardPath = pulseMode ? basePath + 'app' : basePath;
 const storyFrameUrl = file => `${basePath}assets/intro/story/${file}.jpg`;
 const courtFrameFiles = ['1-pose-1-hd', '1-pose-2-hd'];
 const launchUrl = new URL(location.href);
-const pulseToken = pulseMode ? launchUrl.searchParams.get('sso') : null;
-if (pulseToken !== null) {
+const pulseSso = pulseMode ? launchUrl.searchParams.getAll('sso').at(-1) : undefined;
+if (pulseSso !== undefined) {
   launchUrl.searchParams.delete('sso');
   history.replaceState(null, '', launchUrl.pathname + launchUrl.search + launchUrl.hash);
+}
+
+function storedPulseToken() {
+  // Match Pulse login and catalog. Only Pulse manages persistence and expiry.
+  for (const storage of ['localStorage', 'sessionStorage']) {
+    try {
+      const token = window[storage]?.getItem('bgp_token');
+      if (token) return token;
+    } catch {
+      // Storage can be blocked. The server can still validate a KeepFit session.
+    }
+  }
+  return null;
+}
+
+function pulseLoginUrl() {
+  const next = (launchUrl.pathname === '/' ? homePath : launchUrl.pathname) + launchUrl.search;
+  return '/login?next=' + encodeURIComponent(next);
 }
 
 let ratingView = 'teams';
@@ -260,7 +280,7 @@ function adminNavigation() {
     ${Object.entries(adminSections).map(([key,[title,path]]) =>
       `<button ${key===adminSection?'class="active" aria-current="page"':''} onclick="openAdmin('${key}')">
         <span class="nav-icon">${teamIcon(path)}</span>${title}</button>`).join('')}
-    <button class="nav-exit" onclick="logout()">Выйти</button>
+    ${exitButton('nav-exit')}
   </nav>`;
 }
 
@@ -319,7 +339,7 @@ function adminOverview() {
   if (teams.stale) tasks.push(['teams','Анкеты изменились. Пересчитать составы']);
   else if (teams.status === 'draft') tasks.push(['teams','Проверить черновик распределения']);
   else if (teams.status === 'approved' && missing) tasks.push(['teams',`Сдали анкету, но без команды · ${missing}`]);
-  else if ((!teams.status || teams.status === 'not_started') && done.length >= 2) tasks.push(['teams','Подготовить распределение по командам']);
+  else if ((!teams.status || teams.status === 'not_started') && done.length >= 1) tasks.push(['teams','Подготовить распределение по командам']);
   if (applications) tasks.push(['experts',`Заявки без назначения · ${applications}`]);
   if (started) tasks.push(['people',`Незавершенные анкеты · ${started}`,'in_progress']);
   const untouched = members.length - done.length - started;
@@ -906,18 +926,24 @@ function bindAdmin() {
   bindParticipantFilters();
 }
 
+function exitButton(className) {
+  return pulseMode
+    ? `<button class="${className}" type="button" onclick="location.assign('/services')">В Пульс</button>`
+    : `<button class="${className}" type="button" onclick="logout()">Выйти</button>`;
+}
+
 function header(user, exitOnly = false) {
   if (user && !exitOnly && tab !== 'admin') {
     return `<header class="top section-bar">
       ${navigation(user)}
       <div class="logo"><span class="logo-mark">BGP</span> Будь в форме</div>
-      <button class="nav-logout" type="button" onclick="logout()">Выйти</button>
+      ${exitButton('nav-logout')}
     </header>`;
   }
   return `<header class="top">
     ${user && !exitOnly ? `<button class="burger-btn icon-btn" type="button" aria-label="Открыть меню" aria-haspopup="dialog" aria-controls="mobile-nav" onclick="$('#mobile-nav').showModal()">☰</button>` : ''}
     <div class="logo"><span class="logo-mark">BGP</span> Будь в форме</div>
-    ${exitOnly ? '<button class="top-exit btn-secondary" type="button" onclick="logout()">Выйти</button>' : ''}
+    ${exitOnly ? exitButton('top-exit btn-secondary') : ''}
   </header>`;
 }
 
@@ -1155,7 +1181,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
   ];
   $('#app').innerHTML = `<main class="welcome-banners" aria-label="Знакомство с программой «Будь в форме BGP»">
     <div class="welcome-banners__artwork welcome-banners__hero">
-      <img src="assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. 3 полумарафона — повод заняться здоровьем и пообщаться за рамками рабочих задач.">
+      <img src="${basePath}assets/intro/1.webp?v=2" width="1789" height="879" alt="63 дня заботы о себе. 3 полумарафона — повод заняться здоровьем и пообщаться за рамками рабочих задач.">
       <svg class="welcome-banners__caption" viewBox="0 0 1789 879" aria-hidden="true">
         <rect x="76" y="528" width="718" height="177" rx="26" fill="#101415" style="filter:blur(8px)"/>
         <g fill="white" font-family="TT Hoves Pro Expanded, sans-serif" font-weight="300" font-size="38">
@@ -1181,7 +1207,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       <div class="welcome-banners__phone-light welcome-banners__phone-light--right" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__artwork welcome-banners__program">
-      <img src="assets/intro/2.webp?v=2" width="1678" height="937" alt="3 полумарафона по 21 дню. На каждый полумарафон ты сам выбираешь 1 цель по его теме. Темы — питание, движение и восстановление.">
+      <img src="${basePath}assets/intro/2.webp?v=2" width="1678" height="937" alt="3 полумарафона по 21 дню. На каждый полумарафон ты сам выбираешь 1 цель по его теме. Темы — питание, движение и восстановление.">
       <svg class="welcome-banners__caption" viewBox="0 0 1678 937" aria-hidden="true">
         <path d="M54 156H575V226H832V370H54Z" fill="#0a1318" style="filter:blur(6px)"/>
         <g fill="white" font-family="Hoves Welcome, sans-serif" font-weight="600">
@@ -1194,7 +1220,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       <div class="welcome-banners__goal-light" aria-hidden="true"></div>
     </div>
     <div class="welcome-banners__race">
-      <img src="assets/intro/3.webp" width="1572" height="885" alt="Как проходит программа: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни сообщества.">
+      <img src="${basePath}assets/intro/3.webp" width="1572" height="885" alt="Как проходит программа: выбираешь цели, находишь команду, ежедневно отмечаешь прогресс и участвуешь в жизни сообщества.">
       <svg class="welcome-banners__caption" viewBox="0 0 1572 885" aria-hidden="true">
         <rect x="26" y="57" width="887" height="157" rx="35" fill="#0d181e" style="filter:blur(12px)"/>
         <text x="80" y="171" fill="white" font-family="Hoves Welcome, sans-serif" font-size="55" font-weight="600" textLength="732" lengthAdjust="spacingAndGlyphs">Как проходит программа</text>
@@ -1203,7 +1229,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       <span class="welcome-banners__car" aria-hidden="true"></span>
     </div>
     <div class="welcome-banners__artwork welcome-banners__experts">
-      <img src="assets/intro/experts.jpg" width="2857" height="1373" alt="Эксперты среди нас. Наши коллеги поделятся личным опытом формирования здоровых привычек. А каким опытом можешь поделиться ты?">
+      <img src="${basePath}assets/intro/experts.jpg" width="2857" height="1373" alt="Эксперты среди нас. Наши коллеги поделятся личным опытом формирования здоровых привычек. А каким опытом можешь поделиться ты?">
       <div class="welcome-banners__expert-glint" aria-hidden="true"></div>
     </div>
     <section class="welcome-banners__benefits" aria-labelledby="welcome-benefits-title">
@@ -1220,7 +1246,7 @@ function renderWelcomeBanners(startPath = questionnairePath) {
       </ul>
     </section>
     <div class="welcome-banners__finish">
-      <img src="assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
+      <img src="${basePath}assets/intro/6.webp" width="1573" height="781" alt="Что поможет тебе чувствовать себя лучше?">
       <div class="welcome-banners__finish-light" aria-hidden="true"></div>
       <div class="welcome-banners__join-slot">
         <a class="welcome-banners__cta" href="${startPath}">Начать</a>
@@ -1820,7 +1846,7 @@ function renderProductIntro(courtImages, reveal) {
     if (history.state?.fromWelcome) {
       history.back();
     } else {
-      history.replaceState(null, '', registrationClosed() ? new URL('#intro', location.href) : basePath);
+      history.replaceState(null, '', registrationClosed() ? new URL('#intro', location.href) : homePath);
       if (registrationClosed()) render();
       else renderWelcomeBanners();
     }
@@ -1853,21 +1879,21 @@ function render() {
     $('#app').innerHTML = `<main class="login-shell mx-auto"><section class="login adm-card adm-card-accent">
       <h1>Будь в форме</h1>
       <p role="status">${esc(err || 'Для доступа нужна учетная запись Pulse.')}</p>
-      <a class="btn-primary" href="/services">Открыть через Pulse</a>
+      <a class="btn-primary" href="${esc(pulseLoginUrl())}">Войти через Pulse</a>
     </section></main>`;
     return;
   }
   if (!state) {
     $('#app').innerHTML = `<main class="login-shell mx-auto">${header()}
       <section class="login adm-card adm-card-accent">
-        <h1>Войти в приложение</h1>
+        <h1>Тестовая версия</h1>
+        <p>Войдите под вымышленным пользователем. Данные хранятся отдельно от Пульса.</p>
         <form id="login">
           <label class="field-wrap"><span class="field-label">Логин</span><input class="field-input" name="login" required autocomplete="username"></label>
           <label class="field-wrap"><span class="field-label">Пароль</span><input class="field-input" name="password" type="password" required autocomplete="current-password"></label>
           <button class="btn-primary">Войти</button>
         </form>
         ${err ? `<p class="error" role="alert">${esc(err)}</p>` : ''}
-        <p class="muted small">Демо: admin / Admin2026! или demo / Demo2026!</p>
       </section></main>`;
     $('#login').onsubmit = async e => {
       e.preventDefault();
@@ -1882,12 +1908,12 @@ function render() {
   if (registrationClosed()) return renderClosedRegistration();
   const localDraft = user.role !== 'admin' && qReadLocalDraft(user.id, questionnaire);
   const hasDraft = questionnaire.draft || localDraft;
-  if (pulseMode && location.pathname === basePath && hasDraft && !questionnaire.completed && questionnaire.can_edit) {
-    history.replaceState(null, '', questionnairePath);
-  } else if (pulseMode && location.pathname === basePath && state.distribution?.revision) {
-    history.replaceState(null, '', dashboardPath);
-  }
-  if (pulseMode && location.pathname === basePath) {
+  const atPulseHome = pulseMode && (location.pathname === homePath || location.pathname === basePath);
+  if (atPulseHome && hasDraft && !questionnaire.completed && questionnaire.can_edit) {
+    history.replaceState(null, '', questionnairePath + location.search + location.hash);
+  } else if (atPulseHome && state.distribution?.revision) {
+    history.replaceState(null, '', dashboardPath + location.search + location.hash);
+  } else if (atPulseHome) {
     const needsQuestionnaire = user.role !== 'admin' && !questionnaire.completed && questionnaire.can_edit;
     renderWelcomeBanners(needsQuestionnaire ? questionnairePath : dashboardPath);
     return;
@@ -3021,7 +3047,23 @@ function filterAdminExperts() {
   }
   $('.expert-admin-empty').hidden = found;
 }
-function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await syncExpertDraft();await api('logout',{});questionnaire=null;state=null;expertSelected=null;expertCategory='Все';expertSearch='';tab='home';render()}(pulseToken ? api('pulse_login', {token: pulseToken}) : api('state')).then(x=>{openDashboard(x);render()}).catch(error=>{if(pulseMode) err=error.message;render()});
+function bindForms(){document.querySelectorAll('form[data-api]').forEach(f=>f.onsubmit=async e=>{e.preventDefault();let v=Object.fromEntries(new FormData(f));act(f.dataset.api,v)})}function person(id){if(id!==state.me.id)return; if(!id)return;let x=state.users.find(u=>u.id===id);if(x)alert(x.name+'\n'+x.achievements.filter(a=>a.unlocked).map(a=>a.emoji+' '+a.days+' дней').join('\n')||'Пока нет достижений')}async function logout(){await syncExpertDraft();await api('logout',{});questionnaire=null;state=null;expertSelected=null;expertCategory='Все';expertSearch='';tab='home';render()}
+
+async function startKeepfit() {
+  const pulseToken = pulseMode && (pulseSso || storedPulseToken());
+  try {
+    const data = pulseToken ? await api('pulse_login', {token: pulseToken}) : await api('state');
+    openDashboard(data);
+  } catch (error) {
+    if (pulseMode && error.status === 401) {
+      location.replace(pulseLoginUrl());
+      return;
+    }
+    if (pulseMode) err = error.message;
+  }
+  render();
+}
+startKeepfit();
 if('serviceWorker' in navigator) navigator.serviceWorker.register(basePath+'sw.js').catch(()=>{});
 
 
@@ -3442,8 +3484,8 @@ function qDiagnosticsPage(flow) {
           </div>` : '').join('')}
       </div>
       <div class="q-diagnostic-dialog">
-        <img class="q-diagnostic-mechanic" src="assets/intro/garage/diagnostics-mechanic.png" alt="" width="600" height="600">
-        <img class="q-diagnostic-mechanic q-diagnostic-smile" src="assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="600" height="600">
+        <img class="q-diagnostic-mechanic" src="${basePath}assets/intro/garage/diagnostics-mechanic.png" alt="" width="600" height="600">
+        <img class="q-diagnostic-mechanic q-diagnostic-smile" src="${basePath}assets/intro/garage/diagnostics-mechanic-smile.png" alt="" width="600" height="600">
         <div class="q-diagnostic-speech">
           <b>Механик</b><p id="q-diagnostic-message" aria-live="polite"></p>
           <button class="btn-primary" type="button" id="q-diagnostic-finish" hidden>Подобрать решения</button>
@@ -4198,15 +4240,15 @@ function distributionAdmin() {
   const members = new Map(users.map(u => [u.id, u]));
   const teams = (d.teams || []).map(team => rosterStats(team, statuses));
   const filled = state.questionnaire_statuses.filter(x=>members.has(x.id) && x.completed).length;
-  const bgpTeamCount = teams.length || 10;
+  const bgpTeamCount = filled === 1 || (teams.length === 1 && d.status === 'approved') ? 1 : teams.length > 1 ? teams.length : 10;
   return (d.status==='approved'?pendingTeamAssignments(teams,users):'')+card('Распределение по командам',`<div class="cards">${[
   ['Участники','♧',users.length],
   ['Анкеты','▤',filled],
   ['Без анкеты','○',users.length-filled],
   ['Команды','▥',teams.length],
-].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p class="muted">Сходство команды — среднее по всем парам участников. В каждом сезоне учитываются основные и дополнительные привычки, цели и действия.</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} ><option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="7" ${bgpTeamCount===7?'selected':''}>7 команд</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="assignTeams()">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд и закрыть прием новых анкет?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение</button>`:''}</p>`)
+].map(([title,icon,value])=>statCard(title,icon,`<div class="stat-value">${value}</div>`)).join('')}</div><p>Статус: <b>${d.status==='approved'?'Утверждено':d.status==='draft'?'Черновик':'Не запускалось'}</b>${d.stale?' · Анкеты изменились, нужен пересчет':''}</p><p class="muted">Сходство команды — среднее по всем парам участников. В каждом сезоне учитываются основные и дополнительные привычки, цели и действия.</p><p><label for="bgp-team-count">Количество команд: </label><select id="bgp-team-count" class="field-input" style="max-width:230px" ${d.status==='approved'?'disabled':''} >${bgpTeamCount === 1 ? `<option value="1" selected>1 команда (1 участник)</option>` : ''}<option value="2" ${bgpTeamCount===2?'selected':''}>2 команды (тест)</option><option value="7" ${bgpTeamCount===7?'selected':''}>7 команд</option><option value="10" ${bgpTeamCount===10?'selected':''}>10 команд (марафон)</option></select></p><p><button class="btn-secondary" ${d.status==='approved'?'disabled':''} onclick="assignTeams()">Распределить участников</button> <button class="btn-primary" ${d.status!=='draft'||d.stale?'disabled':''} onclick="if(confirm('Утвердить составы команд и закрыть прием новых анкет?'))act('questionnaire_finalize',{})">Утвердить команды</button> ${['draft','approved'].includes(d.status)?`<button class="btn-secondary btn-danger" onclick="if(confirm('Отменить распределение? Все участники останутся без команды. Анкеты и личный прогресс сохранятся.'))act('questionnaire_cancel',{})">Отменить распределение</button>`:''}</p>`)
   +distributionSummary(teams, members)
-  +card('Составы команд', teams.map(team => rosterCard(team, teams, members, d.status === 'draft')).join('') ||'<p class="muted">Запустите распределение после заполнения анкет.</p>')
+  +card('Составы команд', teams.map(team => rosterCard(team, teams, members, d.status === 'draft' && teams.length > 1)).join('') ||'<p class="muted">Запустите распределение после заполнения анкет.</p>')
   +card('Проверка качества',`<div class="scroll"><table class="admin-table"><tr><th>Команда</th><th>Участников</th><th>Сходство</th><th>С достижениями</th></tr>${teams.map(t=>`<tr><td>${esc(state.team_names[t.team_id-1]||t.team_id)}</td><td>${t.member_ids.length}</td><td>${t.score}</td><td>${t.achievements_count}</td></tr>`).join('')}</table></div>`)}
 
 function qReportRows(answers) {
@@ -5148,7 +5190,7 @@ function downloadExcel(sheet, filename, headers, widths, data) {
 async function downloadWorkbook(sheets, filename) {
   if (!window.writeXlsxFile) await new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'assets/write-excel-file/write-excel-file.min.js';
+    script.src = basePath + 'assets/write-excel-file/write-excel-file.min.js';
     script.onload = resolve;
     script.onerror = reject;
     document.head.append(script);

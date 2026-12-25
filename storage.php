@@ -5,7 +5,11 @@ const DATA_DIR = __DIR__ . '/data';
 const DB = DATA_DIR . '/store.json';
 
 function pulseMode(): bool {
-    return getenv('KEEPFIT_PULSE') === '1';
+    // Password login is reserved for the local PHP development server.
+    if (PHP_SAPI === 'cli') return getenv('KEEPFIT_PULSE') === '1';
+    return PHP_SAPI !== 'cli-server'
+        || !in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)
+        || getenv('KEEPFIT_PULSE') === '1';
 }
 
 function pulseDb(): PDO {

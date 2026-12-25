@@ -13,7 +13,7 @@ function pulseRequest(string $route, string $token): array {
     $code = curl_getinfo($request, CURLINFO_RESPONSE_CODE);
     if ($code === 401 || $code === 403) {
         unset($_SESSION['pulse_token'], $_SESSION['uid']);
-        reply(['error' => 'Откройте сервис из каталога Pulse'], $code);
+        reply(['error' => $code === 401 ? 'Требуется вход в Pulse' : 'Pulse отказал в доступе'], $code);
     }
     $result = is_string($body) ? json_decode($body, true) : null;
     if ($code !== 200 || !is_array($result)) {
@@ -24,7 +24,7 @@ function pulseRequest(string $route, string $token): array {
 
 function pulseIdentity(mixed $token): array {
     if (!is_string($token) || !preg_match('/\A[a-f0-9]{64}\z/', $token)) {
-        reply(['error' => 'Откройте сервис из каталога Pulse'], 401);
+        reply(['error' => 'Требуется вход в Pulse'], 401);
     }
     $profile = pulseRequest('/api/auth/me', $token);
     foreach (['id', 'login', 'name'] as $field) {
@@ -42,19 +42,19 @@ function pulseIdentity(mixed $token): array {
 }
 
 function linkPulseUser(array &$data, array $profile, bool $create): ?string {
-    $workplace = [];
+    $fields = ['name' => $profile['name'], 'login' => $profile['login']];
     foreach (['city', 'department'] as $field) {
         if (!array_key_exists($field, $profile)) continue;
         $value = $profile[$field];
         if (is_array($value)) $value = $value['name'] ?? '';
-        $workplace[$field] = is_string($value) ? trim($value) : '';
+        $fields[$field] = is_string($value) ? trim($value) : '';
     }
     $admins = array_map('trim', explode(',', (string)getenv('KEEPFIT_PULSE_ADMIN_IDS')));
     $role = in_array($profile['id'], $admins, true) ? 'admin' : 'user';
     foreach ($data['users'] as &$user) {
         if (($user['pulse_id'] ?? null) === $profile['id']) {
             $user['role'] = $role;
-            $user = $workplace + $user;
+            $user = $fields + $user;
             return $user['id'];
         }
     }
@@ -62,11 +62,9 @@ function linkPulseUser(array &$data, array $profile, bool $create): ?string {
         return null;
     }
     $id = 'pulse_' . hash('sha256', $profile['id']);
-    $data['users'][] = $workplace + [
+    $data['users'][] = $fields + [
         'id' => $id,
         'pulse_id' => $profile['id'],
-        'login' => $profile['login'],
-        'name' => $profile['name'],
         'role' => $role,
         'team' => '',
         'goal' => '',

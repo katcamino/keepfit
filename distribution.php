@@ -163,6 +163,7 @@ function seedTeams(array $order, int $count, array &$matrix): array {
 function optimizeTeams(array $profiles, int $count): array {
     $n = count($profiles);
     $order = range(0, $n - 1);
+    if ($count === 1) return [$order];
     $matrix = [];
     foreach ($profiles as $i => $profile) {
         for ($j = 0; $j < $i; $j++) {
@@ -315,7 +316,8 @@ function distributionSignature(array $d): string {
 function buildDistribution(array $d, int $teamCount = 10): array {
     $ids = distributionMembers($d);
     $n = count($ids);
-    if (!in_array($teamCount, [2,7,10], true)) throw new RuntimeException('Выберите 2, 7 или 10 команд');
+    if ($teamCount === 1 && $n !== 1) throw new RuntimeException('Для одной команды нужна ровно одна корректная анкета. Сейчас: '.$n);
+    if (!in_array($teamCount, [1,2,7,10], true)) throw new RuntimeException('Выберите 1, 2, 7 или 10 команд');
     if ($n < $teamCount) throw new RuntimeException('Для '.$teamCount.' команд требуется минимум '.$teamCount.' участников с корректными анкетами. Сейчас: '.$n);
     $profiles = array_map(fn($id) => distributionProfile($d['questionnaires'][$id]), $ids);
     $groups = [];

@@ -35,6 +35,7 @@ compose=(docker compose --project-name "$project" -f "$service_dir/Docker/upload
 "${compose[@]}" config --quiet
 
 docker build --pull=false -f "$service_dir/Docker/keepfit/Dockerfile" -t "$service:latest" "$service_dir"
+docker run --rm --network none "$service:latest" php --ri mbstring
 "${compose[@]}" up -d --no-deps --force-recreate --no-build --pull never "$service"
 
 for ((attempt = 1; attempt <= 30; attempt++)); do
